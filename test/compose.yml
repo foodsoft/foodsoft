@@ -1,0 +1,38 @@
+# Lokale Testumgebung, siehe test/README.md. Bedienung ueber test/umgebung.sh
+services:
+  web:
+    build:
+      context: .
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.1}
+    ports:
+      - "${FOODSOFT_BIND:-127.0.0.1}:${FOODSOFT_PORT:-8080}:80"
+    volumes:
+      - ..:/var/www/html/foodsoft:ro
+    environment:
+      mysql_db_server: db
+      mysql_db_name: foodsoft_test
+      mysql_db_user: foodsoft
+      mysql_db_password: foodsoft
+      foodsoftbase: /foodsoft
+      TZ: Europe/Berlin
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: mariadb:${MARIADB_VERSION:-11.4}
+    environment:
+      MARIADB_ROOT_PASSWORD: foodsoft
+      MARIADB_DATABASE: foodsoft_test
+      MARIADB_USER: foodsoft
+      MARIADB_PASSWORD: foodsoft
+      TZ: Europe/Berlin
+    volumes:
+      - daten:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+volumes:
+  daten:
