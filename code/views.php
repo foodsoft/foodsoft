@@ -1946,6 +1946,10 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
   $endpreis = $produkt['endpreis'];
   $liefermenge = $produkt['liefermenge'] * $verteilmult;
 
+  // angezeigte Werte der Eingabefelder: werden mitgeschickt, damit beim Speichern erkennbar ist, was wirklich
+  // geaendert wurde (siehe update_distribution() in windows/produktverteilung.php)
+  $ausgangswerte = [ "liefermenge_{$bestell_id}_{$produkt_id}" => sprintf( '%d', $liefermenge ) ];
+
   $magicCalculator = "window.magicCalculator_{$bestell_id}_{$produkt_id}";
   $js_on_exit[] = "$magicCalculator = new MagicCalculator($bestell_id, $produkt_id, $verteilmult, $vpreis, $endpreis);";
   $js_on_exit[] = "\$('form_$form_id').observe('form:afterReset', function(event) { $magicCalculator.handleChangedDistribution(); });";
@@ -2013,6 +2017,8 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
     if (!$mit_basarspalte && $festmenge < 0.005 && $toleranzmenge < 0.005 && $verteilmenge < 0.005)
       continue;
     $basar_restmenge -= $basarmenge;
+    $ausgangswerte["menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = mult2string( $verteilmenge );
+    $ausgangswerte["basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = mult2string( $basarmenge );
     open_tr();
       open_td( '', '', "{$gruppe['gruppennummer']} {$gruppe['name']}" );
       open_td( 'mult', '', mult_view($festmenge) . " (".mult_view($toleranzmenge) .")" );
@@ -2039,6 +2045,11 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
   if( $status >= STATUS_LIEFERANT ) {
     open_tr('summe');
       open_td('', "colspan='3'", "M&uuml;ll:" );
+      if( $editable ) {
+        $ausgangswerte["menge_{$bestell_id}_{$produkt_id}_{$muell_id}"] = mult2string( $muellmenge );
+        // ein Feld je Produkt statt eines je Menge, wegen max_input_vars:
+        echo "<input type='hidden' name='ausgangswerte_{$bestell_id}_{$produkt_id}' value='" . json_encode( $ausgangswerte ) . "'>";
+      }
       open_td( 'mult', '', mult_view( $muellmenge, ( $editable ? "menge_{$bestell_id}_{$produkt_id}_{$muell_id}" : false ) ) );
       open_td( 'unit', '', $verteileinheit );
       $skip_basar_column();
