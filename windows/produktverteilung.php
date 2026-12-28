@@ -145,7 +145,18 @@ medskip();
 
 if( $editable ) {
   // autocomplete=off: sonst behaelt der Browser beim Neuladen alte Mengen in den Feldern
-  open_form( [ 'attr' => "autocomplete='off'" ], 'action=update_distribution' );
+  // nur geaenderte Mengen abschicken: grosse Bestellungen haben sonst mehr Felder, als PHP annimmt (max_input_vars)
+  open_javascript( "
+    function nur_geaenderte_senden( form ) {
+      var unveraendert = \$A( form.elements ).filter( function( e ) {
+        return e.name && ! e.disabled && ( e.type == 'text' || e.type == 'number' ) && e.value === e.defaultValue;
+      } );
+      unveraendert.each( function( e ) { e.disabled = true; } );
+      // nach dem Abschicken wieder freigeben, falls die Seite stehen bleibt:
+      setTimeout( function() { unveraendert.each( function( e ) { e.disabled = false; } ); }, 0 );
+    }
+  " );
+  open_form( [ 'attr' => "autocomplete='off' onsubmit='nur_geaenderte_senden( this );'" ], 'action=update_distribution' );
   floating_submission_button();
 }
 
