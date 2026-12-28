@@ -63,7 +63,13 @@ switch( $action ) {
     break;
 }
 
+// Das Formular schickt alle Mengen zurueck, auch die unveraenderten. Gespeichert wird nur, was gegenueber der Anzeige
+// geaendert wurde: sonst wuerden Basarkaeufe und Aenderungen anderer rueckgaengig gemacht, die nach dem Oeffnen der
+// Liste dazugekommen sind.
+//
 function update_distribution( $bestell_id, $produkt_id ) {
+  $konflikte = [];
+
   foreach( sql_bestellung_produkte( [
       'bestell_id' => $bestell_id
     , 'produkt_id' => $produkt_id] )
@@ -71,70 +77,77 @@ function update_distribution( $bestell_id, $produkt_id ) {
     $produkt_id = $produkt['produkt_id'];
     $verteilmult = $produkt['kan_verteilmult'];
     $verteileinheit = $produkt['kan_verteileinheit'];
-    $preis = $produkt['endpreis'];
-    $liefermenge = checkvalue(sprintf('%d', $produkt['liefermenge'] * $verteilmult), 'f');
 
-    $feldname = "liefermenge_{$bestell_id}_{$produkt_id}";
-    global $$feldname;
-    if( get_http_var( $feldname, 'f' ) ) {
-      $liefermenge_form = $$feldname;
-      if( $liefermenge != $liefermenge_form ) {
-        sql_change_liefermenge( $bestell_id, $produkt_id, $liefermenge_form / $verteilmult );
-      }
+    $feldname = "ausgangswerte_{$bestell_id}_{$produkt_id}";
+    if( ! get_http_var( $feldname, 'R' ) )
+      continue;  // Produkt war nicht im Formular
+    $ausgangswerte = json_decode( $GLOBALS[$feldname], true );
+    need( is_array( $ausgangswerte ), 'fehlerhaftes Formular uebergeben' );
+
+    // liefert [ angezeigter Wert, neuer Wert ], oder null falls das Feld fehlt oder nicht geaendert wurde:
+    $aenderung = function( $feldname ) use( $ausgangswerte ) {
+      if( ! isset( $ausgangswerte[$feldname] ) || ! get_http_var( $feldname, 'f' ) )
+        return null;
+      $alt = (float) $ausgangswerte[$feldname];
+      $neu = (float) $GLOBALS[$feldname];
+      return abs( $neu - $alt ) < 0.0005 ? null : [ $alt, $neu ];
+    };
+
+    // hat inzwischen jemand anderes dieselbe Menge geaendert?
+    $konflikt = function( $was, $alt, $neu, $aktuell ) use( & $konflikte, $produkt, $verteileinheit ) {
+      if( abs( $aktuell - $alt ) < 0.0005 )
+        return false;
+      if( abs( $aktuell - $neu ) >= 0.0005 )
+        $konflikte[] = "{$produkt['produkt_name']}, $was: inzwischen " . mult2string( $aktuell )
+                       . " $verteileinheit statt " . mult2string( $alt ) . ", deine Eingabe war " . mult2string( $neu );
+      return true;
+    };
+
+    if( $a = $aenderung( "liefermenge_{$bestell_id}_{$produkt_id}" ) ) {
+      [ $alt, $neu ] = $a;
+      if( ! $konflikt( 'Liefermenge', $alt, $neu, (float) sprintf( '%d', $produkt['liefermenge'] * $verteilmult ) ) )
+        sql_change_liefermenge( $bestell_id, $produkt_id, $neu / $verteilmult );
     }
 
     $gruppen = sql_gruppen( array( 'bestell_id' => $bestell_id, 'produkt_id' => $produkt_id ) );
     $gruppen[] = array( 'id' => sql_muell_id() );
     foreach( $gruppen as $gruppe ) {
       $gruppen_id = $gruppe['id'];
-      $mengen = sql_select_single_row( select_bestellung_produkte( [
-            'bestell_id' => $bestell_id
-          , 'produkt_id' => $produkt_id
-          , 'gruppen_id' => $gruppen_id
-          ] )
-        , true );
-      if( $mengen ) {
-        // $toleranzmenge = $mengen['toleranzbestellmenge'] * $verteilmult;
-        // $festmenge = $mengen['gesamtbestellmenge'] * $verteilmult - $toleranzmenge;
-        if( $gruppen_id == sql_muell_id() ) {
-          $verteilmenge = $mengen['muellmenge'] * $verteilmult;
-          $basarmenge = 0;
-        } else {
-          $verteilmenge = $mengen['verteilmenge'] * $verteilmult;
-          $basarmenge = $mengen['basarmenge'] * $verteilmult;
-        }
-      } else {
-        // $toleranzmenge = 0;
-        // $festmenge = 0;
-        $verteilmenge = 0;
-        $basarmenge = 0;
+
+      if( $a = $aenderung( "menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}" ) ) {
+        [ $alt, $neu ] = $a;
+        $mengen = sql_select_single_row( select_bestellung_produkte( [
+              'bestell_id' => $bestell_id
+            , 'produkt_id' => $produkt_id
+            , 'gruppen_id' => $gruppen_id
+            ] )
+          , true );
+        $ist_muell = ( $gruppen_id == sql_muell_id() );
+        $aktuell = $mengen ? $mengen[ $ist_muell ? 'muellmenge' : 'verteilmenge' ] * $verteilmult : 0;
+        $was = $ist_muell ? 'Müll' : 'Gruppe ' . $gruppen_id % 1000;
+        if( ! $konflikt( $was, $alt, $neu, (float) mult2string( $aktuell ) ) )
+          sql_change_verteilmenge( $bestell_id, $produkt_id, $gruppen_id, $neu / $verteilmult );
       }
-      $verteil_feldname = "menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}";
-      if( get_http_var( $verteil_feldname, 'f' ) ) {
-        global $$verteil_feldname;
-        $menge_form = $$verteil_feldname;
-        // echo "[$feldname, $menge_form, $verteilmenge]<br>";
-        if( $verteilmenge != $menge_form ) {
-          sql_change_verteilmenge( $bestell_id, $produkt_id, $gruppen_id, $menge_form / $verteilmult );
-        }
-      }
-      $basar_feldname = "basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}";
-      if (get_http_var($basar_feldname, 'f')) {
-        global $$basar_feldname;
-        $menge_form = $$basar_feldname;
-        // Alte Basarbuchungen bleiben erhalten, buche Differenz:
-        if ($basarmenge != $menge_form) {
-          sql_basar2group($gruppen_id, $produkt_id, $bestell_id, ($menge_form - $basarmenge) / $verteilmult);
-        }
+
+      if( $a = $aenderung( "basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}" ) ) {
+        [ $alt, $neu ] = $a;
+        // Alte Basarbuchungen bleiben erhalten, buche Differenz zur Anzeige:
+        sql_basar2group( $gruppen_id, $produkt_id, $bestell_id, ( $neu - $alt ) / $verteilmult );
       }
     }
+  }
+
+  if( $konflikte ) {
+    div_msg( 'warn', 'Nicht gespeichert, weil jemand anderes die Menge inzwischen geändert hat. Bitte prüfen:<ul><li>'
+                     . implode( '</li><li>', $konflikte ) . '</li></ul>' );
   }
 }
 
 medskip();
 
 if( $editable ) {
-  open_form( '', 'action=update_distribution' );
+  // autocomplete=off: sonst behaelt der Browser beim Neuladen alte Mengen in den Feldern
+  open_form( [ 'attr' => "autocomplete='off'" ], 'action=update_distribution' );
   floating_submission_button();
 }
 

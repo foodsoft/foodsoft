@@ -390,6 +390,10 @@ var MagicCalculator = Class.create(
     this.mGroupValues.each(function(x) {groupsSum += x});
     var groupsTarget = this.mTotal - this.mBazaarTarget - this.mTrashValue;
     var ratio = groupsTarget / groupsSum;
+    if (!isFinite(ratio)) {
+      // nothing to scale (all amounts zero) or an empty field: leave amounts as they are
+      return;
+    }
     groupsSum = 0;
     var groupValuesExact = this.mGroupValues.collect(function(x) {
       return x * ratio;
@@ -419,8 +423,8 @@ var MagicCalculator = Class.create(
         return array;
       }
 
-      var minBadness;
-      var iMinBadness = 0;
+      var minBadness = Infinity;
+      var iMinBadness = -1;
       for (const i of shuffleArray([...this.mGroupValues.keys()])) {
         if (this.mGroupValues[i] == 0) {
           // do not involve new groups
@@ -429,14 +433,13 @@ var MagicCalculator = Class.create(
         var badness = Math.abs(
             (this.mResultGroupValues[i] + (roundingDistribution[i] + direction)/fixPointFactor - groupValuesExact[i])
                 / groupValuesExact[i]);
-        if (minBadness === undefined) {
-          minBadness = badness;
-          continue;
-        }
         if (badness < minBadness) {
           iMinBadness = i;
           minBadness = badness;
         }
+      }
+      if (iMinBadness < 0) {
+        break;
       }
       roundingDistribution[iMinBadness] += direction;
       this.mBazaarValue -= direction;
