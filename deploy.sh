@@ -139,6 +139,7 @@ chmod 644 test/pfand_preise_test.php
 chmod 644 test/pfand_test.js
 chmod 644 test/preisformular_test.php
 chmod 644 test/rechnungsabgleich_test.js
+chmod 644 test/rechnungsuebernahme_test.php
 chmod 644 test/testdaten.php
 chmod 755 test/umgebung.sh
 chmod 644 test/verteilliste_test.php

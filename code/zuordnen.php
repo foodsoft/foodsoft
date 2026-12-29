@@ -4705,6 +4705,72 @@ function sql_insert_produktpreis (
   ) );
 }
 
+// sql_bestellung_lieferpreis_setzen: anderen Lieferpreis (netto je L-Einheit) fuer ein Produkt einer Bestellung verwenden.
+// - ein am Liefertag gueltiger, sonst gleicher Preiseintrag wird wiederverwendet
+// - sonst entsteht ein neuer, gueltig ab dem Liefertag bis zum naechsten Eintrag; alles ausser dem Preis kommt vom bisherigen.
+// Andere Bestellungen behalten ihren Preis. Rueckgabe: true, wenn ein neuer Eintrag angelegt wurde.
+//
+function sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $lieferpreis ) {
+  nur_fuer_dienst(4);
+  fail_if_readonly();
+  need( $lieferpreis > 0, 'kein gültiger Lieferpreis' );
+  $bestellung = sql_bestellung( $bestell_id );
+  need( $bestellung['rechnungsstatus'] < STATUS_ABGERECHNET, 'Änderung nicht möglich: Bestellung ist bereits abgerechnet!' );
+  $liefertag = substr( $bestellung['lieferung'], 0, 10 );
+  need( $liefertag > '2000', 'Bestellung hat kein Lieferdatum' );
+  $beginn = "$liefertag 00:00:00";
+  $alt = sql_select_single_row( "
+    SELECT produktpreise.* FROM produktpreise
+    JOIN bestellvorschlaege ON bestellvorschlaege.produktpreise_id = produktpreise.id
+    WHERE bestellvorschlaege.gesamtbestellung_id = $bestell_id AND bestellvorschlaege.produkt_id = $produkt_id
+  " );
+  // Eintraege, die vor ihrem Beginn enden, wurden am selben Tag ersetzt und gelten nie
+  $preise = mysql2array( doSql( "
+    SELECT * FROM produktpreise
+    WHERE produkt_id = $produkt_id AND ( zeitende IS NULL OR zeitende >= zeitstart )
+    ORDER BY zeitstart, id
+  " ) );
+
+  $gueltig = array();
+  $naechster = false;
+  $preis_id = 0;
+  foreach( $preise as $p ) {
+    if( $p['zeitstart'] > $beginn ) {
+      $naechster = $naechster ? $naechster : $p['zeitstart'];
+    } else if( $p['zeitende'] === null || $p['zeitende'] >= $beginn ) {
+      $gueltig[] = $p;
+      $gleich = abs( $p['lieferpreis'] - $lieferpreis ) < 0.005;  // Rechnungen haben meist nur zwei Stellen
+      foreach( array( 'liefereinheit', 'verteileinheit', 'lv_faktor', 'gebindegroesse', 'mwst', 'pfand' ) as $feld )
+        $gleich = $gleich && ( $p[$feld] == $alt[$feld] );
+      if( $gleich )
+        $preis_id = $p['id'];
+    }
+  }
+
+  $neu = ! $preis_id;
+  if( $neu ) {
+    $werte = array( 'produkt_id' => $produkt_id, 'lieferpreis' => $lieferpreis, 'zeitstart' => $beginn );
+    foreach( array( 'bestellnummer', 'gebindegroesse', 'mwst', 'pfand', 'liefereinheit', 'verteileinheit', 'lv_faktor'
+                  , 'herkunft', 'verband', 'hersteller', 'ean_einzeln', 'bemerkung' ) as $feld ) {
+      if( $alt[$feld] !== null )
+        $werte[$feld] = $alt[$feld];
+    }
+    if( $naechster )
+      $werte['zeitende'] = date( 'Y-m-d H:i:s', strtotime( $naechster ) - 1 );
+    else if( $gueltig && end( $gueltig )['zeitende'] !== null )
+      $werte['zeitende'] = end( $gueltig )['zeitende'];
+    $preis_id = sql_insert( 'produktpreise', $werte );
+    foreach( $gueltig as $p )
+      sql_update( 'produktpreise', $p['id'], array( 'zeitende' => date( 'Y-m-d H:i:s', strtotime( $beginn ) - 1 ) ) );
+  }
+  sql_update( 'bestellvorschlaege'
+  , array( 'gesamtbestellung_id' => $bestell_id, 'produkt_id' => $produkt_id )
+  , array( 'produktpreise_id' => $preis_id )
+  );
+  logger( "Preis laut Rechnung: Bestellung $bestell_id, Produkt $produkt_id: {$alt['lieferpreis']} -> $lieferpreis (Preiseintrag $preis_id)" );
+  return $neu;
+}
+
 
 global $masseinheiten;
 $masseinheiten = array( 'g', 'ml', 'ST', 'GB', 'KI', 'PA', 'GL', 'BE', 'DO', 'BD', 'BT', 'KT', 'FL', 'EI', 'KA', 'SC', 'NE', 'EA', 'TA', 'TÜ', 'TÖ', 'SET', 'BTL', 'TU', 'KO', 'SCH', 'BOX', 'BX', 'VPE', 'FA', 'SA', 'VE' );

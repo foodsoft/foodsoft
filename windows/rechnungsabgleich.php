@@ -15,9 +15,10 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-// rechnungsabgleich.php --- Rechnung des Lieferanten mit Liefermengen und Preisen einer Abrechnung vergleichen, schreibt nichts
+// rechnungsabgleich.php --- Rechnung des Lieferanten mit Liefermengen und Preisen einer Abrechnung vergleichen
 //
-// Gelesen und verglichen wird im Browser (js/rechnungsabgleich.js), die Datei wird nicht uebertragen.
+// Gelesen und verglichen wird im Browser (js/rechnungsabgleich.js), die Datei wird nicht uebertragen. Geschrieben wird nur auf
+// Knopfdruck, je Produkt ein Wert.
 
 assert( $angemeldet ) or exit();
 
@@ -25,8 +26,12 @@ need_http_var( 'abrechnung_id', 'U', true );
 
 $bestell_id_set = sql_abrechnung_set( $abrechnung_id );
 need( $bestell_id_set, 'Abrechnung nicht gefunden' );
+$editable = ( hat_dienst(4) and ! $readonly );
 foreach( $bestell_id_set as $b_id ) {
-  need( sql_bestellung_status( $b_id ) >= STATUS_VERTEILT, 'Bestellung ist noch nicht verteilt!' );
+  $status = sql_bestellung_status( $b_id );
+  need( $status >= STATUS_VERTEILT, 'Bestellung ist noch nicht verteilt!' );
+  if( $status != STATUS_VERTEILT )
+    $editable = false;
 }
 
 setWikiHelpTopic( 'foodsoft:rechnungsabgleich' );
@@ -34,11 +39,49 @@ setWindowSubtitle( 'Rechnung mit Bestellung vergleichen' );
 
 $bestellung = sql_bestellung( $abrechnung_id );
 
+get_http_var( 'action', 'w', '' );
+$editable or $action = '';
+
+if( $action == 'uebernehmen' ) {
+  need_http_var( 'art', 'w' );
+  need_http_var( 'bestell_id', 'U' );
+  need_http_var( 'produkt_id', 'U' );
+  need_http_var( 'wert', 'f' );  // Preis netto bzw. Menge, je Liefereinheit
+  need_http_var( 'alt', 'f' );   // was beim Klick angezeigt war
+  need( in_array( $bestell_id, $bestell_id_set ), 'Bestellung gehört nicht zu dieser Abrechnung' );
+  $produkt = current( sql_bestellung_produkte( [ 'bestell_id' => $bestell_id, 'produkt_id' => $produkt_id ] ) );
+  need( $produkt, 'Produkt gehört nicht zu dieser Bestellung' );
+  $lv_faktor = $produkt['lv_faktor'];
+  $jetzt = ( $art == 'preis' ) ? $produkt['lieferpreis'] : $produkt['liefermenge'] / $lv_faktor;
+  if( abs( $jetzt - $alt ) > 0.0005 ) {
+    div_msg( 'warn', "{$produkt['produkt_name']}: nichts geändert, denn der Wert in der Foodsoft ist inzwischen ein anderer." );
+  } else switch( $art ) {
+    case 'preis':
+      $neu = sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $wert );
+      div_msg( 'ok', "{$produkt['produkt_name']}: Preis auf " . (float) $wert . ' gesetzt ('
+        . ( $neu ? 'neuer Preiseintrag ab Lieferdatum' : 'vorhandener Preiseintrag' ) . ').' );
+      break;
+    case 'menge':
+      need( $wert > 0, 'keine gültige Menge' );
+      sql_change_liefermenge( $bestell_id, $produkt_id, round( $wert * $lv_faktor, 3 ) );
+      div_msg( 'ok', "{$produkt['produkt_name']}: Liefermenge auf " . (float) $wert . " × {$produkt['liefereinheit_anzeige']} gesetzt." );
+      break;
+    case 'null':
+      nichtGeliefert( $bestell_id, $produkt_id );
+      div_msg( 'ok', "{$produkt['produkt_name']}: Liefermenge und Zuteilungen auf 0 gesetzt." );
+      break;
+    default:
+      error( 'unbekannte Übernahme' );
+  }
+}
+
 ?>
 <style type='text/css'>
   #abgleich_ausgabe > * { margin:0.7em 0; }
   #abgleich_ausgabe .abweichend { background-color:#ffffa0; }
   #abgleich_ausgabe input.button { margin-left:1em; }
+  #abgleich_ausgabe td input.button { display:block; margin:0.3em 0 0 0; }
+  #abgleich_ausgabe textarea { display:block; width:50em; max-width:95%; }
   #abgleich_ausgabe label.haken { margin-right:1em; }
   @media print { .auswahl, #abgleich_ausgabe input, #abgleich_ausgabe label.haken { display:none !important; } }
 </style>
@@ -60,7 +103,8 @@ foreach( $bestell_id_set as $b_id ) {
   open_tr();
     open_td( '', '', $b['name'] );
     open_td( '', '', $b['lieferdatum_trad'] );
-    open_td( '', '', fc_link( 'lieferschein', "bestell_id=$b_id,class=href,text=zum Lieferschein..." ) );
+    open_td( '', '', fc_link( 'lieferschein', "bestell_id=$b_id,class=href,text=zum Lieferschein..." ) . ' '
+      . fc_link( 'verteilliste', "bestell_id=$b_id,class=href,text=zur Verteilliste..." ) );
   foreach( sql_bestellung_produkte( [ 'bestell_id' => $b_id ] ) as $p ) {
     $js_produkte[] = array(
       'id' => (int) $p['produkt_id']
@@ -69,6 +113,7 @@ foreach( $bestell_id_set as $b_id ) {
     , 'bestellnummer' => html_entity_decode( $p['bestellnummer'], ENT_QUOTES, 'UTF-8' )
     , 'name' => trim( html_entity_decode( $p['produkt_name'], ENT_QUOTES, 'UTF-8' ) )
     , 'menge' => $p['liefermenge'] / $p['lv_faktor']
+    , 'verteilt' => ( $p['verteilmenge'] + $p['basarmenge'] + $p['muellmenge'] ) / $p['lv_faktor']
     , 'preis' => (float) $p['lieferpreis']
     , 'mwst' => (float) $p['mwst']
     , 'einheit' => $p['kan_liefereinheit']
@@ -89,15 +134,21 @@ open_div( 'auswahl' );
   ?>
     <label>Rechnungsdatei (E-Rechnung als XML oder Terra-Rechnung als PDF):
       <input type='file' id='abgleich_datei' accept='.xml,.pdf,text/xml,application/xml,application/pdf' multiple></label>
-    <div class='small'>Die Datei wird nur in deinem Browser gelesen, nicht hochgeladen oder gespeichert. In der Foodsoft wird hier nichts
-      geändert.</div>
+    <div class='small'>Die Datei wird nur in deinem Browser gelesen, nicht hochgeladen oder gespeichert. In der Foodsoft ändert
+      sich nur etwas, wenn du einen Wert mit seinem Knopf übernimmst.</div>
   <?php
 close_div();
 open_div( '', "id='abgleich_ausgabe'" );
 close_div();
 
+if( $editable ) {
+  $uebernahme_form_id = open_form( '', 'action=uebernehmen,art=,bestell_id=,produkt_id=,wert=,alt=' );
+  close_form();
+}
+
 $js_optionen = json_encode( array(
   'abrechnung_id' => (int) $abrechnung_id
+, 'form_id' => $editable ? (int) $uebernahme_form_id : 0
 , 'bestellungen' => (object) $js_bestellungen
 , 'produkte' => $js_produkte
 , 'adressen' => array(
