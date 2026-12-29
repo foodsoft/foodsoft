@@ -343,6 +343,12 @@ var Rechnungsabgleich = (function() {
     }
   }
 
+  // Steht die Rechnungsnummer schon bei allen Bestellungen, vielleicht mit Zusatz wie "vom 20.12.26"?
+  // nummern: gelesene Rechnungen, eingetragen: Feld Rechnungsnummer je Bestellung
+  function nummerFehlt( nummern, eingetragen ) {
+    return eingetragen.some( e => nummern.some( nr => ( ' ' + e.replace( /[,;()]/g, ' ' ) + ' ' ).indexOf( ' ' + nr + ' ' ) < 0 ) );
+  }
+
   // Ergebnis von ERechnung.lesen() vereinheitlichen
   function ausERechnung( r, hinweise ) {
     if( /^Gutschrift/.test( r.art ) )
@@ -474,6 +480,22 @@ var Rechnungsabgleich = (function() {
       submit_form( o.aufnahme_form_id );
     }
 
+    // nummern: Rechnungen, die zu den verglichenen Lieferscheinen gehoeren
+    function nummerZeigen( nummern ) {
+      if( ! nummern.length || ! nummerFehlt( nummern, o.rechnungsnummern ) )
+        return;
+      const neu = nummern.join( ', ' );
+      const alt = [ ...new Set( o.rechnungsnummern ) ].filter( e => e ).map( e => '„' + e + '“' ).join( ' und ' );
+      const d = o.ausgabe.appendChild( knoten( 'div', '', 'Rechnungsnummer in der Foodsoft: ' + ( alt || 'noch keine' ) + ' ' ) );
+      if( o.nummer_form_id )
+        d.appendChild( knopf( neu + ' eintragen', function() {
+          if( alt && ! confirm( 'Bisher steht dort ' + alt + '. Durch „' + neu + '“ ersetzen?' ) )
+            return;
+          document.getElementById( 'form_' + o.nummer_form_id ).elements.rechnungsnummer.value = neu;
+          submit_form( o.nummer_form_id );
+        } ) );
+    }
+
     function weitereZeigen( positionen ) {
       const datum = {};
       Object.keys( rechnungen ).forEach( nr => { datum[nr] = rechnungen[nr].datum; } );
@@ -491,6 +513,7 @@ var Rechnungsabgleich = (function() {
             if( ! confirm( name + ' zusammen mit dieser Bestellung abrechnen?\n\n'
                 + ( a.abgerechnet ? 'Die Lieferung ist als abgerechnet markiert und wird wieder geöffnet, bis die gemeinsame Abrechnung '
                                     + 'abgeschlossen ist.' + eingetragen + '\n\n' : '' )
+                + 'Als Rechnungsnummer wird bei allen „' + Object.keys( rechnungen ).join( ', ' ) + '“ eingetragen.\n\n'
                 + 'Pfand und Extra-Posten beider Abrechnungen werden zusammengezählt. Beim späteren Trennen werden sie nicht wieder aufgeteilt.' ) )
               return;
             ausgewaehlt = null;
@@ -498,6 +521,7 @@ var Rechnungsabgleich = (function() {
             const f = document.getElementById( 'form_' + o.zusammen_form_id );
             f.elements.message.value = a.abrechnung_id;
             f.elements.wieder_oeffnen.value = a.abgerechnet ? 1 : 0;
+            f.elements.rechnungsnummer.value = Object.keys( rechnungen ).join( ', ' );
             submit_form( o.zusammen_form_id );
           } ) );
       } );
@@ -632,6 +656,8 @@ var Rechnungsabgleich = (function() {
       if( v.anzahl && ! v.zugeordnet )
         return;
 
+      nummerZeigen( nummern.filter( nr => gewaehlt.some( p => p.rechnung === nr ) ) );
+
       const summen = knoten( 'table', 'list', reihe( 'th', [ [ 'Waren ohne Pfand' ], [ 'netto' ], [ 'brutto' ] ] ) );
       [ [ 'Foodsoft', v.netto[0], v.brutto[0], euro ], [ 'Rechnung', v.netto[1], v.brutto[1], euro ]
       , [ 'Differenz', v.netto[1] - v.netto[0], v.brutto[1] - v.brutto[0], mitZeichen ]
@@ -703,7 +729,7 @@ var Rechnungsabgleich = (function() {
     zeigen();
   }
 
-  return { starten: starten, vergleichen: vergleichen, passendeLieferscheine: passendeLieferscheine, weitereLieferungen: weitereLieferungen
+  return { starten: starten, vergleichen: vergleichen, passendeLieferscheine: passendeLieferscheine, weitereLieferungen: weitereLieferungen, nummerFehlt: nummerFehlt
          , rueckfrage: rueckfrage, ausERechnung: ausERechnung, ausTerra: ausTerra };
 })();
 

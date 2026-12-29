@@ -52,7 +52,7 @@ function andere() {
   return json_decode( $m[1], true );
 }
 function zusammenfassen( $andere_id, $oeffnen ) {
-  return http( FENSTER, [ 'action' => 'zusammenfassen', 'message' => $andere_id, 'wieder_oeffnen' => $oeffnen ] + formular( http( FENSTER ), 'wieder_oeffnen' ) );
+  return http( FENSTER, [ 'action' => 'zusammenfassen', 'message' => $andere_id, 'wieder_oeffnen' => $oeffnen, 'rechnungsnummer' => 'R&1' ] + formular( http( FENSTER ), 'wieder_oeffnen' ) );
 }
 function stand() {
   return wert( 'SELECT GROUP_CONCAT( id, ":", abrechnung_id, ":", rechnungsstatus, ":", CAST( extra_soll AS DOUBLE ) ORDER BY id SEPARATOR " " )
@@ -85,6 +85,12 @@ $html = zusammenfassen( 901, 1 );
 text_gleich( 'abgerechnete geöffnet und zusammengefasst', stand(), '1:1:30:1.5 901:1:30:0 902:902:30:1.5 903:903:50:1.5 904:904:30:1.5 905:905:30:1.5' );
 text_gleich( 'Pfand addiert', wert( 'SELECT GROUP_CONCAT( bestell_id, ":", anzahl_voll, ":", anzahl_leer ) FROM lieferantenpfand WHERE verpackung_id = 900' ), '1:5:5' );
 pruefe( 'Vergleich mit beiden', str_contains( $html, 'Zusammengefasst' ) && count( (array) andere()['bestellungen'] ) === 2 );
+function nummern() {
+  return wert( 'SELECT GROUP_CONCAT( rechnungsnummer ORDER BY id SEPARATOR "|" ) FROM gesamtbestellungen WHERE id IN (1,901,902)' );
+}
+text_gleich( 'Rechnungsnummer bei beiden, sonst nirgends', nummern(), 'R&amp;1|R&amp;1|RE 902' );
+http( FENSTER, [ 'action' => 'rechnungsnummer', 'rechnungsnummer' => 'R2' ] + formular( http( FENSTER ), 'rechnungsnummer' ) );
+text_gleich( 'Rechnungsnummer einzeln eintragen', nummern(), 'R2|R2|RE 902' );
 $uebersicht = URL . '?window=bestellungen&window_id=main';
 http( $uebersicht, [ 'action' => 'combine', 'message' => '1,902' ] + formular( http( $uebersicht ), 'message' ) );
 text_gleich( 'Kombinieren in der Übersicht', stand(), '1:1:30:3 901:1:30:0 902:1:30:0 903:903:50:1.5 904:904:30:1.5 905:905:30:1.5' );

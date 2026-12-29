@@ -220,8 +220,8 @@ function aktueller() {
   $p = zeile( "SELECT * FROM produktpreise WHERE produkt_id = $kaese AND zeitende IS NULL" );
   return $p['bestellnummer'] . ' ' . (float) $p['lieferpreis'] . ' ' . $p['zeitstart'];
 }
-$heute = wert( 'SELECT CURDATE()' );
-$morgen = wert( 'SELECT CURDATE() + INTERVAL 1 DAY' );
+$heute = date( 'Y-m-d' );  // wie $mysqlheute; die Datenbank kann eine andere Zeitzone haben
+$morgen = date( 'Y-m-d', strtotime( '+1 day' ) );
 geborgt( '2026-02-02' );
 $html = http( PRODUKTE );
 pruefe( 'wird angezeigt', str_contains( $html, 'wieder 5003 bestellen' ) && str_contains( $html, 'wird als 5999 statt 5003 bestellt' ) );
