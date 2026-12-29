@@ -35,7 +35,7 @@ if( $bestell_id ) {
   $bestellung_name = sql_bestellung_name( $bestell_id );
   $lieferanten_id = sql_bestellung_lieferant_id( $bestell_id );
   $lieferant_name = sql_lieferant_name( $lieferanten_id );
-  $editable = ( sql_bestellung_status( $bestell_id ) < STATUS_ABGERECHNET );
+  $editable = ( $editable && ( sql_bestellung_status( $bestell_id ) < STATUS_ABGERECHNET ) );
 } else {
   $options |= PFAND_OPT_ALLE_BESTELLUNGEN;
   $bestellung_name = '';
