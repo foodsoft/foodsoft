@@ -51,6 +51,10 @@ open_table( 'layout hfill' );
         open_tr();
           open_td('', '',  fc_link( 'edit_verpackung',
                             "class=bigbutton,title=Neue Pfandverpackung erfassen,text=Neue Verpackung,lieferanten_id=$lieferanten_id" ) );
+        if( $editable ) {
+          open_tr();
+            open_td('', '',  fc_link( 'pfand_dubletten', "lieferanten_id=$lieferanten_id" ) );
+        }
       }
     close_table();
   open_td('floatright');
@@ -120,10 +124,13 @@ if( $abrechnung_id and ( $action == 'save' ) ) {
     sql_pfandzuordnung_lieferant( $abrechnung_id, $id, $voll, $leer );
   }
 }
+// beim Verschieben deaktivierte Eintraege ueberspringen, denn die sind meist nicht zu sehen:
 if( $action == 'moveup' ) {
   need_http_var( 'verpackung_id', 'u' );
   $prev = false;
   foreach( sql_lieferantenpfand( $lieferanten_id ) as $row ) {
+    if( ! $row['aktiv'] and $row['verpackung_id'] != $verpackung_id )
+      continue;
     if( $row['verpackung_id'] == $verpackung_id ) {
       if( ! $prev )
         break;
@@ -138,7 +145,11 @@ if( $action == 'moveup' ) {
 }
 if( $action == 'movedown' ) {
   need_http_var( 'verpackung_id', 'u' );
-  $verpackungen = sql_lieferantenpfand( $lieferanten_id );
+  $verpackungen = array();
+  foreach( sql_lieferantenpfand( $lieferanten_id ) as $row ) {
+    if( $row['aktiv'] or $row['verpackung_id'] == $verpackung_id )
+      $verpackungen[] = $row;
+  }
   for( $row = current( $verpackungen ); $row; $row = next( $verpackungen ) ) {
     if( $row['verpackung_id'] == $verpackung_id ) {
       $next = next( $verpackungen );
@@ -185,7 +196,28 @@ if( $vorfuellen ) {
 if( $abrechnung_id && $editable )
   $pfand_form_id = open_form( '', 'action=save' );
 
-open_table('list greywhite');
+$verpackungen = sql_lieferantenpfand( $lieferanten_id, $abrechnung_id );
+
+// Deaktivierte ohne Mengen stehen in der Tabelle, sind aber ausgeblendet:
+$verborgen = 0;
+foreach( $verpackungen as & $row ) {
+  // Anzahlen kommen als Text, "0.0" waere wahr:
+  $row['verborgen'] = ( ! $row['aktiv'] and $row['pfand_voll_anzahl'] == 0 and $row['pfand_leer_anzahl'] == 0 );
+  $verborgen += ( $row['verborgen'] ? 1 : 0 );
+}
+unset( $row );
+if( $verborgen ) {
+  ?>
+    <style type='text/css'>
+      #pfand_tabelle:not(.alle) tr.pfand_verborgen { display:none; }
+    </style>
+    <label><input type='checkbox' class='checkbox' autocomplete='off'
+      onclick="document.getElementById( 'pfand_tabelle' ).classList.toggle( 'alle', this.checked );">
+      auch deaktivierte Verpackungen zeigen (<?php echo $verborgen; ?>)</label>
+  <?php
+}
+
+open_table( 'list greywhite', "id='pfand_tabelle'" );
   open_th( '', '', 'Bezeichnung' );
   open_th( '', '', 'Einzelwert' );
   open_th( '', '', 'MWSt' );
@@ -208,11 +240,10 @@ $summe_leer_anzahl = 0;
 $summe_leer_netto = 0;
 $summe_leer_brutto = 0;
 
-$verpackungen = sql_lieferantenpfand( $lieferanten_id, $abrechnung_id );
 foreach( $verpackungen as $row ) {
   $verpackung_id = $row['verpackung_id'];
-  open_tr();
-    open_td( '', "id='pfand_name_$verpackung_id'", $row['name'] );
+  open_tr( $row['verborgen'] ? 'pfand_verborgen' : '' );
+    open_td( $row['aktiv'] ? '' : 'inactive', "id='pfand_name_$verpackung_id'" . ( $row['aktiv'] ? '' : " title='deaktiviert'" ), $row['name'] );
     open_td( 'number', '', price_view( $row['wert'], false, true, true, 4 ) );
     open_td( 'number', '', price_view( $row['mwst'] ) );
 
@@ -298,6 +329,7 @@ if( $vorfuellen ) {
     , 'name' => html_entity_decode( $row['name'], ENT_QUOTES, 'UTF-8' )
     , 'wert' => (float) $row['wert']
     , 'mwst' => (float) $row['mwst']
+    , 'aktiv' => (bool) $row['aktiv']
     );
   }
   $lieferungen = array();

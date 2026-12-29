@@ -85,4 +85,7 @@ const erneut = zuordnen(r.positionen.concat(p480), zwei, {}, { 4: { voll: 1, lee
 gleich('schon Gebuchtes löst offene Positionen auf', [erneut.erledigt.map(p => p.ziel.id), erneut.offen.length], [[4, 5], 0]);
 const andereMenge = zuordnen(r.positionen.concat(p480), zwei, {}, { 4: { voll: 2, leer: 0 }, 5: { voll: 4, leer: 2 } });
 gleich('andere Menge löst nichts auf', [andereMenge.erledigt.length, andereMenge.offen.length], [0, 2]);
+const inaktiv = zwei.map(v => v.id === 4 ? { ...v, aktiv: false } : v);
+gleich('deaktivierte Dublette stört nicht', zuordnen(r.positionen, inaktiv).mengen[1], { voll: 1, leer: 0 });
+gleich('deaktiviert, aber einziger Eintrag zur Nummer', zuordnen(r.positionen, [inaktiv[3]]).mengen[4], { voll: 1, leer: 0 });
 process.exit(fehler ? 1 : 0);

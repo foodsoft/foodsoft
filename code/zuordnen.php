@@ -3774,6 +3774,7 @@ function sql_lieferantenpfand( $lieferanten_id, $bestell_id = 0, $group_by = 'pf
     , pfandverpackungen.wert as wert
     , pfandverpackungen.mwst as mwst
     , pfandverpackungen.sort_id as sort_id
+    , pfandverpackungen.aktiv as aktiv
     , lieferantenpfand.id as zuordnung_id
     , sum( (".select_bestellungen_soll_lieferanten( OPTION_PFAND_LEER_ANZAHL, array( 'gesamtbestellungen', 'pfandverpackungen', 'lieferanten' ) )." ) ) as pfand_leer_anzahl
     , sum( (".select_bestellungen_soll_lieferanten( OPTION_PFAND_LEER_NETTO_SOLL, array( 'gesamtbestellungen', 'pfandverpackungen', 'lieferanten' ) )." ) ) as pfand_leer_netto_soll
@@ -3975,6 +3976,69 @@ function lieferantenkontostand( $lieferanten_id ) {
     WHERE lieferanten.id = $lieferanten_id
   " );
   return $row['soll'];
+}
+
+// Pfandverpackungen eines Lieferanten mit Anzahl der Buchungen (n) sowie erster und letzter Lieferung,
+// sortiert nach Wert und MwSt:
+//
+function sql_pfandverpackungen_verwendung( $lieferanten_id ) {
+  return mysql2array( doSql( "
+    SELECT pfandverpackungen.*
+         , COUNT( lieferantenpfand.id ) AS n
+         , IFNULL( SUM( lieferantenpfand.anzahl_voll ), 0 ) AS voll
+         , IFNULL( SUM( lieferantenpfand.anzahl_leer ), 0 ) AS leer
+         , IFNULL( DATE( MIN( gesamtbestellungen.lieferung ) ), '' ) AS erste
+         , IFNULL( DATE( MAX( gesamtbestellungen.lieferung ) ), '' ) AS letzte
+    FROM pfandverpackungen
+    LEFT JOIN lieferantenpfand ON lieferantenpfand.verpackung_id = pfandverpackungen.id
+    LEFT JOIN gesamtbestellungen ON gesamtbestellungen.id = lieferantenpfand.bestell_id
+    WHERE pfandverpackungen.lieferanten_id = $lieferanten_id
+    GROUP BY pfandverpackungen.id
+    ORDER BY wert, mwst, sort_id, id
+  " ) );
+}
+
+// Alle Buchungen der Verpackungen $alt_ids auf $ziel_id umbuchen und $alt_ids deaktivieren. Geht auch bei abgerechneten
+// Bestellungen, denn Lieferant, Wert und MwSt müssen gleich sein; an den Beträgen ändert sich also nichts.
+//
+function sql_pfandverpackungen_zusammenfuehren( $ziel_id, $alt_ids ) {
+  $ziel = sql_select_single_row( "SELECT * FROM pfandverpackungen WHERE id = $ziel_id" );
+  need( $alt_ids, 'Keine Verpackung zum Umbuchen ausgewählt!' );
+  need( $ziel['aktiv'], 'Die Verpackung, die bleiben soll, ist deaktiviert!' );
+  foreach( $alt_ids as $alt_id ) {
+    need( $alt_id != $ziel_id, 'Eine Verpackung kann nicht mit sich selbst zusammengeführt werden!' );
+    $alt = sql_select_single_row( "SELECT * FROM pfandverpackungen WHERE id = $alt_id" );
+    foreach( array( 'lieferanten_id', 'wert', 'mwst' ) as $spalte )
+      need( $alt[$spalte] == $ziel[$spalte], 'Lieferant, Wert und MwSt müssen übereinstimmen!' );
+  }
+  foreach( $alt_ids as $alt_id ) {
+    // bisherige Buchungen ins Logbuch, damit man sie notfalls zurueckbuchen kann:
+    $buchungen = array();
+    foreach( mysql2array( doSql( "SELECT * FROM lieferantenpfand WHERE verpackung_id = $alt_id ORDER BY bestell_id" ) ) as $row )
+      $buchungen[] = "{$row['bestell_id']}:{$row['anzahl_voll']}/{$row['anzahl_leer']}";
+    logger( "Pfandverpackung $alt_id wird mit $ziel_id zusammengeführt, bisherige Buchungen (Bestellung:voll/leer): " . implode( ' ', $buchungen ) );
+    // Reihenfolge so, dass nach einem Abbruch nichts doppelt gebucht ist und man die Aktion wiederholen kann.
+    // Bestellungen, in denen beide vorkommen, addieren:
+    foreach( mysql2array( doSql( "
+      SELECT ziel.id AS ziel_zeile, alt.id AS alt_zeile
+           , ziel.anzahl_voll + alt.anzahl_voll AS voll, ziel.anzahl_leer + alt.anzahl_leer AS leer
+      FROM lieferantenpfand AS ziel
+      JOIN lieferantenpfand AS alt ON alt.bestell_id = ziel.bestell_id
+      WHERE ziel.verpackung_id = $ziel_id AND alt.verpackung_id = $alt_id
+    " ) ) as $row ) {
+      // beide Zeilen in einer Anweisung:
+      doSql( "
+        UPDATE lieferantenpfand
+        SET anzahl_voll = IF( id = {$row['ziel_zeile']}, {$row['voll']}, 0 )
+          , anzahl_leer = IF( id = {$row['ziel_zeile']}, {$row['leer']}, 0 )
+        WHERE id IN ( {$row['ziel_zeile']}, {$row['alt_zeile']} )
+      " );
+    }
+    doSql( "DELETE FROM lieferantenpfand WHERE verpackung_id = $alt_id AND anzahl_voll = 0 AND anzahl_leer = 0" );
+    // uebrige umhaengen:
+    doSql( "UPDATE lieferantenpfand SET verpackung_id = $ziel_id WHERE verpackung_id = $alt_id" );
+    sql_update( 'pfandverpackungen', $alt_id, array( 'aktiv' => 0 ) );
+  }
 }
 
 function lieferantenpfandkontostand( $lieferanten_id = 0 ) {
@@ -5350,6 +5414,12 @@ function update_database( $version ) {
       sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 45 ) );
       logger( 'update_database: update to version 45 successful' );
     case 45:
+      logger( 'starting update_database: from version 45' );
+      patch_database_46();
+    schema_46:
+      sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 46 ) );
+      logger( 'update_database: update to version 46 successful' );
+    case 46:
       break;
     default:
       error( "update_database: no update path known from version $version" );
@@ -5374,6 +5444,11 @@ function patch_database_45() {
   doSql( "CREATE INDEX bestellung_art ON bestellzuordnung (gruppenbestellung_id, art);" );
   doSql( "CREATE INDEX verpackung ON lieferantenpfand (verpackung_id);" );
   doSql( "CREATE INDEX lieferant ON gesamtbestellungen (lieferanten_id);" );
+}
+
+function patch_database_46() {
+  // nicht mehr benutzte Pfandverpackungen ausblenden, z.B. zusammengeführte Dubletten
+  doSql( "ALTER TABLE `pfandverpackungen` ADD COLUMN `aktiv` tinyint(1) not null default 1" );
 }
 
 function wikiLink( $topic, $text, $head = false ) {

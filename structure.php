@@ -16,7 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-// db version 45
+// db version 46
 
 $tables = [
   'bankkonten' => [
@@ -1189,6 +1189,12 @@ $tables = [
         'type' =>  "int(11)"
       , 'null' => 'NO'
       , 'default' => '0'
+      , 'extra' => ''
+      ]
+    , 'aktiv' => [
+        'type' =>  "tinyint(1)"
+      , 'null' => 'NO'
+      , 'default' => '1'
       , 'extra' => ''
       ]
     ]
