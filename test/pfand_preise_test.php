@@ -109,7 +109,7 @@ text( 'und geloescht', wert( 'SELECT COUNT(*) FROM pfandverpackungen WHERE id = 
 $db->query( 'DELETE FROM lieferantenpfand WHERE verpackung_id = 1' );
 pruefe( 'Buchung entfernt: auch loeschbar, wenn es weitere Preise gibt', loeschen( 1 ) );
 $db->query( "INSERT INTO pfandverpackungen (id, lieferanten_id, artikelnummer, name, wert, mwst, sort_id) VALUES
-  (4, 1, '', 'O&#039;Kiste &quot;x&quot;', 1, 19, 4), (5, 2, '', 'fremder Lieferant', 1, 19, 1)" );
+  (904, 1, '', 'O&#039;Kiste &quot;x&quot;', 1, 19, 4), (905, 2, '', 'fremder Lieferant', 1, 19, 1)" );
 function liste_loeschen( $id ) {
   $html = http( LIEFERANT );
   preg_match( "/name='itan' value='([^']+)'/", $html, $m );
@@ -119,10 +119,10 @@ function liste_loeschen( $id ) {
 pruefe( 'Liste, gebucht: nicht angeboten', ! liste_loeschen( 2 ) );
 text( 'und abgelehnt', wert( 'SELECT COUNT(*) FROM pfandverpackungen WHERE id = 2' ), 1 );
 pruefe( 'Liste, Sonderzeichen in der Rueckfrage entfernt', str_contains( http( LIEFERANT ), 'Verpackung OKiste x wirklich' ) );
-pruefe( 'Liste, nie benutzt: angeboten', liste_loeschen( 4 ) );
-text( 'und geloescht', wert( 'SELECT COUNT(*) FROM pfandverpackungen WHERE id = 4' ), 0 );
-liste_loeschen( 5 );
-text( 'anderer Lieferant: abgelehnt', wert( 'SELECT COUNT(*) FROM pfandverpackungen WHERE id = 5' ), 1 );
+pruefe( 'Liste, nie benutzt: angeboten', liste_loeschen( 904 ) );
+text( 'und geloescht', wert( 'SELECT COUNT(*) FROM pfandverpackungen WHERE id = 904' ), 0 );
+liste_loeschen( 905 );
+text( 'anderer Lieferant: abgelehnt', wert( 'SELECT COUNT(*) FROM pfandverpackungen WHERE id = 905' ), 1 );
 pruefe( 'im Pfandzettel nicht angeboten', ! str_contains( http( URL . '?window=pfandverpackungen&window_id=pfandzettel&abrechnung_id=901' ), 'delete_id' ) );
 text( 'der andere Preis bleibt', wert( 'SELECT GROUP_CONCAT( id ) FROM pfandverpackungen WHERE artikelnummer = "Rolli"' ), $neu );
 
