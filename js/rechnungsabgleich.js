@@ -67,10 +67,10 @@ var Rechnungsabgleich = (function() {
       if( ! gruppen.has( key ) )
         gruppen.set( key, { key: key, produkte: [], positionen: [] } );
       gruppen.get( key ).produkte.push( p );
-      // ohne Artikelnummer: Bestellnummer, sonst gleicher Name
+      // Bestellnummer: bei Produkten ohne Artikelnummer, und wenn ein Produkt fuer eine Ersatzlieferung "ausgeborgt" wurde
+      if( p.bestellnummer && p.bestellnummer !== p.nummer && ( Math.abs( p.menge ) > 0.0005 || ! nachBestellnummer[ p.bestellnummer ] ) )
+        nachBestellnummer[ p.bestellnummer ] = key;
       if( ! p.nummer ) {
-        if( p.bestellnummer )
-          nachBestellnummer[ p.bestellnummer ] = key;
         if( nurName( p.name ) )
           nachName[ nurName( p.name ) ] = key;
       }
@@ -79,9 +79,10 @@ var Rechnungsabgleich = (function() {
     const reihenfolge = [];
     let zugeordnet = 0;
     positionen.forEach( function( p ) {
+      const eigene = gruppen.get( 'n' + p.nummer ), ausgeborgt = p.nummer && nachBestellnummer[ p.nummer ];
       let key = 'n' + p.nummer;
-      if( ! p.nummer || ! gruppen.has( key ) )
-        key = ( p.nummer && nachBestellnummer[ p.nummer ] ) || nachName[ nurName( p.name ) ]
+      if( ! p.nummer || ! eigene || ( ausgeborgt && ! eigene.produkte.some( q => Math.abs( q.menge ) > 0.0005 ) ) )
+        key = ausgeborgt || nachName[ nurName( p.name ) ]
               || ( p.nummer ? key : 'r' + nurName( p.name ) );
       if( ! gruppen.has( key ) )
         gruppen.set( key, { key: key, produkte: [], positionen: [] } );
@@ -101,6 +102,7 @@ var Rechnungsabgleich = (function() {
         if( ! ersatz || ersatz === g || ! ersatz.positionen.length )
           return;
         ersatz.ersatzFuer = ( g.produkte[0] || p ).name;
+        ersatz.original = g.produkte.filter( q => Math.abs( q.menge ) > 0.0005 )[0] || g.produkte[0];
         reihenfolge.splice( reihenfolge.indexOf( ersatz ), 1 );
         reihenfolge.splice( reihenfolge.indexOf( g ) + 1, 0, ersatz );
       } );
@@ -126,7 +128,7 @@ var Rechnungsabgleich = (function() {
   function zeile( g ) {
     const geliefert = g.produkte.filter( p => Math.abs( p.menge ) > 0.0005 );
     const produkte = geliefert.length ? geliefert : g.produkte.slice( 0, 1 );
-    const erstes = produkte[0], position = g.positionen[0];
+    const erstes = produkte[0], position = g.positionen.filter( p => p.menge )[0] || g.positionen[0];
     const z = {
       nummer: erstes && erstes.nummer ? erstes.nummer : ( position ? position.nummer : '' )
     , name: erstes ? erstes.name : position.name
@@ -139,6 +141,7 @@ var Rechnungsabgleich = (function() {
     , aktionen: []      // zum Uebernehmen: { art, bestell_id, produkt_id, wert, alt, text }, nur wenn eindeutig;
                         // mit stueck und frage, wenn sich die Stückzahl je Kiste ändert
     , fehlt: false      // geliefert, aber nicht berechnet: entweder doch nicht gekommen oder vom Lieferanten vergessen
+    , aufnehmen: null   // Ware in die Bestellung aufnehmen: Felder fuer lieferung_aufnehmen_parameter() (code/forms.php)
     , preisFalsch: []   // Bestellungen, deren Preis nicht auf der Rechnung steht
     };
     const preisDazu = ( liste, x ) => { if( ! liste.some( y => Math.abs( x - y ) < 0.00005 ) ) liste.push( x ); };
@@ -165,6 +168,17 @@ var Rechnungsabgleich = (function() {
     const aktion = ( art, p, wert, alt, text ) => z.aktionen.push(
       { art: art, bestell_id: p.bestell_id, produkt_id: p.id, wert: wert, alt: alt, text: text } );
     const berechnet = g.positionen.some( p => p.menge );
+    if( berechnet && ! geliefert.length && z.menge[1] > 0 && z.netto[1] > 0 ) {
+      const mass = MASSE[ position.einheit.toUpperCase() ];
+      let menge = 0;
+      g.positionen.forEach( p => { menge += p.menge; } );
+      z.aufnehmen = {
+        ziel: g.original ? g.original.bestell_id + '_' + g.original.id : ''
+      , nummer: position.nummer, name: position.name, menge: runde( menge, 6 )
+      , liefereinheit: mass ? mass[1] + ' ' + mass[0] : '1 ' + einheitText( position.einheit )
+      , preis: runde( g.positionen.length > 1 ? z.netto[1] / menge : position.preis, 4 ), mwst: position.mwst
+      };
+    }
     if( ! erstes ) {
       if( berechnet )
         z.gruende.push( g.ersatzFuer ? 'nicht in der Bestellung, Ersatz für ' + g.ersatzFuer : 'nicht in der Bestellung' );
@@ -412,6 +426,14 @@ var Rechnungsabgleich = (function() {
       submit_form( o.form_id );
     }
 
+    function aufnehmen( a ) {
+      const f = document.getElementById( 'form_' + o.aufnahme_form_id );
+      Object.keys( a ).forEach( name => { f.elements[name].value = a[name]; } );
+      if( ! a.ziel )
+        f.elements.ziel.value = Object.keys( o.bestellungen )[0] + '_0';
+      submit_form( o.aufnahme_form_id );
+    }
+
     function rueckfrageZeigen( v ) {
       const zeilen = v.zeilen.filter( wirdGefragt );
       if( ! zeilen.length )
@@ -454,6 +476,9 @@ var Rechnungsabgleich = (function() {
             const bestellung = z.produkte.length > 1 ? o.bestellungen[ a.bestell_id ] + ': ' : '';
             grund.appendChild( knopf( bestellung + a.text, () => uebernehmen( a ) ) );
           } );
+        if( o.form_id && z.aufnehmen )
+          grund.appendChild( knopf( z.aufnehmen.ziel ? 'Als Ersatz übernehmen...' : 'Aufnehmen oder als Ersatz übernehmen...'
+                                  , () => aufnehmen( z.aufnehmen ) ) );
         if( z.fehlt )
           grund.appendChild( knoten( 'div', 'small', 'Doch nicht gekommen? Dann im Lieferschein auf 0 setzen, sonst nachfragen.' ) );
         tr.appendChild( knoten( 'td', 'center', z.gleich ? '' : haken( '', wirdGefragt( z ), function( an ) {

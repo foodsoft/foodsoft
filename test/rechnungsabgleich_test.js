@@ -60,7 +60,7 @@ gleich('Terra: Waren ohne Pfand', waren.positionen.map(p => [p.nummer, p.menge, 
 gleich('Terra: Waren passen zur Steuertabelle', waren.pruefung.map(p => p.ok), [true]);
 gleich('Terra: fehlende Zeile fällt auf', Terra.waren(text.replace(/^222222.*\n/m, '')).pruefung.map(p => p.ok), [false]);
 
-const v = vergleichen(ausTerra(waren).positionen, [
+let v = vergleichen(ausTerra(waren).positionen, [
   produkt('111111', 'Testmilch', 6, 1), produkt('222222', 'Testkäse', 1.6, 10, { ...kg, lv_faktor: 5 })
 , produkt('333333', 'Testpilze', 1, 5, kg), produkt('555555', 'Brot', 1, 4), produkt('666666', 'nicht geliefert', 0, 4)
 ]);
@@ -127,4 +127,24 @@ gleich('E-Rechnung: Rabatte', [e.positionen[0].preis, e.zusatz], [4.5, -1.5]);
 let abgelehnt = false;
 try { ausERechnung({ ...rechnung, art: 'Gutschrift' }, []); } catch (x) { abgelehnt = true; }
 gleich('Gutschrift abgelehnt', abgelehnt, true);
+
+// Ersatz aufnehmen
+v = vergleichen([position('300', 'Pilze', 0, 'KG', 5, { bemerkung: 'Pause - Ersatz: 400000 Edelpilze' }), position('400000', 'Edelpilze', 1.5, 'KG', 6)]
+  , [produkt('300', 'Pilze', 3, 5, { ...kg, bestell_id: 7, id: 70 })]);
+gleich('Ersatz: Original und Einheit', v.zeilen.map(z => z.aufnehmen)
+  , [null, { ziel: '7_70', nummer: '400000', name: 'Edelpilze', menge: 1.5, liefereinheit: '1000 g', preis: 6, mwst: 7 }]);
+v = vergleichen([position('500', 'Neu', 2, 'KI', 6)], [produkt('300', 'Pilze', 3, 5)]);
+gleich('nicht bestellt: Original offen', [v.zeilen[0].aufnehmen.ziel, v.zeilen[0].aufnehmen.liefereinheit], ['', '1 KI']);
+v = vergleichen([position('300', 'Pilze', 3, 'ST', 5)], [produkt('300', 'Pilze', 3, 5)]);
+gleich('geliefert: nichts aufzunehmen', v.zeilen[0].aufnehmen, null);
+
+// ausgeborgtes Produkt: Artikelnummer 600, bestellt als 601
+const geborgt = produkt('600', 'Spinat', 4, 2, { bestellnummer: '601' });
+gleich('ausgeborgt: über die Bestellnummer', eine(position('601', 'Spinat TK', 4, 'ST', 2), geborgt), ['']);
+v = vergleichen([position('600', 'Spinat', 0, 'ST', 2, { bemerkung: 'Ersatz: 601000 x' }), position('601', 'Spinat TK', 4, 'ST', 2)], [geborgt]);
+gleich('ausgeborgt: Original mit 0 und Ersatz in einer Zeile', v.zeilen.map(z => [z.gleich, z.rechnungsname, z.menge]), [[true, 'Spinat TK', [4, 4]]]);
+gleich('Nummer gehört einem gelieferten Produkt: das hat Vorrang'
+  , vergleichen([position('601', 'Anderes', 1, 'ST', 9)], [geborgt, produkt('601', 'Anderes', 1, 9)]).zeilen.map(z => z.name), ['Anderes', 'Spinat']);
+gleich('... nicht geliefertes nicht'
+  , vergleichen([position('601', 'Anderes', 4, 'ST', 2)], [geborgt, produkt('601', 'Anderes', 0, 9)]).zeilen.map(z => z.name), ['Spinat']);
 process.exit(fehler ? 1 : 0);

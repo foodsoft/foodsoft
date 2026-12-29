@@ -1977,6 +1977,34 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
     }
   close_tr();
 
+  // Zeile einer Gruppe. $vorlage: unsichtbare Zeile, aus der neue_gruppe() (js/foodsoft.js) die Zeile fuer eine neue Gruppe macht
+  $gruppenzeile = function( $gruppen_id, $name, $festmenge, $toleranzmenge, $verteilmenge, $basarmenge, $vorlage = false )
+    use( $status, $bestell_id, $produkt_id, $editable, $mit_basarspalte, $verteilmult, $verteileinheit, $endpreis, $magicCalculator, $magic_style ) {
+    global $js_on_exit;
+    open_tr( '', $vorlage ? "id='neue_gruppe_{$bestell_id}_{$produkt_id}' style='display:none;'" : '' );
+      open_td( '', '', $name );
+      open_td( 'mult', '', mult_view($festmenge) . " (".mult_view($toleranzmenge) .")" );
+      open_td( 'unit', '', $verteileinheit );
+      if( $status >= STATUS_LIEFERANT ) {
+        open_td( 'mult', '', mult_view( $verteilmenge, ( $editable ? "menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}" : false ) ) );
+        open_td( 'unit', '', $verteileinheit );
+        if ($mit_basarspalte) {
+          open_td( 'mult', '', mult_view( $basarmenge, ( $editable ? "basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}" : false ), true, true, 'tabindex="-1"', $verteilmult ) );
+          open_td( 'unit', '', $verteileinheit );
+          open_td( 'number', '', price_view( $endpreis * ($verteilmenge + $basarmenge) / $verteilmult, ( $editable ? "preis_{$bestell_id}_{$produkt_id}_{$gruppen_id}" : false ), false, false ) );
+        } else {
+          open_td( 'number', '', price_view( $endpreis * $verteilmenge / $verteilmult, ( $editable ? "preis_{$bestell_id}_{$produkt_id}_{$gruppen_id}" : false ), false, false ) );
+        }
+        if ($editable) {
+          open_td( "mult $magic_style", '', mult_view( $verteilmenge, "magic_{$bestell_id}_{$produkt_id}_{$gruppen_id}", false, false ) );
+          open_td( "unit $magic_style", '', $verteileinheit );
+          if( ! $vorlage )
+            $js_on_exit[] = "$magicCalculator.addGroupField('{$bestell_id}_{$produkt_id}_{$gruppen_id}');";
+        }
+      }
+    close_tr();
+  };
+
   $basar_id = sql_basar_id();
   $muell_id = sql_muell_id();
   $basar_festmenge = 0;
@@ -2019,26 +2047,14 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
     $basar_restmenge -= $basarmenge;
     $ausgangswerte["menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = mult2string( $verteilmenge );
     $ausgangswerte["basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = mult2string( $basarmenge );
+    $gruppenzeile( $gruppen_id, "{$gruppe['gruppennummer']} {$gruppe['name']}", $festmenge, $toleranzmenge, $verteilmenge, $basarmenge );
+  }
+
+  if( $editable and $mit_basarspalte ) {
+    $gruppenzeile( 'GRUPPE', 'NAME', 0, 0, 0, 0, true );
     open_tr();
-      open_td( '', '', "{$gruppe['gruppennummer']} {$gruppe['name']}" );
-      open_td( 'mult', '', mult_view($festmenge) . " (".mult_view($toleranzmenge) .")" );
-      open_td( 'unit', '', $verteileinheit );
-      if( $status >= STATUS_LIEFERANT ) {
-        open_td( 'mult', '', mult_view( $verteilmenge, ( $editable ? "menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}" : false ) ) );
-        open_td( 'unit', '', $verteileinheit );
-        if ($mit_basarspalte) {
-          open_td( 'mult', '', mult_view( $basarmenge, ( $editable ? "basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}" : false ), true, true, 'tabindex="-1"', $verteilmult ) );
-          open_td( 'unit', '', $verteileinheit );
-          open_td( 'number', '', price_view( $endpreis * ($verteilmenge + $basarmenge) / $verteilmult, ( $editable ? "preis_{$bestell_id}_{$produkt_id}_{$gruppen_id}" : false ), false, false ) );
-        } else {
-          open_td( 'number', '', price_view( $endpreis * $verteilmenge / $verteilmult, ( $editable ? "preis_{$bestell_id}_{$produkt_id}_{$gruppen_id}" : false ), false, false ) );
-        }
-        if ($editable) {
-          open_td( "mult $magic_style", '', mult_view( $verteilmenge, "magic_{$bestell_id}_{$produkt_id}_{$gruppen_id}", false, false ) );
-          open_td( "unit $magic_style", '', $verteileinheit );
-          $js_on_exit[] = "$magicCalculator.addGroupField('{$bestell_id}_{$produkt_id}_{$gruppen_id}');";
-        }
-      }
+      open_td( '', "colspan='8'", alink( "javascript:neue_gruppe( $bestell_id, $produkt_id, $form_id );", 'href', 'Gruppe hinzufügen...' )
+        . "<input type='hidden' name='neue_gruppen_{$bestell_id}_{$produkt_id}' id='neue_gruppen_{$bestell_id}_{$produkt_id}' value='' disabled>" );
     close_tr();
   }
 

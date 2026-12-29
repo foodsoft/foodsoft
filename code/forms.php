@@ -1182,4 +1182,180 @@ function fieldset_edit_transaction( $id, $tag, $editable ) {
   }
 }
 
+// Ware aus der Rechnung in eine Bestellung aufnehmen, auch als Ersatz fuer ein nicht geliefertes Produkt (windows/rechnungsabgleich.php)
+//
+// Erwartet per POST, was auf der Rechnung steht. Die zweite Funktion speichert mit sql_lieferung_aufnehmen().
+
+function lieferung_aufnehmen_parameter( $bestell_id_set ) {
+  global $ziel, $nummer, $name, $menge, $liefereinheit, $preis, $mwst;
+  need_http_var( 'ziel', '/^\d+_\d+$/' );    // <bestell_id>_<ersetztes Produkt oder 0>
+  need_http_var( 'nummer', 'H' );
+  need_http_var( 'name', 'H' );
+  need_http_var( 'menge', 'f' );             // in L-Einheiten
+  need_http_var( 'liefereinheit', 'H' );
+  need_http_var( 'preis', 'f' );             // netto je L-Einheit
+  need_http_var( 'mwst', 'f' );
+  list( $bestell_id, $original_id ) = explode( '_', $ziel );
+  need( in_array( $bestell_id, $bestell_id_set ), 'Bestellung gehört nicht zu dieser Abrechnung' );
+  $lieferanten_id = sql_bestellung_lieferant_id( $bestell_id );
+
+  // gibt es das Produkt schon, und was steht im Katalog? (Produkte ohne Artikelnummer: gleicher Name)
+  $anummer = ctype_digit( $nummer ) ? (int) $nummer : 0;
+  $wo = $anummer ? "artikelnummer = $anummer" : "name = '" . mysqli_real_escape_string( $GLOBALS['db_handle'], $name ) . "'";
+  $produkt = sql_select_single_row( "
+    SELECT produkte.id, produkte.name, produkte.produktgruppen_id, produktpreise.*, produkte.id AS produkt_id
+    FROM produkte LEFT JOIN produktpreise ON produktpreise.produkt_id = produkte.id
+    WHERE lieferanten_id = $lieferanten_id AND $wo
+    ORDER BY produktpreise.zeitende IS NULL DESC, produktpreise.zeitstart DESC, produktpreise.id DESC LIMIT 1
+  ", true );
+  $katalog = $anummer ? sql_select_single_row( "
+    SELECT * FROM lieferantenkatalog WHERE lieferanten_id = $lieferanten_id AND artikelnummer = $anummer ORDER BY gueltig DESC, id DESC LIMIT 1
+  ", true ) : false;
+  return array( $bestell_id, $original_id, $anummer, $produkt, $katalog );
+}
+
+function formular_lieferung_aufnehmen( $bestell_id_set ) {
+  global $ziel, $nummer, $name, $menge, $liefereinheit, $preis, $mwst, $form_id;
+  list( $bestell_id, $original_id, $anummer, $produkt, $katalog ) = lieferung_aufnehmen_parameter( $bestell_id_set );
+
+  $original = false;
+  $auswahl = '';
+  foreach( $bestell_id_set as $b_id ) {
+    $bname = sql_bestellung_name( $b_id );
+    $auswahl .= "<optgroup label='$bname'><option value='{$b_id}_0'" . ( $ziel == "{$b_id}_0" ? ' selected' : '' )
+      . ">kein Ersatz, nur in die Bestellung aufnehmen</option>";
+    foreach( sql_bestellung_produkte( array( 'bestell_id' => $b_id ), 'produkte.name' ) as $p ) {
+      if( $produkt && $p['produkt_id'] == $produkt['produkt_id'] )
+        continue;
+      if( $ziel == "{$b_id}_{$p['produkt_id']}" )
+        $original = $p;
+      else if( $p['liefermenge'] < 0.001 && $p['gesamtbestellmenge'] < 0.001 )
+        continue;
+      $auswahl .= "<option value='{$b_id}_{$p['produkt_id']}'" . ( $ziel == "{$b_id}_{$p['produkt_id']}" ? ' selected' : '' )
+        . ">{$p['produkt_name']}" . ( $p['artikelnummer'] ? " ({$p['artikelnummer']})" : '' ) . '</option>';
+    }
+    $auswahl .= '</optgroup>';
+  }
+  if( $original_id )
+    need( $original, 'Das ersetzte Produkt gehört nicht zu dieser Bestellung' );
+
+  // Vorschlag fuer die Einheiten: wie bisher bei diesem Produkt, sonst wie beim Original, sonst V-Einheit = L-Einheit
+  $l = kanonische_einheit( $liefereinheit, false );
+  $verteileinheit = $liefereinheit;
+  $lv_faktor = 1;
+  $gebindegroesse = 0;
+  $pfand = 0;
+  $produktgruppen_id = $produkt ? $produkt['produktgruppen_id'] : ( $original ? $original['produktgruppen_id'] : 0 );
+  foreach( array( $produkt, $original ) as $v ) {
+    if( ! $l || ! $v || ! ( $v['verteileinheit'] ?? '' ) )
+      continue;
+    $vl = kanonische_einheit( $v['liefereinheit'], false );
+    $vv = kanonische_einheit( $v['verteileinheit'], false );
+    if( ! $vl || ! $vv || ( $vv[1] != $l[1] && $vl[1] != $l[1] ) )
+      continue;
+    $verteileinheit = $v['verteileinheit'];
+    $lv_faktor = ( $vv[1] == $l[1] ) ? $l[0] / $vv[0] : $v['lv_faktor'];
+    if( $v === $produkt ) {
+      $gebindegroesse = $v['gebindegroesse'];
+      $pfand = $v['pfand'];
+    }
+    break;
+  }
+  if( $katalog && $katalog['gebinde'] > 0 && kanonische_einheit( $katalog['liefereinheit'], false ) == $l )
+    $gebindegroesse = $katalog['gebinde'] * $lv_faktor;
+  $gebindegroesse = max( 1, round( $gebindegroesse ? $gebindegroesse : $lv_faktor ) );
+
+  $form_id = open_form( '', 'action=aufnehmen' );
+  hidden_input( 'nummer', $nummer );
+  open_fieldset( 'small_form', '', $original ? 'Als Ersatz übernehmen' : 'In die Bestellung aufnehmen' );
+    open_table( 'small_form' );
+      open_td( 'label', '', 'Ware laut Rechnung:' );
+      if( $produkt ) {
+        hidden_input( 'name', $name );
+        open_td( '', '', "$nummer {$produkt['name']} <span class='small'>(Produkt gibt es schon)</span>" );
+      } else {
+        open_td( '', '', "$nummer <input type='text' name='name' size='50' value='$name'> <span class='small'>(wird neu angelegt)</span>" );
+        open_tr();
+        open_td( 'label', '', 'Produktgruppe:' );
+        open_td( '', '', "<select name='produktgruppen_id'>" . optionen_produktgruppen( $produktgruppen_id ) . '</select>' );
+      }
+      open_tr();
+        open_td( 'label', '', 'Ersatz für:' );
+        open_td( '', '', "<select name='ziel' onchange=\"this.form.elements['action'].value = 'aufnehmen_formular'; submit_form( $form_id );\">$auswahl</select>" );
+      open_tr();
+        open_td( 'label', '', 'Geliefert:' );
+        open_td( '', '', "<input type='text' class='number' size='8' name='menge' value='" . (float) $menge . "'> ×
+          <input type='text' size='8' name='liefereinheit' value='$liefereinheit' title='Liefereinheit'>
+          zu <input type='text' class='number' size='8' name='preis' value='" . (float) $preis . "'> € netto,
+          MwSt <input type='text' class='number' size='4' name='mwst' value='" . (float) $mwst . "'> %" );
+      open_tr();
+        open_td( 'label', '', 'Verteilen in:' );
+        open_td( '', '', "<input type='text' size='8' name='verteileinheit' value='$verteileinheit' title='Verteileinheit'>, davon <input type='text' class='number' size='6' name='lv_faktor' value='" . round( $lv_faktor, 6 ) . "'> je Liefereinheit
+          <span class='small'>(wird bei Gewicht und Volumen berechnet)</span>" );
+      open_tr();
+        open_td( 'label', '', 'Gebinde beim Bestellen:' );
+        open_td( '', '', "<input type='text' class='number' size='6' name='gebindegroesse' value='$gebindegroesse'> Verteileinheiten,
+          Pfand je Verteileinheit <input type='text' class='number' size='6' name='pfand' value='" . (float) $pfand . "'> €" );
+      if( $original ) {
+        $ol = kanonische_einheit( $original['liefereinheit'], false );
+        if( $l && $ol && $l[1] == $ol[1] && $original['lieferpreis'] > 0 ) {
+          $prozent = 100 * ( ( $preis / $l[0] ) / ( $original['lieferpreis'] / $ol[0] ) - 1 );
+          open_tr();
+            open_td( 'label', '', 'Preisvergleich:' );
+            open_td( $prozent >= 15 ? 'warn' : '', '', 'Original ' . price_view( $original['lieferpreis'] * $l[0] / $ol[0] ) . ', Ersatz '
+              . price_view( $preis ) . " € netto je $liefereinheit (" . sprintf( '%+.0f', $prozent ) . ' %)'
+              . ( $prozent >= 15 ? '. War das so abgesprochen? Die Gruppen zahlen den Preis des Ersatzes.' : '' ) );
+        }
+        $gruppen = array();
+        list( $o_mass, $o_einheit ) = kanonische_einheit( $original['verteileinheit'] );
+        foreach( sql_zuteilungen_fuer_ersatz( $bestell_id, $original_id ) as $z ) {
+          $wer = $z['gruppen_id'] == sql_muell_id() ? 'Müll' : ( $z['gruppen_id'] % 1000 ) . ' ' . sql_gruppenname( $z['gruppen_id'] );
+          $gruppen[] = "$wer: " . mult2string( $z['menge'] * $o_mass ) . " $o_einheit"
+            . ( $z['zuteilungsart'] == BESTELLZUORDNUNG_ART_ZUTEILUNG_BASAR ? ' (Basar)' : '' );
+        }
+        open_tr();
+          open_td( 'label', '', 'Zuteilungen des Originals:' );
+          open_td( '', '', $gruppen ? implode( '<br>', $gruppen ) : 'keine' );
+        open_tr();
+          open_td();
+          open_td();
+            echo "<label><input type='checkbox' name='umziehen' value='1' checked> Zuteilungen auf den Ersatz übertragen und
+              {$original['produkt_name']} auf 0 setzen</label>";
+            open_div( 'small', '', 'Abwählen, wenn vom Original auch etwas gekommen ist: dort bleibt dann alles, wie es ist.' );
+            open_div( 'small', '', 'Ohne Haken, oder wenn sich die Einheiten nicht umrechnen lassen (etwa Gewicht und Stück), stehen
+              die Gruppen beim Ersatz mit 0 in der Verteilliste. Trage dort die Mengen von der Papierliste ein.' );
+      }
+      open_tr();
+        open_td( 'right', "colspan='2'" );
+          echo fc_link( 'self', 'class=button,text=Abbrechen' );
+          submission_button( 'Übernehmen' );
+    close_table();
+  close_fieldset();
+  close_form();
+}
+
+function action_lieferung_aufnehmen( $bestell_id_set ) {
+  global $ziel, $nummer, $name, $menge, $liefereinheit, $preis, $mwst
+       , $verteileinheit, $lv_faktor, $gebindegroesse, $pfand, $produktgruppen_id, $umziehen;
+  list( $bestell_id, $original_id, $anummer, $produkt, $katalog ) = lieferung_aufnehmen_parameter( $bestell_id_set );
+  need_http_var( 'verteileinheit', 'H' );
+  need_http_var( 'lv_faktor', 'f' );
+  need_http_var( 'gebindegroesse', 'u' );
+  need_http_var( 'pfand', 'f' );
+  get_http_var( 'produktgruppen_id', 'u', 0 );
+  get_http_var( 'umziehen', 'u', 0 );
+
+  $werte = array(
+    'lieferpreis' => $preis, 'bestellnummer' => $nummer, 'gebindegroesse' => $gebindegroesse, 'mwst' => $mwst, 'pfand' => $pfand
+  , 'liefereinheit' => $liefereinheit, 'verteileinheit' => $verteileinheit, 'lv_faktor' => $lv_faktor
+  );
+  foreach( array( 'herkunft', 'verband', 'hersteller', 'ean_einzeln', 'bemerkung' ) as $feld )
+    $werte[$feld] = $katalog ? $katalog[$feld] : ( $produkt ? $produkt[$feld] : null );
+  $produkt_id = sql_lieferung_aufnehmen( $bestell_id
+  , array( 'id' => $produkt ? $produkt['produkt_id'] : 0, 'name' => $name, 'artikelnummer' => $anummer, 'produktgruppen_id' => $produktgruppen_id )
+  , $werte, $menge, $original_id, $umziehen );
+  div_msg( 'ok', ( $produkt ? $produkt['name'] : "$name (neu angelegt)" ) . ': ' . (float) $menge . " × $liefereinheit aufgenommen. "
+    . fc_link( 'produktverteilung', "bestell_id=$bestell_id,produkt_id=$produkt_id,class=href,text=Verteilung prüfen..." ) );
+}
+
 ?>

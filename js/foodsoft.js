@@ -509,6 +509,48 @@ var MagicCalculator = Class.create(
   }
 });
 
+// Verteilliste: Gruppe eintragen, die das Produkt weder bestellt noch bekommen hat. Die Zeile entsteht aus der unsichtbaren
+// Vorlage "neue_gruppe_<bestell_id>_<produkt_id>" (distribution_view() in code/views.php); gespeichert wird mit dem Formular.
+function neue_gruppe( bestell_id, produkt_id, form_id ) {
+  var produkt = bestell_id + '_' + produkt_id;
+  var vorlage = $( 'neue_gruppe_' + produkt );
+  var liste = $( 'neue_gruppen_' + produkt );
+  var zelle = liste.parentNode;
+  if( zelle.getElementsByTagName( 'select' ).length )
+    return;
+  var auswahl = document.createElement( 'select' );
+  auswahl.options.add( new Option( '(bitte Gruppe wählen)', '' ) );
+  verteilliste_gruppen.each( function( g ) {
+    if( ! $( 'menge_' + produkt + '_' + g[0] ) )
+      auswahl.options.add( new Option( g[1], g[0] ) );
+  } );
+  auswahl.onchange = function() {
+    if( ! auswahl.value )
+      return;
+    var id = auswahl.value;
+    var zeile = vorlage.cloneNode( true );
+    zeile.removeAttribute( 'id' );
+    zeile.style.display = '';
+    zeile.cells[0].textContent = auswahl.options[ auswahl.selectedIndex ].text;
+    $A( zeile.getElementsByTagName( '*' ) ).each( function( e ) {
+      [ 'id', 'name' ].each( function( a ) {
+        if( e.getAttribute( a ) )
+          e.setAttribute( a, e.getAttribute( a ).replace( 'GRUPPE', id ) );
+      } );
+    } );
+    vorlage.parentNode.insertBefore( zeile, vorlage );
+    liste.disabled = false;
+    liste.value += ( liste.value ? ',' : '' ) + id;
+    window[ 'magicCalculator_' + produkt ].addGroupField( produkt + '_' + id );
+    window[ 'magicCalculator_' + produkt ].handleChangedDistribution();
+    zelle.removeChild( auswahl );
+    on_change( form_id );
+    $( 'menge_' + produkt + '_' + id ).select();
+  };
+  zelle.appendChild( auswahl );
+  auswahl.focus();
+}
+
 function bound(min, x, max) {
   x = x < min ? min : x;
   x = x > max ? max : x;

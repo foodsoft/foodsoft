@@ -80,5 +80,28 @@ http( LISTE, $form );
 gleich( 'Liefermenge', wert( 'SELECT liefermenge FROM bestellvorschlaege WHERE produkt_id = 1' ), 12 );
 gleich( 'Muell', menge( 1, 13, 30 ), -0.5 );
 
+echo "-- Gruppe ohne Bestellung eintragen\n";
+$db->query( 'DELETE FROM gruppenbestellungen WHERE bestellgruppen_id = 5' );
+$html = http( LISTE );
+pruefe( 'Gruppe 5 steht zur Auswahl', str_contains( $html, '[5,"5 Gruppe 5"]' ) );
+pruefe( 'Basar und Bad Bank nicht', ! str_contains( $html, '[99,' ) && ! str_contains( $html, '[13,' ) );
+$form = formular( $html, 'menge_1_1_1' );
+$form['neue_gruppen_1_1'] = '5';
+$form['menge_1_1_5'] = 250;
+http( LISTE, $form );
+$gb = wert( 'SELECT id FROM gruppenbestellungen WHERE bestellgruppen_id = 5' );
+gleich( 'Gruppe 5 hat 250 g', menge( 1, (int) $gb, 30 ), 0.5 );
+$form = [ 'neue_gruppen_1_1' => '5', 'menge_1_1_5' => 750 ] + formular( http( LISTE ), 'menge_1_1_1' );
+$ausgang = json_decode( $form['ausgangswerte_1_1'], true );
+unset( $ausgang['menge_1_1_5'], $ausgang['basarmenge_1_1_5'] );  // als waere die Liste aelter
+$form['ausgangswerte_1_1'] = json_encode( $ausgang );
+$antwort = http( LISTE, $form );
+gleich( 'inzwischen eingetragen: nicht überschrieben', menge( 1, (int) $gb, 30 ), 0.5 );
+pruefe( 'mit Hinweis', str_contains( $antwort, 'inzwischen' ) );
+http( LISTE, [ 'neue_gruppen_1_1' => '99', 'menge_1_1_99' => 500 ] + formular( http( LISTE ), 'menge_1_1_1' ) );
+gleich( 'Basar abgelehnt', menge( 1, 99, 30 ), 0 );
+$db->query( "DELETE FROM bestellzuordnung WHERE gruppenbestellung_id = $gb" );
+$db->query( "DELETE FROM gruppenbestellungen WHERE id = $gb" );
+
 echo $fehler ? "\n$fehler Fehler\n" : "\nalles in Ordnung\n";
 exit( $fehler ? 1 : 0 );

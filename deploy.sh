@@ -114,6 +114,7 @@ chmod 644 test/apache.conf
 chmod 644 test/compose.yml
 chmod 644 test/erechnung_beispiel.xml
 chmod 644 test/erechnung_test.js
+chmod 644 test/ersatzlieferung_test.php
 chmod 644 test/gruppenpfand_test.php
 chmod 644 test/hilfen.php
 chmod 644 test/pfand_dubletten_test.php

@@ -4495,17 +4495,10 @@ function sql_produktpreise_konsistenztest( $lieferanten_id = false, $produkt_id 
   return $result;
 }
 
-/**
- *  Erzeugt einen Produktpreiseintrag
- */
-function sql_insert_produktpreis (
-  $produkt_id, $lieferpreis, $start, $bestellnummer, $gebindegroesse
-, $mwst, $pfand, $liefereinheit, $verteileinheit, $lv_faktor, $herkunft, $verband, $hersteller, $ean_einzeln, $bemerkung
-) {
-  need( $lieferpreis > 0, "kein gueltiger Lieferpreis" );
-  need( $gebindegroesse >= 1, "keine gueltige Gebindegroesse" );
-  need( $mwst >= 0, "kein gueltiger Mehrwertsteuersatz" );
-  need( $pfand >= 0, "kein gueltiges Pfand" );
+// lv_faktor_pruefen: bricht ab, wenn die Einheiten nicht zusammenpassen; liefert den Umrechnungsfaktor L-Einheit / V-Einheit
+// (berechnet bei gleicher Art, sonst der uebergebene)
+//
+function lv_faktor_pruefen( $liefereinheit, $verteileinheit, $lv_faktor ) {
   need( list( $lm, $le ) = kanonische_einheit( $liefereinheit, false ), "keine gueltige L-Einheit" );
   need( list( $vm, $ve ) = kanonische_einheit( $verteileinheit, false ), "keine gueltige V-Einheit" );
   need( $lm >= 0.001, "keine gueltige Masszahl bei L-Einheit" );
@@ -4528,6 +4521,21 @@ function sql_insert_produktpreis (
     }
   }
   need( $lv_faktor >= 0.001, "kein gueltiger Umrechnungsfaktor L-Einheit / V-Einheit" );
+  return $lv_faktor;
+}
+
+/**
+ *  Erzeugt einen Produktpreiseintrag
+ */
+function sql_insert_produktpreis (
+  $produkt_id, $lieferpreis, $start, $bestellnummer, $gebindegroesse
+, $mwst, $pfand, $liefereinheit, $verteileinheit, $lv_faktor, $herkunft, $verband, $hersteller, $ean_einzeln, $bemerkung
+) {
+  need( $lieferpreis > 0, "kein gueltiger Lieferpreis" );
+  need( $gebindegroesse >= 1, "keine gueltige Gebindegroesse" );
+  need( $mwst >= 0, "kein gueltiger Mehrwertsteuersatz" );
+  need( $pfand >= 0, "kein gueltiges Pfand" );
+  $lv_faktor = lv_faktor_pruefen( $liefereinheit, $verteileinheit, $lv_faktor );
 
   $aktueller_preis = sql_aktueller_produktpreis( $produkt_id, $start );
   if( $aktueller_preis ) {
@@ -4558,6 +4566,55 @@ function sql_insert_produktpreis (
   ) );
 }
 
+// sql_produktpreis_ab: Preiseintrag, der ab $tag (JJJJ-MM-TT, 0 Uhr) bis zum naechsten Eintrag gilt. $soll: Spalten aus produktpreise.
+// Gilt an dem Tag schon ein gleicher Eintrag, wird er wiederverwendet. Rueckgabe: array( id, neu angelegt? )
+//
+function sql_produktpreis_ab( $produkt_id, $soll, $tag ) {
+  $beginn = "$tag 00:00:00";
+  // Eintraege, die vor ihrem Beginn enden, wurden am selben Tag ersetzt und gelten nie
+  $preise = mysql2array( doSql( "
+    SELECT * FROM produktpreise
+    WHERE produkt_id = $produkt_id AND ( zeitende IS NULL OR zeitende >= zeitstart )
+    ORDER BY zeitstart, id
+  " ) );
+
+  $gueltig = array();
+  $naechster = false;
+  $preis_id = 0;
+  foreach( $preise as $p ) {
+    if( $p['zeitstart'] > $beginn ) {
+      $naechster = $naechster ? $naechster : $p['zeitstart'];
+    } else if( $p['zeitende'] === null || $p['zeitende'] >= $beginn ) {
+      $gueltig[] = $p;
+      // Rechnungen haben meist nur zwei Stellen:
+      $gleich = abs( $p['lieferpreis'] - $soll['lieferpreis'] ) < 0.005
+        && (string) $p['bestellnummer'] === (string) $soll['bestellnummer'];
+      foreach( array( 'liefereinheit', 'verteileinheit', 'lv_faktor', 'gebindegroesse', 'mwst', 'pfand' ) as $feld )
+        $gleich = $gleich && ( is_numeric( $soll[$feld] ) ? abs( $p[$feld] - $soll[$feld] ) < 0.00001 : $p[$feld] == $soll[$feld] );
+      if( $gleich )
+        $preis_id = $p['id'];
+    }
+  }
+
+  $neu = ! $preis_id;
+  if( $neu ) {
+    $werte = array( 'produkt_id' => $produkt_id, 'lieferpreis' => $soll['lieferpreis'], 'zeitstart' => $beginn );
+    foreach( array( 'bestellnummer', 'gebindegroesse', 'mwst', 'pfand', 'liefereinheit', 'verteileinheit', 'lv_faktor'
+                  , 'herkunft', 'verband', 'hersteller', 'ean_einzeln', 'bemerkung' ) as $feld ) {
+      if( isset( $soll[$feld] ) )
+        $werte[$feld] = $soll[$feld];
+    }
+    if( $naechster )
+      $werte['zeitende'] = date( 'Y-m-d H:i:s', strtotime( $naechster ) - 1 );
+    else if( $gueltig && end( $gueltig )['zeitende'] !== null )
+      $werte['zeitende'] = end( $gueltig )['zeitende'];
+    $preis_id = sql_insert( 'produktpreise', $werte );
+    foreach( $gueltig as $p )
+      sql_update( 'produktpreise', $p['id'], array( 'zeitende' => date( 'Y-m-d H:i:s', strtotime( $beginn ) - 1 ) ) );
+  }
+  return array( $preis_id, $neu );
+}
+
 // sql_bestellung_lieferpreis_setzen: anderen Lieferpreis (netto je L-Einheit) fuer ein Produkt einer Bestellung verwenden.
 // - ein am Liefertag gueltiger, sonst gleicher Preiseintrag wird wiederverwendet
 // - sonst entsteht ein neuer, gueltig ab dem Liefertag bis zum naechsten Eintrag; alles ausser dem Preis kommt vom bisherigen.
@@ -4573,7 +4630,6 @@ function sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $lieferpre
   need( $bestellung['rechnungsstatus'] < STATUS_ABGERECHNET, 'Änderung nicht möglich: Bestellung ist bereits abgerechnet!' );
   $liefertag = substr( $bestellung['lieferung'], 0, 10 );
   need( $liefertag > '2000', 'Bestellung hat kein Lieferdatum' );
-  $beginn = "$liefertag 00:00:00";
   $alt = sql_select_single_row( "
     SELECT produktpreise.*, bestellvorschlaege.liefermenge FROM produktpreise
     JOIN bestellvorschlaege ON bestellvorschlaege.produktpreise_id = produktpreise.id
@@ -4591,45 +4647,8 @@ function sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $lieferpre
     need( $soll['gebindegroesse'] >= 1, 'keine gültige Gebindegröße' );
     $liefermenge = round( $alt['liefermenge'] * $verhaeltnis, 3 );
   }
-  // Eintraege, die vor ihrem Beginn enden, wurden am selben Tag ersetzt und gelten nie
-  $preise = mysql2array( doSql( "
-    SELECT * FROM produktpreise
-    WHERE produkt_id = $produkt_id AND ( zeitende IS NULL OR zeitende >= zeitstart )
-    ORDER BY zeitstart, id
-  " ) );
-
-  $gueltig = array();
-  $naechster = false;
-  $preis_id = 0;
-  foreach( $preise as $p ) {
-    if( $p['zeitstart'] > $beginn ) {
-      $naechster = $naechster ? $naechster : $p['zeitstart'];
-    } else if( $p['zeitende'] === null || $p['zeitende'] >= $beginn ) {
-      $gueltig[] = $p;
-      $gleich = abs( $p['lieferpreis'] - $lieferpreis ) < 0.005;  // Rechnungen haben meist nur zwei Stellen
-      foreach( array( 'liefereinheit', 'verteileinheit', 'lv_faktor', 'gebindegroesse', 'mwst', 'pfand' ) as $feld )
-        $gleich = $gleich && ( is_numeric( $soll[$feld] ) ? abs( $p[$feld] - $soll[$feld] ) < 0.00001 : $p[$feld] == $soll[$feld] );
-      if( $gleich )
-        $preis_id = $p['id'];
-    }
-  }
-
-  $neu = ! $preis_id;
-  if( $neu ) {
-    $werte = array( 'produkt_id' => $produkt_id, 'lieferpreis' => $lieferpreis, 'zeitstart' => $beginn );
-    foreach( array( 'bestellnummer', 'gebindegroesse', 'mwst', 'pfand', 'liefereinheit', 'verteileinheit', 'lv_faktor'
-                  , 'herkunft', 'verband', 'hersteller', 'ean_einzeln', 'bemerkung' ) as $feld ) {
-      if( $soll[$feld] !== null )
-        $werte[$feld] = $soll[$feld];
-    }
-    if( $naechster )
-      $werte['zeitende'] = date( 'Y-m-d H:i:s', strtotime( $naechster ) - 1 );
-    else if( $gueltig && end( $gueltig )['zeitende'] !== null )
-      $werte['zeitende'] = end( $gueltig )['zeitende'];
-    $preis_id = sql_insert( 'produktpreise', $werte );
-    foreach( $gueltig as $p )
-      sql_update( 'produktpreise', $p['id'], array( 'zeitende' => date( 'Y-m-d H:i:s', strtotime( $beginn ) - 1 ) ) );
-  }
+  $soll['lieferpreis'] = $lieferpreis;
+  list( $preis_id, $neu ) = sql_produktpreis_ab( $produkt_id, $soll, $liefertag );
   sql_update( 'bestellvorschlaege'
   , array( 'gesamtbestellung_id' => $bestell_id, 'produkt_id' => $produkt_id )
   , array( 'produktpreise_id' => $preis_id, 'liefermenge' => $liefermenge )
@@ -4637,6 +4656,159 @@ function sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $lieferpre
   logger( "Preis laut Rechnung: Bestellung $bestell_id, Produkt $produkt_id: {$alt['lieferpreis']} -> $lieferpreis (Preiseintrag $preis_id)"
     . ( $stueck > 0 ? ", $stueck Stück je Liefereinheit, Liefermenge {$alt['liefermenge']} -> $liefermenge" : '' ) );
   return $neu;
+}
+
+
+// sql_zuteilungen_fuer_ersatz: wer bekommt die Ersatzware, wenn ein Produkt nicht geliefert wurde?
+// Liefert die Zuteilungen des Produkts, auch Basarkaeufe und Muell, und mit Menge 0 die Gruppen, die fest bestellt, aber nichts
+// zugeteilt bekommen haben: array( gruppenbestellung_id, gruppen_id, art, menge in V-Einheiten )
+//
+function sql_zuteilungen_fuer_ersatz( $bestell_id, $produkt_id ) {
+  return mysql2array( doSql( "
+    SELECT gruppenbestellungen.id AS gruppenbestellung_id, gruppenbestellungen.bestellgruppen_id AS gruppen_id
+         , IF( art BETWEEN 20 AND 29, ".BESTELLZUORDNUNG_ART_ZUTEILUNG.", art ) AS zuteilungsart
+         , SUM( IF( art ".BESTELLZUORDNUNG_ART_ZUTEILUNGEN.", menge, 0 ) ) AS menge
+    FROM bestellzuordnung
+    JOIN gruppenbestellungen ON gruppenbestellungen.id = bestellzuordnung.gruppenbestellung_id
+    WHERE gesamtbestellung_id = $bestell_id AND produkt_id = $produkt_id
+      AND ( art ".BESTELLZUORDNUNG_ART_ZUTEILUNGEN."
+            OR ( art = ".BESTELLZUORDNUNG_ART_FESTBESTELLUNG." AND menge > 0 AND bestellgruppen_id NOT IN (".sql_basar_id().",".sql_muell_id().") ) )
+    GROUP BY gruppenbestellungen.id, zuteilungsart
+    ORDER BY gruppenbestellungen.bestellgruppen_id % 1000, zuteilungsart
+  " ) );
+}
+
+// ersatz_faktor: rechnet V-Einheiten des Originals in die des Ersatzes um; 0, wenn das nicht geht (etwa Gewicht gegen Stueck)
+//
+function ersatz_faktor( $einheit_original, $einheit_ersatz ) {
+  list( $m1, $e1 ) = kanonische_einheit( $einheit_original );
+  list( $m2, $e2 ) = kanonische_einheit( $einheit_ersatz );
+  return $e1 == $e2 ? $m1 / $m2 : 0;
+}
+
+// sql_lieferung_aufnehmen: gelieferte Ware nachtraeglich in eine Bestellung aufnehmen, auch als Ersatz fuer ein anderes Produkt
+// - $produkt: array( 'id' ), oder ohne id zum Neuanlegen: 'name', 'artikelnummer', 'produktgruppen_id'
+// - $preis: Spalten aus produktpreise, gilt ab dem Lieferdatum
+// - $menge: in L-Einheiten
+// - $original_id: ersetztes Produkt oder 0. Dessen Gruppen erscheinen in der Verteilliste des Ersatzes.
+// - $umziehen: Zuteilungen des Originals umrechnen und dort auf 0 setzen, ebenso dessen Liefermenge. Sonst, oder wenn sich die
+//   Einheiten nicht umrechnen lassen, bekommen die Gruppen vorerst 0. Was bestellt war, bleibt beim Original stehen.
+// Rueckgabe: id des aufgenommenen Produkts
+//
+function sql_lieferung_aufnehmen( $bestell_id, $produkt, $preis, $menge, $original_id = 0, $umziehen = false ) {
+  nur_fuer_dienst(4);
+  fail_if_readonly();
+  // erst alles pruefen, denn es gibt keine Transaktionen:
+  $bestellung = sql_bestellung( $bestell_id );
+  need( $bestellung['rechnungsstatus'] == STATUS_VERTEILT, 'Aufnehmen nicht möglich: Bestellung ist nicht im Status "verteilt"' );
+  $liefertag = substr( $bestellung['lieferung'], 0, 10 );
+  need( $liefertag > '2000', 'Bestellung hat kein Lieferdatum' );
+  need( $menge > 0, 'keine gültige Menge' );
+  need( $preis['lieferpreis'] > 0, 'kein gültiger Lieferpreis' );
+  need( $preis['gebindegroesse'] >= 1, 'keine gültige Gebindegröße' );
+  need( $preis['mwst'] >= 0 && $preis['pfand'] >= 0, 'MwSt und Pfand dürfen nicht negativ sein' );
+  $preis['lv_faktor'] = lv_faktor_pruefen( $preis['liefereinheit'], $preis['verteileinheit'], $preis['lv_faktor'] );
+  $produkt_id = $produkt['id'] ?? 0;
+  if( $produkt_id ) {
+    $vorhanden = sql_produkt( array( 'produkt_id' => $produkt_id ) );
+    need( $vorhanden['lieferanten_id'] == $bestellung['lieferanten_id'], 'Produkt gehört zu einem anderen Lieferanten' );
+    $geliefert = sql_select_single_row( "
+      SELECT liefermenge FROM bestellvorschlaege WHERE gesamtbestellung_id = $bestell_id AND produkt_id = $produkt_id
+    ", true );
+    need( ! $geliefert || $geliefert['liefermenge'] < 0.0005, 'Produkt wurde in dieser Bestellung schon geliefert' );
+  } else {
+    need( trim( $produkt['name'] ) !== '', 'Produktname fehlt' );
+    need( sql_count( 'produktgruppen', "id = {$produkt['produktgruppen_id']}" ), 'keine gültige Produktgruppe' );
+  }
+  $zuteilungen = array();
+  $faktor = 0;
+  if( $original_id ) {
+    need( $original_id != $produkt_id, 'Ein Produkt kann nicht Ersatz für sich selbst sein' );
+    $original = current( sql_bestellung_produkte( array( 'bestell_id' => $bestell_id, 'produkt_id' => $original_id ) ) );
+    need( $original, 'Das ersetzte Produkt gehört nicht zu dieser Bestellung' );
+    $zuteilungen = sql_zuteilungen_fuer_ersatz( $bestell_id, $original_id );
+    if( $umziehen )
+      $faktor = ersatz_faktor( $original['verteileinheit'], $preis['verteileinheit'] );
+  }
+
+  if( ! $produkt_id ) {
+    $produkt_id = sql_insert( 'produkte', array(
+      'name' => $produkt['name']
+    , 'artikelnummer' => $produkt['artikelnummer']
+    , 'produktgruppen_id' => $produkt['produktgruppen_id']
+    , 'lieferanten_id' => $bestellung['lieferanten_id']
+    , 'notiz' => ''
+    , 'dauerbrenner' => 0
+    ) );
+  }
+  list( $preis_id, $neu ) = sql_produktpreis_ab( $produkt_id, $preis, $liefertag );
+  sql_insert_bestellvorschlag( $produkt_id, $bestell_id, $preis_id );
+  sql_change_liefermenge( $bestell_id, $produkt_id, round( $menge * $preis['lv_faktor'], 3 ) );
+
+  foreach( $zuteilungen as $z ) {
+    $neue_menge = round( $z['menge'] * $faktor, 3 );
+    $schluessel = "produkt_id = $produkt_id AND gruppenbestellung_id = {$z['gruppenbestellung_id']}";
+    if( abs( $neue_menge ) < 0.0005 && sql_count( 'bestellzuordnung', "$schluessel AND art ".BESTELLZUORDNUNG_ART_ZUTEILUNGEN ) )
+      continue;  // Gruppe ist schon in der Liste
+    sql_insert( 'bestellzuordnung', array(
+      'produkt_id' => $produkt_id
+    , 'gruppenbestellung_id' => $z['gruppenbestellung_id']
+    , 'menge' => $neue_menge
+    , 'art' => $z['zuteilungsart']
+    ) );
+  }
+  if( $original_id && $umziehen )
+    nichtGeliefert( $bestell_id, $original_id );
+  logger( "Lieferung aufgenommen: Bestellung $bestell_id, Produkt $produkt_id, $menge x {$preis['liefereinheit']}"
+    . ( $original_id ? ", Ersatz fuer Produkt $original_id" . ( $umziehen ? " (Zuteilungen uebertragen, Faktor $faktor)" : '' ) : '' ) );
+  return $produkt_id;
+}
+
+// ausgeborgte Produkte: fuer eine Ersatzlieferung wurde im Preiseintrag die Bestellnummer des Ersatzes eingetragen. Bestellt werden
+// soll danach wieder die eigentliche Artikelnummer. Nur bei Lieferanten mit Katalog, denn nur dort sind beide Nummern gleich.
+// Liefert die Produkte der Bestellung, deren neuester Preiseintrag spaetestens am Liefertag beginnt und eine fremde Nummer hat.
+//
+function sql_ausgeborgte_produkte( $bestell_id ) {
+  return mysql2array( doSql( "
+    SELECT produkte.id AS produkt_id, produkte.name, produkte.artikelnummer, produktpreise.bestellnummer
+         , DATE( gesamtbestellungen.lieferung ) AS liefertag
+         , EXISTS( SELECT * FROM lieferantenkatalog k WHERE k.lieferanten_id = produkte.lieferanten_id
+                   AND k.artikelnummer = produkte.artikelnummer AND k.gueltig ) AS im_katalog
+    FROM bestellvorschlaege
+    JOIN gesamtbestellungen ON gesamtbestellungen.id = bestellvorschlaege.gesamtbestellung_id
+    JOIN produkte ON produkte.id = bestellvorschlaege.produkt_id
+    JOIN produktpreise ON produktpreise.produkt_id = produkte.id AND produktpreise.zeitende IS NULL
+    WHERE bestellvorschlaege.gesamtbestellung_id = $bestell_id AND bestellvorschlaege.liefermenge > 0
+      AND produktpreise.zeitstart < DATE( gesamtbestellungen.lieferung ) + INTERVAL 1 DAY
+      AND produkte.artikelnummer != 0 AND produktpreise.bestellnummer NOT IN ( '', '0' )
+      AND produktpreise.bestellnummer != CAST( produkte.artikelnummer AS CHAR )
+      AND EXISTS( SELECT * FROM lieferantenkatalog k WHERE k.lieferanten_id = produkte.lieferanten_id )
+    GROUP BY produkte.id
+    ORDER BY produkte.name
+  " ) );
+}
+
+// sql_ausgeborgtes_zuruecksetzen: ab dem Tag nach der Lieferung wieder die eigentliche Artikelnummer bestellen. Preis und Einheiten
+// kommen vom letzten Eintrag mit dieser Nummer, sonst vom bisherigen. Rueckgabe: der neue Eintrag, oder false, wenn nichts zu tun war
+//
+function sql_ausgeborgtes_zuruecksetzen( $bestell_id, $produkt_id ) {
+  nur_fuer_dienst(4);
+  fail_if_readonly();
+  foreach( sql_ausgeborgte_produkte( $bestell_id ) as $p ) {
+    if( $p['produkt_id'] != $produkt_id )
+      continue;
+    $soll = sql_select_single_row( "
+      SELECT * FROM produktpreise
+      WHERE produkt_id = $produkt_id AND ( bestellnummer = '{$p['artikelnummer']}' OR zeitende IS NULL )
+        AND ( zeitende IS NULL OR zeitende >= zeitstart )
+      ORDER BY bestellnummer = '{$p['artikelnummer']}' DESC, zeitstart DESC, id DESC LIMIT 1
+    " );
+    $soll['bestellnummer'] = $p['artikelnummer'];
+    list( $preis_id, $neu ) = sql_produktpreis_ab( $produkt_id, $soll, date( 'Y-m-d', strtotime( $p['liefertag'] . ' +1 day' ) ) );
+    logger( "Produkt $produkt_id: wieder unter {$p['artikelnummer']} statt {$p['bestellnummer']} bestellen (Preiseintrag $preis_id)" );
+    return sql_select_single_row( "SELECT * FROM produktpreise WHERE id = $preis_id" );
+  }
+  return false;
 }
 
 
