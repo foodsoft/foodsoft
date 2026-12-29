@@ -43,7 +43,7 @@ function vorschlag( $ware ) {
   return http( FENSTER, $ware + [ 'action' => 'aufnehmen_formular' ] + formular( http( FENSTER ), 'ziel' ) );
 }
 function gewaehlt( $html, $name ) {
-  return preg_match( "/<select name='$name'(?:(?!<\/select>).)*?<option value='([^']*)'\s+selected/s", $html, $m ) ? $m[1] : null;
+  return preg_match( "/<select [^>]*name='$name'(?:(?!<\/select>).)*?<option value='([^']*)'\s+selected/s", $html, $m ) ? $m[1] : null;
 }
 function aufnehmen( $ware, $aenderungen = [] ) {
   $html = vorschlag( $ware );
@@ -83,14 +83,15 @@ $db->query( 'UPDATE bestellvorschlaege SET liefermenge = IF( produkt_id = 1, 10,
 $db->query( "INSERT INTO lieferantenkatalog (lieferanten_id, artikelnummer, bestellnummer, name, liefereinheit, gebinde, mwst, preis, herkunft, verband, gueltig)
              VALUES (1, 5001, 5001, 'Möhren bunt Kiste', '1000 g', 5, 7, 2.1, 'DE', 'DD', 1)" );
 $bestellt = wert( "SELECT GROUP_CONCAT( id, ':', menge ORDER BY id ) FROM bestellzuordnung WHERE art BETWEEN 20 AND 29" );
-$ware = [ 'ziel' => '1_1', 'nummer' => '5001', 'name' => 'Möhren "bunt"', 'menge' => '4', 'liefereinheit' => '1000 g', 'preis' => '2.5', 'mwst' => '7' ];
+$ware = [ 'ziel' => '1_1', 'nummer' => '5001', 'name' => 'Möhren "bunt"', 'menge' => '4', 'liefereinheit' => '1000 g', 'lieferpreis' => '2.5', 'mwst' => '7' ];
 
 echo "-- Vorschlag\n";
 $html = vorschlag( $ware );
 $form = formular( $html, 'lv_faktor' );
 text_gleich( 'Verteileinheit wie beim Original', $form['verteilmult'] . ' ' . gewaehlt( $html, 'verteileinheit' ), '500 g' );
 gleich( 'L/V-Faktor', $form['lv_faktor'], 2 );
-gleich( 'Gebinde aus dem Katalog, in Verteileinheiten', $form['gebindegroesse'], 10 );
+gleich( 'Gebinde aus dem Katalog, in Liefereinheiten', $form['gebindegroesse'], 5 );
+gleich( 'V-Preis mit MwSt', $form['vpreis'], 1.3375 );
 pruefe( 'Preisvergleich mit Warnung', str_contains( $html, '+39 %' ) && str_contains( $html, 'abgesprochen' ) );
 pruefe( 'Zuteilungen werden angezeigt', str_contains( $html, '2 Gruppe 2: 2000 g' ) );
 pruefe( 'nur das Formular schreibt nichts', neueste() === 3 );
@@ -101,8 +102,8 @@ $neu = neueste();
 $p = zeile( "SELECT * FROM produkte WHERE id = $neu" );
 text_gleich( 'neues Produkt', "{$p['artikelnummer']} {$p['name']} {$p['lieferanten_id']} {$p['produktgruppen_id']}", '5001 Möhren &quot;bunt&quot; 1 1' );
 $pr = zeile( "SELECT * FROM produktpreise WHERE produkt_id = $neu" );
-text_gleich( 'Preiseintrag', implode( ' ', [ (float) $pr['lieferpreis'], $pr['bestellnummer'], $pr['verteileinheit'], (float) $pr['lv_faktor']
-  , $pr['zeitstart'], $pr['herkunft'], $pr['verband'], var_export( $pr['zeitende'], true ) ] ), "2.5 5001 250 g 4 $tag 00:00:00 DE DD NULL" );
+text_gleich( 'Preiseintrag', implode( ' ', [ (float) $pr['lieferpreis'], $pr['bestellnummer'], $pr['verteileinheit'], (float) $pr['lv_faktor'], $pr['gebindegroesse']
+  , $pr['zeitstart'], $pr['herkunft'], $pr['verband'], var_export( $pr['zeitende'], true ) ] ), "2.5 5001 250 g 4 20 $tag 00:00:00 DE DD NULL" );
 gleich( 'Liefermenge 4 kg in 250 g', liefermenge( $neu ), 16 );
 text_gleich( 'Zuteilungen, Basarkauf und Müll umgerechnet', verteilung( $neu ), '1:30:4 2:30:8 3:30:0 4:31:2 13:30:2' );
 gleich( 'Original: Menge 0', liefermenge( 1 ), 0 );
@@ -115,7 +116,7 @@ gleich( 'zweites Mal abgelehnt', liefermenge( $neu ), 16 );
 gleich( 'kein doppeltes Produkt', neueste(), $neu );
 
 echo "-- Ersatz in anderer Einheit: Gruppen mit 0\n";
-$ware = [ 'ziel' => '1_2', 'nummer' => '5002', 'name' => 'Kohlrabi lose', 'menge' => '3', 'liefereinheit' => '1000 g', 'preis' => '3', 'mwst' => '7' ];
+$ware = [ 'ziel' => '1_2', 'nummer' => '5002', 'name' => 'Kohlrabi lose', 'menge' => '3', 'liefereinheit' => '1000 g', 'lieferpreis' => '3', 'mwst' => '7' ];
 $html = aufnehmen( $ware );
 $lose = neueste();
 gleich( 'Liefermenge', liefermenge( $lose ), 3 );
@@ -127,7 +128,7 @@ $db->query( "INSERT INTO produkte (artikelnummer, name, lieferanten_id, produktg
 $kaese = $db->insert_id;
 $db->query( "INSERT INTO produktpreise (produkt_id, lieferpreis, zeitstart, bestellnummer, mwst, verteileinheit, liefereinheit, lv_faktor, gebindegroesse)
              VALUES ($kaese, 20, '2026-01-01', '5003', 7, '100 g', '1000 g', 10, 5)" );
-$ware = [ 'ziel' => '1_3', 'nummer' => '5003', 'name' => 'Käse', 'menge' => '1', 'liefereinheit' => '1000 g', 'preis' => '20', 'mwst' => '7' ];
+$ware = [ 'ziel' => '1_3', 'nummer' => '5003', 'name' => 'Käse', 'menge' => '1', 'liefereinheit' => '1000 g', 'lieferpreis' => '20', 'mwst' => '7' ];
 $db->query( 'INSERT INTO bestellzuordnung (produkt_id, gruppenbestellung_id, menge, art) VALUES (3,1,3,30), (3,2,3,30)' );
 $vorher = verteilung( 3 );
 aufnehmen( $ware, [ 'umziehen' => null ] );
@@ -139,13 +140,13 @@ text_gleich( 'Original behält Zuteilungen', verteilung( 3 ), $vorher );
 gleich( 'Original behält Menge', liefermenge( 3 ), 10 );
 
 echo "-- Kein Ersatz, und falsche Eingaben schreiben nichts\n";
-$ware = [ 'ziel' => '1_0', 'nummer' => '', 'name' => 'Überraschung', 'menge' => '2', 'liefereinheit' => '1 ST', 'preis' => '1', 'mwst' => '7' ];
+$ware = [ 'ziel' => '1_0', 'nummer' => '', 'name' => 'Überraschung', 'menge' => '2', 'liefereinheit' => '1 ST', 'lieferpreis' => '1', 'mwst' => '7' ];
 aufnehmen( $ware, [ 'produktgruppen_id' => 0 ] );
 aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'verteilmult' => 100, 'verteileinheit' => 'g' ] );
 $html = vorschlag( [ 'liefereinheit' => '1 XBX' ] + $ware );
 pruefe( 'unbekannte Einheit: nichts vorausgewählt', gewaehlt( $html, 'liefereinheit' ) === '' && str_contains( $html, 'unbekannt: 1 XBX' ) );
 aufnehmen( [ 'liefereinheit' => '1 XBX' ] + $ware, [ 'produktgruppen_id' => 1 ] );
-aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'preis' => 0 ] );
+aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'lieferpreis' => 0 ] );
 aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'ziel' => '777_0' ] );
 aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'ziel' => '1_777' ] );
 gleich( 'kein Produkt angelegt', neueste(), $kaese );

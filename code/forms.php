@@ -755,6 +755,201 @@ function formular_artikelnummer( $produkt_id, $toggle = false, $bestell_id = 0 )
 }
 
 
+// form_rows_lieferpreis: L-Preis, V-Preis, Einheiten und Gebindegroesse (in L-Einheiten!), mit preisform_javascript(), das die Felder
+// aufeinander abstimmt. Gemeinsam fuer "Neuer Preiseintrag" und Ersatzlieferungen. Das Formular braucht ausserdem Felder mit den ids
+// newmwst und newpfand und eine Zeile preisform_hinweise.
+// $vorschlag: Ergebnis von preisdatenSetzen()
+//
+function form_rows_lieferpreis( $vorschlag ) {
+      open_tr();  // lieferpreis und liefereinheit
+
+        open_td( 'label', "title='Katalogpreis (Netto, ohne Pfand) des Lieferanten'", 'L-Preis:' );
+        open_td();
+        ?>
+           <span onmouseover="help('L-Preis: Netto: der Einzelpreis aus dem Katalog des Lieferanten (ohne MWSt, ohne Pfand)');"
+                 onmouseout="help(' ');" >
+           <input title='Nettopreis' class='number' type='text' size='8' id='newlieferpreis' name='lieferpreis'
+             value='<?php printf( "%.4lf", $vorschlag['nettolieferpreis'] ); ?>'
+             onchange='preisberechnung_vorwaerts();'>
+           </span>
+        <span style='padding:1ex;'>/</span>
+        Liefer-Einheit:
+           <span onmouseover="help('Liefer-Einheit: die Menge, für die der Einzelpreis aus dem Katalog gilt');"
+                 onmouseout="help(' ');" >
+           <input type='text' size='4' class='number' name='liefermult' id='newliefermult'
+             value='<?php echo $vorschlag['kan_liefermult']; ?>'
+             title='Vielfache der Einheit: meist 1, ausser bei g, z.B. 1000 fuer 1kg'
+             onchange='preisberechnung_vorwaerts();'>
+           <select size='1' name='liefereinheit' id='newliefereinheit'
+             onchange='preisberechnung_vorwaerts();'>
+               <?php
+               if( isset( $vorschlag['unbekannte_einheit'] ) )
+                 echo "<option value='' selected>(unbekannt: {$vorschlag['unbekannte_einheit']})</option>" . optionen_einheiten( '' );
+               else
+                 echo optionen_einheiten( $vorschlag['kan_liefereinheit'] );
+               ?>
+           </select>
+           </span>
+         <?php
+
+      open_tr();  // vpreis und verteileinheit
+
+        open_td( 'label', "title='Endverbraucher-Preis (Brutto, mit Pfand)'", 'V-Preis:' );
+        open_td();
+        ?>
+           <span onmouseover="help('Verbraucher-Preis: der Preis für die Gruppen (mit MWSt und Pfand) je Verteileinheit');"
+                 onmouseout="help(' ');" >
+           <input title='Preis incl. MWSt und Pfand' class='number' type='text' size='8' id='newvpreis' name='vpreis'
+             value='<?php printf( '%.4lf', $vorschlag['vpreis'] ); ?>'
+             onchange='preisberechnung_rueckwaerts();'>
+           </span>
+        <span style='padding:1ex;'>/</span>
+           Verteil-Einheit:
+           <span onmouseover="help('Verteileinheit: Vielfache davon können die Gruppen bestellen - wählt hier eine sinnvolle Größe, etwa 1 ST bei abgepackten Sachen, 500g bei Gemüse, 100g bei Käse');"
+                 onmouseout="help(' ');" >
+           <input type='text' size='4' class='number' name='verteilmult' id='newverteilmult'
+             value='<?php echo $vorschlag['kan_verteilmult']; ?>'
+             title='Vielfache der Einheit: meist 1, ausser bei g, z.B. 1000 fuer 1kg'
+             onchange='preisberechnung_vorwaerts();'>
+           <select size='1' name='verteileinheit' id='newverteileinheit'
+             onchange='preisberechnung_vorwaerts();'>
+               <?php echo optionen_einheiten( $vorschlag['kan_verteileinheit'] ); ?>
+           </select>
+           </span>
+        <?php
+
+      open_tr(); // gebinde
+           open_td( 'label', '', 'Gebindegr&ouml;&szlig;e:' );
+           open_td();
+           ?>
+           <span onmouseover="help('Gebindegroesse: wieviel von diesem Produkt muessen wir auf einmal bestellen --- muss ein Vielfaches fer V-Einheit sein!');"
+                 onmouseout="help(' ');" >
+           <input type='text' size='4' class='number' name='gebindegroesse' id='newgebindegroesse'
+             value='<?php echo mult2string( $vorschlag['gebindegroesse'] / $vorschlag['lv_faktor'] ) ; ?>'
+             onchange='preisberechnung_vorwaerts();'>
+           * <span id='gebindegroesse_liefereinheit'>
+               <?php echo $vorschlag['kan_liefermult']; ?>
+               <?php echo $vorschlag['kan_liefereinheit']; ?>
+             </span>
+           </span>
+         <?php
+
+        if( $vorschlag['kan_verteileinheit'] != $vorschlag['kan_liefereinheit'] )
+          $display = 'inline';
+        else
+          $display = 'none';
+        open_span( '', "style='padding-left:3em;display:$display;' id='umrechnung_einheiten'" );
+          ?>
+           <span onmouseover="help('Umrechnung: hier müsst ihr der Software helfen, die Liefereinheit in die Verteileinheit umzurechnen!');"
+                 onmouseout="help(' ');" >
+          Umrechnung der Einheiten:
+            <span id='umrechnung_liefereinheit'><?php echo "{$vorschlag['kan_liefermult']} {$vorschlag['kan_liefereinheit']}"; ?></span>
+            =
+            <input type='text' size='6' class='number' name='lv_faktor' id='newlv_faktor' value='<?php echo mult2string( $vorschlag['lv_faktor'] ); ?>'
+             onchange='preisberechnung_vorwaerts();'>
+            *  <span id='umrechnung_verteileinheit'><?php echo "{$vorschlag['kan_verteilmult']} {$vorschlag['kan_verteileinheit']}"; ?></span>
+           </span>
+          <?php
+        close_span();
+}
+
+function preisform_javascript( $form_id ) {
+  ?>
+  <script type="text/javascript">
+
+    var mwst, pfand, verteilmult, verteileinheit, preis, gebindegroesse_in_liefereinheiten,
+      liefermult, liefereinheit, lieferpreis, lv_faktor;
+
+    var preisform = '<?php echo "form_$form_id"; ?>';
+
+    // vorwaerts: lieferpreis berechnen
+    //
+    var vorwaerts = 0;
+
+    function preiseintrag_auslesen() {
+      mwst = parseFloat( document.forms[preisform].newmwst.value );
+      pfand = parseFloat( document.forms[preisform].newpfand.value );
+      verteilmult = parseFloat( document.forms[preisform].newverteilmult.value );
+      verteileinheit = document.forms[preisform].newverteileinheit.value;
+      liefermult = parseFloat( document.forms[preisform].newliefermult.value );
+      liefereinheit = document.forms[preisform].newliefereinheit.value;
+      vpreis = parseFloat( document.forms[preisform].newvpreis.value );
+      lieferpreis = parseFloat( document.forms[preisform].newlieferpreis.value );
+      gebindegroesse_in_liefereinheiten = parseFloat( document.forms[preisform].newgebindegroesse.value );
+      lv_faktor = parseFloat( document.forms[preisform].newlv_faktor.value );
+      if( liefermult < 0.01 )
+        liefermult = 0.01;
+      if( verteilmult < 0.01 )
+        verteilmult = 0.01;
+      if( liefereinheit == verteileinheit )
+        lv_faktor = liefermult / verteilmult;
+      // init lv_faktor; kludge alert - we really need Q-numbers here!
+      if( lv_faktor < 0.001 )
+        lv_faktor = 1;
+    }
+
+    preiseintrag_auslesen();
+
+    function preiseintrag_update() {
+      document.forms[preisform].newmwst.value = mwst;
+      document.forms[preisform].newpfand.value = pfand;
+      document.forms[preisform].newverteilmult.value = verteilmult;
+      document.forms[preisform].newverteileinheit.value = verteileinheit;
+      document.forms[preisform].newvpreis.value = vpreis;
+      document.forms[preisform].newgebindegroesse.value = gebindegroesse_in_liefereinheiten;
+      document.forms[preisform].newliefermult.value = liefermult;
+      document.forms[preisform].newliefereinheit.value = liefereinheit;
+      document.forms[preisform].newlieferpreis.value = lieferpreis;
+      document.forms[preisform].newlv_faktor.value = ( lv_faktor.toPrecision(3) );
+      document.getElementById("gebindegroesse_liefereinheit").firstChild.nodeValue = liefermult + ' ' + liefereinheit;
+      document.getElementById("umrechnung_liefereinheit").firstChild.nodeValue = liefermult + ' ' + liefereinheit;
+      document.getElementById("umrechnung_verteileinheit").firstChild.nodeValue = verteilmult + ' ' + verteileinheit;
+      var geliefert = document.getElementById("geliefert_liefereinheit");  // nur im Formular fuer Ersatzlieferungen
+      if( geliefert )
+        geliefert.firstChild.nodeValue = liefermult + ' ' + liefereinheit;
+      if( liefereinheit == verteileinheit )
+        document.getElementById("umrechnung_einheiten").style.display = 'none';
+      else
+        document.getElementById("umrechnung_einheiten").style.display = 'inline';
+    }
+
+    function preisberechnung_rueckwaerts() {
+      vorwaerts = 0;
+      preiseintrag_auslesen();
+      berechnen = true; // document.forms[preisform].dynamischberechnen.checked;
+      if( berechnen ) {
+        lieferpreis =
+          parseInt( 0.499 + 10000 * ( vpreis - pfand ) / ( 1.0 + mwst / 100.0 ) * lv_faktor ) / 10000.0;
+      }
+      preiseintrag_update();
+    }
+
+    function preisberechnung_vorwaerts() {
+      vorwaerts = 1;
+      preiseintrag_auslesen();
+      berechnen = true; // document.forms[preisform].dynamischberechnen.checked;
+      if( berechnen ) {
+        vpreis =
+          parseInt( 0.499 + 10000 * ( lieferpreis * ( 1.0 + mwst / 100.0 ) / lv_faktor + pfand ) ) / 10000.0;
+      }
+      preiseintrag_update();
+    }
+
+    function preisberechnung_default() {
+      if( vorwaerts )
+        preisberechnung_vorwaerts();
+      else
+        preisberechnung_rueckwaerts();
+    }
+
+    function help(s) {
+      document.getElementById('preisform_hinweise').firstChild.nodeValue = s;
+    }
+
+  </script>
+  <?php
+}
+
 // formular_produktpreis:
 //   $vorschlag: may contain new values to suggest for form fields
 //
@@ -844,91 +1039,7 @@ function formular_produktpreis( $produkt_id, $vorschlag = array() ) {
             onchange='preisberechnung_vorwaerts();'>
         <?php
 
-      open_tr();  // lieferpreis und liefereinheit
-
-        open_td( 'label', "title='Katalogpreis (Netto, ohne Pfand) des Lieferanten'", 'L-Preis:' );
-        open_td();
-        ?>
-           <span onmouseover="help('L-Preis: Netto: der Einzelpreis aus dem Katalog des Lieferanten (ohne MWSt, ohne Pfand)');"
-                 onmouseout="help(' ');" >
-           <input title='Nettopreis' class='number' type='text' size='8' id='newlieferpreis' name='lieferpreis'
-             value='<?php printf( "%.4lf", $vorschlag['nettolieferpreis'] ); ?>'
-             onchange='preisberechnung_vorwaerts();'>
-           </span>
-        <span style='padding:1ex;'>/</span>
-        Liefer-Einheit:
-           <span onmouseover="help('Liefer-Einheit: die Menge, für die der Einzelpreis aus dem Katalog gilt');"
-                 onmouseout="help(' ');" >
-           <input type='text' size='4' class='number' name='liefermult' id='newliefermult'
-             value='<?php echo $vorschlag['kan_liefermult']; ?>'
-             title='Vielfache der Einheit: meist 1, ausser bei g, z.B. 1000 fuer 1kg'
-             onchange='preisberechnung_vorwaerts();'>
-           <select size='1' name='liefereinheit' id='newliefereinheit'
-             onchange='preisberechnung_vorwaerts();'>
-               <?php echo optionen_einheiten( $vorschlag['kan_liefereinheit'] ); ?>
-           </select>
-           </span>
-         <?php
-
-      open_tr();  // vpreis und verteileinheit
-
-        open_td( 'label', "title='Endverbraucher-Preis (Brutto, mit Pfand)'", 'V-Preis:' );
-        open_td();
-        ?>
-           <span onmouseover="help('Verbraucher-Preis: der Preis für die Gruppen (mit MWSt und Pfand) je Verteileinheit');"
-                 onmouseout="help(' ');" >
-           <input title='Preis incl. MWSt und Pfand' class='number' type='text' size='8' id='newvpreis' name='vpreis'
-             value='<?php printf( '%.4lf', $vorschlag['vpreis'] ); ?>'
-             onchange='preisberechnung_rueckwaerts();'>
-           </span>
-        <span style='padding:1ex;'>/</span>
-           Verteil-Einheit:
-           <span onmouseover="help('Verteileinheit: Vielfache davon können die Gruppen bestellen - wählt hier eine sinnvolle Größe, etwa 1 ST bei abgepackten Sachen, 500g bei Gemüse, 100g bei Käse');"
-                 onmouseout="help(' ');" >
-           <input type='text' size='4' class='number' name='verteilmult' id='newverteilmult'
-             value='<?php echo $vorschlag['kan_verteilmult']; ?>'
-             title='Vielfache der Einheit: meist 1, ausser bei g, z.B. 1000 fuer 1kg'
-             onchange='preisberechnung_vorwaerts();'>
-           <select size='1' name='verteileinheit' id='newverteileinheit'
-             onchange='preisberechnung_vorwaerts();'>
-               <?php echo optionen_einheiten( $vorschlag['kan_verteileinheit'] ); ?>
-           </select>
-           </span>
-        <?php
-
-      open_tr(); // gebinde
-           open_td( 'label', '', 'Gebindegr&ouml;&szlig;e:' );
-           open_td();
-           ?>
-           <span onmouseover="help('Gebindegroesse: wieviel von diesem Produkt muessen wir auf einmal bestellen --- muss ein Vielfaches fer V-Einheit sein!');"
-                 onmouseout="help(' ');" >
-           <input type='text' size='4' class='number' name='gebindegroesse' id='newgebindegroesse'
-             value='<?php echo mult2string( $vorschlag['gebindegroesse'] / $vorschlag['lv_faktor'] ) ; ?>'
-             onchange='preisberechnung_vorwaerts();'>
-           * <span id='gebindegroesse_liefereinheit']>
-               <?php echo $vorschlag['kan_liefermult']; ?>
-               <?php echo $vorschlag['kan_liefereinheit']; ?>
-             </span>
-           </span>
-         <?php
-
-        if( $vorschlag['kan_verteileinheit'] != $vorschlag['kan_liefereinheit'] )
-          $display = 'inline';
-        else
-          $display = 'none';
-        open_span( '', "style='padding-left:3em;display:$display;' id='umrechnung_einheiten'" );
-          ?>
-           <span onmouseover="help('Umrechnung: hier müsst ihr der Software helfen, die Liefereinheit in die Verteileinheit umzurechnen!');"
-                 onmouseout="help(' ');" >
-          Umrechnung der Einheiten:
-            <span id='umrechnung_liefereinheit'><?php echo "{$vorschlag['kan_liefermult']} {$vorschlag['kan_liefereinheit']}"; ?></span>
-            =
-            <input type='text' size='6' class='number' name='lv_faktor' id='newlv_faktor' value='<?php echo mult2string( $vorschlag['lv_faktor'] ); ?>'
-             onchange='preisberechnung_vorwaerts();'>
-            *  <span id='umrechnung_verteileinheit'><?php echo "{$vorschlag['kan_verteilmult']} {$vorschlag['kan_verteileinheit']}"; ?></span>
-           </span>
-          <?php
-        close_span();
+      form_rows_lieferpreis( $vorschlag );
 
       open_tr();
         open_td( 'label', '', 'gültig ab:' );
@@ -947,97 +1058,7 @@ function formular_produktpreis( $produkt_id, $vorschlag = array() ) {
     open_div( 'kommentar bottom', "id='preisform_hinweise' style='height:1em;padding:1em;'", ' ' );
   close_form();
 
-  ?>
-  <script type="text/javascript">
-
-    var mwst, pfand, verteilmult, verteileinheit, preis, gebindegroesse_in_liefereinheiten,
-      liefermult, liefereinheit, lieferpreis, lv_faktor;
-
-    var preisform = '<?php echo "form_$form_id"; ?>';
-
-    // vorwaerts: lieferpreis berechnen
-    //
-    var vorwaerts = 0;
-
-    function preiseintrag_auslesen() {
-      mwst = parseFloat( document.forms[preisform].newmwst.value );
-      pfand = parseFloat( document.forms[preisform].newpfand.value );
-      verteilmult = parseFloat( document.forms[preisform].newverteilmult.value );
-      verteileinheit = document.forms[preisform].newverteileinheit.value;
-      liefermult = parseFloat( document.forms[preisform].newliefermult.value );
-      liefereinheit = document.forms[preisform].newliefereinheit.value;
-      vpreis = parseFloat( document.forms[preisform].newvpreis.value );
-      lieferpreis = parseFloat( document.forms[preisform].newlieferpreis.value );
-      gebindegroesse_in_liefereinheiten = parseFloat( document.forms[preisform].newgebindegroesse.value );
-      lv_faktor = parseFloat( document.forms[preisform].newlv_faktor.value );
-      if( liefermult < 0.01 )
-        liefermult = 0.01;
-      if( verteilmult < 0.01 )
-        verteilmult = 0.01;
-      if( liefereinheit == verteileinheit )
-        lv_faktor = liefermult / verteilmult;
-      // init lv_faktor; kludge alert - we really need Q-numbers here!
-      if( lv_faktor < 0.001 )
-        lv_faktor = 1;
-    }
-
-    preiseintrag_auslesen();
-
-    function preiseintrag_update() {
-      document.forms[preisform].newmwst.value = mwst;
-      document.forms[preisform].newpfand.value = pfand;
-      document.forms[preisform].newverteilmult.value = verteilmult;
-      document.forms[preisform].newverteileinheit.value = verteileinheit;
-      document.forms[preisform].newvpreis.value = vpreis;
-      document.forms[preisform].newgebindegroesse.value = gebindegroesse_in_liefereinheiten;
-      document.forms[preisform].newliefermult.value = liefermult;
-      document.forms[preisform].newliefereinheit.value = liefereinheit;
-      document.forms[preisform].newlieferpreis.value = lieferpreis;
-      document.forms[preisform].newlv_faktor.value = ( lv_faktor.toPrecision(3) );
-      document.getElementById("gebindegroesse_liefereinheit").firstChild.nodeValue = liefermult + ' ' + liefereinheit;
-      document.getElementById("umrechnung_liefereinheit").firstChild.nodeValue = liefermult + ' ' + liefereinheit;
-      document.getElementById("umrechnung_verteileinheit").firstChild.nodeValue = verteilmult + ' ' + verteileinheit;
-      if( liefereinheit == verteileinheit )
-        document.getElementById("umrechnung_einheiten").style.display = 'none';
-      else
-        document.getElementById("umrechnung_einheiten").style.display = 'inline';
-    }
-
-    function preisberechnung_rueckwaerts() {
-      vorwaerts = 0;
-      preiseintrag_auslesen();
-      berechnen = true; // document.forms[preisform].dynamischberechnen.checked;
-      if( berechnen ) {
-        lieferpreis =
-          parseInt( 0.499 + 10000 * ( vpreis - pfand ) / ( 1.0 + mwst / 100.0 ) * lv_faktor ) / 10000.0;
-      }
-      preiseintrag_update();
-    }
-
-    function preisberechnung_vorwaerts() {
-      vorwaerts = 1;
-      preiseintrag_auslesen();
-      berechnen = true; // document.forms[preisform].dynamischberechnen.checked;
-      if( berechnen ) {
-        vpreis =
-          parseInt( 0.499 + 10000 * ( lieferpreis * ( 1.0 + mwst / 100.0 ) / lv_faktor + pfand ) ) / 10000.0;
-      }
-      preiseintrag_update();
-    }
-
-    function preisberechnung_default() {
-      if( vorwaerts )
-        preisberechnung_vorwaerts();
-      else
-        preisberechnung_rueckwaerts();
-    }
-
-    function help(s) {
-      document.getElementById('preisform_hinweise').firstChild.nodeValue = s;
-    }
-
-  </script>
-  <?php
+  preisform_javascript( $form_id );
 }
 
 function action_form_produktpreis() {
@@ -1186,16 +1207,8 @@ function fieldset_edit_transaction( $id, $tag, $editable ) {
 //
 // Erwartet per POST, was auf der Rechnung steht. Die zweite Funktion speichert mit sql_lieferung_aufnehmen().
 
-// Einheit als Zahl und Auswahl, wie im Preisformular. Unbekanntes von der Rechnung muss ausgewaehlt werden.
-function einheit_auswahl( $einheit, $multname, $einheitname, $title ) {
-  $k = kanonische_einheit( $einheit, false );
-  return "<input type='text' class='number' size='5' name='$multname' value='" . ( $k ? (float) $k[0] : 1 ) . "' title='$title'>
-    <select name='$einheitname' title='$title'>"
-    . ( $k ? '' : "<option value='' selected>(unbekannt: $einheit)</option>" ) . optionen_einheiten( $k ? $k[1] : '' ) . '</select>';
-}
-
 function lieferung_aufnehmen_parameter( $bestell_id_set ) {
-  global $ziel, $nummer, $name, $menge, $liefereinheit, $liefermult, $preis, $mwst;
+  global $ziel, $nummer, $name, $menge, $liefereinheit, $liefermult, $lieferpreis, $mwst;
   need_http_var( 'ziel', '/^\d+_\d+$/' );    // <bestell_id>_<ersetztes Produkt oder 0>
   need_http_var( 'nummer', 'H' );
   need_http_var( 'name', 'H' );
@@ -1203,7 +1216,7 @@ function lieferung_aufnehmen_parameter( $bestell_id_set ) {
   need_http_var( 'liefereinheit', 'H' );     // vom Rechnungsabgleich mit Masszahl ("1000 g"), aus dem Formular getrennt
   if( get_http_var( 'liefermult', 'f' ) )
     $liefereinheit = "$liefermult $liefereinheit";
-  need_http_var( 'preis', 'f' );             // netto je L-Einheit
+  need_http_var( 'lieferpreis', 'f' );       // netto je L-Einheit
   need_http_var( 'mwst', 'f' );
   list( $bestell_id, $original_id ) = explode( '_', $ziel );
   need( in_array( $bestell_id, $bestell_id_set ), 'Bestellung gehört nicht zu dieser Abrechnung' );
@@ -1225,7 +1238,7 @@ function lieferung_aufnehmen_parameter( $bestell_id_set ) {
 }
 
 function formular_lieferung_aufnehmen( $bestell_id_set ) {
-  global $ziel, $nummer, $name, $menge, $liefereinheit, $preis, $mwst, $form_id;
+  global $ziel, $nummer, $name, $menge, $liefereinheit, $lieferpreis, $mwst, $form_id;
   list( $bestell_id, $original_id, $anummer, $produkt, $katalog ) = lieferung_aufnehmen_parameter( $bestell_id_set );
 
   $original = false;
@@ -1274,6 +1287,11 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
   if( $katalog && $katalog['gebinde'] > 0 && kanonische_einheit( $katalog['liefereinheit'], false ) == $l )
     $gebindegroesse = $katalog['gebinde'] * $lv_faktor;
   $gebindegroesse = max( 1, round( $gebindegroesse ? $gebindegroesse : $lv_faktor ) );
+  $vorschlag = array( 'lieferpreis' => $lieferpreis, 'mwst' => $mwst, 'pfand' => $pfand, 'gebindegroesse' => $gebindegroesse, 'lv_faktor' => $lv_faktor
+  , 'liefereinheit' => $l ? $liefereinheit : '1 ST', 'verteileinheit' => $l ? $verteileinheit : '1 ST' );
+  if( ! $l )
+    $vorschlag['unbekannte_einheit'] = $liefereinheit;
+  $vorschlag = preisdatenSetzen( $vorschlag );
 
   $form_id = open_form( '', 'action=aufnehmen' );
   hidden_input( 'nummer', $nummer );
@@ -1294,26 +1312,25 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
         open_td( '', '', "<select name='ziel' onchange=\"this.form.elements['action'].value = 'aufnehmen_formular'; submit_form( $form_id );\">$auswahl</select>" );
       open_tr();
         open_td( 'label', '', 'Geliefert:' );
-        open_td( '', '', "<input type='text' class='number' size='8' name='menge' value='" . (float) $menge . "'> ×
-          " . einheit_auswahl( $liefereinheit, 'liefermult', 'liefereinheit', 'Liefereinheit' ) . "
-          zu <input type='text' class='number' size='8' name='preis' value='" . (float) $preis . "'> € netto,
-          MwSt <input type='text' class='number' size='4' name='mwst' value='" . (float) $mwst . "'> %" );
+        open_td( '', '', "<input type='text' class='number' size='8' name='menge' value='" . (float) $menge . "'> *
+          <span id='geliefert_liefereinheit'>" . ( $l ? "{$vorschlag['kan_liefermult']} {$vorschlag['kan_liefereinheit']}" : $liefereinheit ) . '</span>' );
       open_tr();
-        open_td( 'label', '', 'Verteilen in:' );
-        open_td( '', '', einheit_auswahl( $verteileinheit, 'verteilmult', 'verteileinheit', 'Verteileinheit' ) . ", davon <input type='text' class='number' size='6' name='lv_faktor' value='" . round( $lv_faktor, 6 ) . "'> je Liefereinheit
-          <span class='small'>(wird bei Gewicht und Volumen berechnet)</span>" );
+        open_td( 'label', '', 'MWSt:' );
+        open_td( '', '', "<input type='text' size='4' class='number' name='mwst' id='newmwst' value='" . (float) $mwst . "'
+          title='Mehrwertsteuer-Satz in Prozent' onchange='preisberechnung_vorwaerts();'>" );
       open_tr();
-        open_td( 'label', '', 'Gebinde beim Bestellen:' );
-        open_td( '', '', "<input type='text' class='number' size='6' name='gebindegroesse' value='$gebindegroesse'> Verteileinheiten,
-          Pfand je Verteileinheit <input type='text' class='number' size='6' name='pfand' value='" . (float) $pfand . "'> €" );
+        open_td( 'label', '', 'Pfand:' );
+        open_td( '', '', "<input type='text' size='4' class='number' name='pfand' id='newpfand' value='" . sprintf( '%.2lf', $pfand ) . "'
+          title='Pfand pro V-Einheit' onchange='preisberechnung_vorwaerts();'>" );
+      form_rows_lieferpreis( $vorschlag );
       if( $original ) {
         $ol = kanonische_einheit( $original['liefereinheit'], false );
         if( $l && $ol && $l[1] == $ol[1] && $original['lieferpreis'] > 0 ) {
-          $prozent = 100 * ( ( $preis / $l[0] ) / ( $original['lieferpreis'] / $ol[0] ) - 1 );
+          $prozent = 100 * ( ( $lieferpreis / $l[0] ) / ( $original['lieferpreis'] / $ol[0] ) - 1 );
           open_tr();
             open_td( 'label', '', 'Preisvergleich:' );
             open_td( $prozent >= 15 ? 'warn' : '', '', 'Original ' . price_view( $original['lieferpreis'] * $l[0] / $ol[0] ) . ', Ersatz '
-              . price_view( $preis ) . " € netto je $liefereinheit (" . sprintf( '%+.0f', $prozent ) . ' %)'
+              . price_view( $lieferpreis ) . " € netto je $liefereinheit (" . sprintf( '%+.0f', $prozent ) . ' %)'
               . ( $prozent >= 15 ? '. War das so abgesprochen? Die Gruppen zahlen den Preis des Ersatzes.' : '' ) );
         }
         $gruppen = array();
@@ -1340,25 +1357,30 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
           echo fc_link( 'self', 'class=button,text=Abbrechen' );
           submission_button( 'Übernehmen' );
     close_table();
+    open_div( 'kommentar bottom', "id='preisform_hinweise' style='height:1em;padding:1em;'", ' ' );
   close_fieldset();
   close_form();
+  preisform_javascript( $form_id );
 }
 
 function action_lieferung_aufnehmen( $bestell_id_set ) {
-  global $ziel, $nummer, $name, $menge, $liefereinheit, $preis, $mwst
+  global $ziel, $nummer, $name, $menge, $liefereinheit, $lieferpreis, $mwst
        , $verteileinheit, $verteilmult, $lv_faktor, $gebindegroesse, $pfand, $produktgruppen_id, $umziehen;
   list( $bestell_id, $original_id, $anummer, $produkt, $katalog ) = lieferung_aufnehmen_parameter( $bestell_id_set );
   need_http_var( 'verteileinheit', 'H' );
   need_http_var( 'verteilmult', 'f' );
   $verteileinheit = "$verteilmult $verteileinheit";
   need_http_var( 'lv_faktor', 'f' );
-  need_http_var( 'gebindegroesse', 'u' );
+  need_http_var( 'gebindegroesse', 'f' );    // in L-Einheiten
   need_http_var( 'pfand', 'f' );
   get_http_var( 'produktgruppen_id', 'u', 0 );
   get_http_var( 'umziehen', 'u', 0 );
 
+  $lv_faktor = lv_faktor_pruefen( $liefereinheit, $verteileinheit, $lv_faktor );
+  $gebindegroesse = floor( $gebindegroesse * $lv_faktor + 0.02 );  // wie in action_form_produktpreis()
+
   $werte = array(
-    'lieferpreis' => $preis, 'bestellnummer' => $nummer, 'gebindegroesse' => $gebindegroesse, 'mwst' => $mwst, 'pfand' => $pfand
+    'lieferpreis' => $lieferpreis, 'bestellnummer' => $nummer, 'gebindegroesse' => $gebindegroesse, 'mwst' => $mwst, 'pfand' => $pfand
   , 'liefereinheit' => $liefereinheit, 'verteileinheit' => $verteileinheit, 'lv_faktor' => $lv_faktor
   );
   foreach( array( 'herkunft', 'verband', 'hersteller', 'ean_einzeln', 'bemerkung' ) as $feld )
