@@ -182,6 +182,7 @@ var PfandVorfuellen = (function() {
     let namenUebernehmen = true;
     let neue = [];         // anzulegende Verpackungen
     let bereinigt = {};      // auf 0 gesetzte Eintraege: id -> [ geliefert, gutgeschrieben ] vorher
+    let uebernommen = {};    // durch die Rechnung ersetzte Mengen: id -> [ geliefert, gutgeschrieben ] vorher
     let nurPruefen = false;  // nach dem Speichern: vergleichen, aber nichts eintragen
     let kontrolle = null;
 
@@ -297,6 +298,26 @@ var PfandVorfuellen = (function() {
       delete bereinigt[id];
     }
 
+    // abweichende Mengen durch die der Rechnung ersetzen
+    function uebernehmen( id, neu ) {
+      const felder = [ feld( 'voll', id ), feld( 'leer', id ) ];
+      uebernommen[id] = felder.map( f => anzahl( f ) );
+      felder.forEach( function( f, i ) {
+        f.value = String( neu[i] );
+        vorgefuellt[f.name] = f.value;
+        f.classList.toggle( 'vorgefuellt', neu[i] !== uebernommen[id][i] );
+      } );
+    }
+
+    function uebernehmenZuruecknehmen( id ) {
+      [ feld( 'voll', id ), feld( 'leer', id ) ].forEach( function( f, i ) {
+        f.value = String( uebernommen[id][i] );
+        delete vorgefuellt[f.name];
+        f.classList.remove( 'vorgefuellt' );
+      } );
+      delete uebernommen[id];
+    }
+
     function namenZeigen( namen ) {
       const anders = o.verpackungen.filter( v => namen[v.id] && namen[v.id] !== v.name );
       o.verpackungen.forEach( function( v ) {
@@ -347,6 +368,8 @@ var PfandVorfuellen = (function() {
         const felder = [ feld( 'voll', v.id ), feld( 'leer', v.id ) ];
         const alt = [ vorhanden[v.id].voll, vorhanden[v.id].leer ];
         const m = z.mengen[v.id];
+        if( ! vonHier( v ) || ! m )
+          delete uebernommen[v.id];
         if( ! m ) {
           if( vonHier( v ) )
             felder.forEach( function( f ) {  // Auswahl wurde zurueckgenommen
@@ -365,10 +388,22 @@ var PfandVorfuellen = (function() {
         }
         delete bereinigt[v.id];
         const neu = [ m.voll, m.leer ];
+        if( uebernommen[v.id] ) {
+          const vorher = uebernommen[v.id];
+          if( neu.some( ( n, i ) => String( n ) !== felder[i].value ) ) {  // Zuordnung hat sich inzwischen geaendert
+            uebernehmen( v.id, neu );
+            uebernommen[v.id] = vorher;
+          }
+          const zeige = i => vorher[i] === neu[i] ? neu[i] : vorher[i] + ' → ' + neu[i];
+          konflikte.push( { zellen: [ v.name, zeige( 0 ), neu[0], zeige( 1 ), neu[1]
+                                    , knopf( 'rückgängig', () => uebernehmenZuruecknehmen( v.id ) ) ] } );
+          return;
+        }
         if( alt[0] === neu[0] && alt[1] === neu[1] )
           return;
         if( alt[0] || alt[1] || nurPruefen ) {
-          konflikte.push( { zellen: [ v.name, alt[0], neu[0], alt[1], neu[1] ] } );
+          konflikte.push( { id: v.id, neu: neu, zellen: [ v.name, alt[0], neu[0], alt[1], neu[1]
+                                                        , knopf( 'Menge der Rechnung übernehmen', () => uebernehmen( v.id, neu ) ) ] } );
           return;
         }
         felder.forEach( function( f, i ) {
@@ -404,8 +439,12 @@ var PfandVorfuellen = (function() {
       }
       if( konflikte.length ) {
         o.ausgabe.appendChild( knoten( 'h4', '', nurPruefen ? 'Gespeicherte Mengen weichen von der Rechnung ab'
-                                                                   : 'Schon andere Mengen eingetragen, nicht geändert' ) );
-        o.ausgabe.appendChild( tabelle( [ 'Bezeichnung', 'geliefert', 'laut Rechnung', 'gutgeschrieben', 'laut Rechnung' ], konflikte ) );
+                                                                   : 'Schon andere Mengen eingetragen' ) );
+        o.ausgabe.appendChild( tabelle( [ 'Bezeichnung', 'geliefert', 'laut Rechnung', 'gutgeschrieben', 'laut Rechnung', '' ], konflikte ) );
+        const offene = konflikte.filter( k => k.id );
+        if( offene.length > 1 )
+          o.ausgabe.appendChild( knopf( 'alle ' + offene.length + ' Mengen der Rechnung übernehmen'
+                                      , () => offene.forEach( k => { uebernehmen( k.id, k.neu ); } ) ) );
       }
       if( zusaetzlich.length ) {
         o.ausgabe.appendChild( knoten( 'h4', '', 'Eingetragen, aber nicht auf der Rechnung gefunden' ) );
@@ -470,6 +509,7 @@ var PfandVorfuellen = (function() {
       namenUebernehmen = true;
       neue = [];
       bereinigt = {};
+      uebernommen = {};
       nurPruefen = false;
       kontrolle = null;
       namenZeigen( {} );
