@@ -1511,9 +1511,9 @@ function ausgeborgte_produkte_view( $ausgeborgt, $lieferanten_id, $editable ) {
       open_tr();
         open_td( '', '', fc_link( 'produktpreise', array( 'produkt_id' => $id, 'text' => $p['name'], 'class' => 'href' ) ) );
         open_td( 'number', '', $p['artikelnummer'] );
-        open_td( '', '', $p['katalog_a'] ?? 'steht nicht darin' );
+        open_td( '', '', $p['katalog_a'] ?? 'kein Treffer' );
         open_td( 'number', '', $p['bestellnummer'] );
-        open_td( '', '', ( $p['katalog_b'] ?? 'steht nicht darin' ) . ( $p['anderes_produkt'] === null ? '' : " <div class='small'>gehört zu "
+        open_td( '', '', ( $p['katalog_b'] ?? 'kein Treffer' ) . ( $p['anderes_produkt'] === null ? '' : " <div class='small'>gehört zu "
           . fc_link( 'produktpreise', array( 'produkt_id' => $p['anderes_produkt'], 'class' => 'href'
                                            , 'text' => sql_produkt( $p['anderes_produkt'] )['name'] ) ) . '</div>' ) );
         open_td( '', '', $p['letzte_lieferung'] ?? '-' );
