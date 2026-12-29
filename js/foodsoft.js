@@ -357,18 +357,25 @@ var MagicCalculator = Class.create(
     this.mBazaarValue = parseFloat($('menge_' + this.mBazaarField).textContent);
     this.mBazaarTarget = this.parseValue($('magic_' + this.mBazaarField).value);
   },
+  // Menge, wie die Datenbank sie speichert: auf 1/1000 V-Einheit gerundet, bei 1500 g also in Schritten von 1.5 g.
+  // Mit den gerundet angezeigten Mengen ginge die Summe sonst nicht auf.
+  storedValue: function(value) {
+    return Math.round(value / this.mDistMult * 1000) / 1000 * this.mDistMult;
+  },
   recalcCurrentBazaar: function() {
-    this.mBazaarValue = this.mTotal;
+    this.mBazaarValue = this.storedValue(this.mTotal);
     for (var i = 0; i < this.mGroupValues.length; ++i)
     {
-      this.mBazaarValue -= this.mGroupValues[i];
+      this.mBazaarValue -= this.storedValue(this.mGroupValues[i]);
     }
-    this.mBazaarValue -= this.mTrashValue;
+    this.mBazaarValue -= this.storedValue(this.mTrashValue);
+    this.mBazaarValue = Math.round(this.mBazaarValue * 1000) / 1000 + 0; // + 0: no negative zero
     this.mBazaarRestValue = this.mBazaarValue;
     for (var i = 0; i < this.mGroupValues.length; ++i)
     {
-      this.mBazaarRestValue -= this.mGroupBazaarValues[i];
+      this.mBazaarRestValue -= this.storedValue(this.mGroupBazaarValues[i]);
     }
+    this.mBazaarRestValue = Math.round(this.mBazaarRestValue * 1000) / 1000 + 0;
   },
   formatNumber: function(number, precision) {
     var string = number.toFixed(precision);
@@ -472,7 +479,8 @@ var MagicCalculator = Class.create(
     this.fetchValues();
     this.recalcCurrentBazaar();
     this.publishCurrentBazaar();
-    this.mBazaarTarget = this.mBazaarValue;
+    // whole numbers stay whole numbers
+    this.mBazaarTarget = this.mNotInteger ? this.mBazaarValue : Math.round(this.mBazaarValue);
     $('magic_' + this.mBazaarField).value = this.formatNumber(this.mBazaarTarget, 3);
     this.calculate();
     this.displayResult();
