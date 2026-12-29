@@ -41,20 +41,25 @@ function verteilmenge_auffaellig( menge, erwartet ) {
   return erwartet > 0 && menge != 0 && ( menge < erwartet * 0.5 || menge > erwartet * 1.5 );
 }
 
+// Jede Menge wird auf 1/1000 V-Einheit gerundet gespeichert. So viel kann die Summe allein dadurch abweichen:
+function verteilrest_toleranz( verteilmult, anzahl ) {
+  return verteilmult / 1000 * Math.max( 1, anzahl ) / 2 + 0.0005;
+}
+
 // Wie viel vom Rest hat der Basar selbst bestellt? Das ist kein Ueberschuss und wird nicht verteilt oder weggeworfen.
 function verteilrest_basar( rest, basar_bestellt, basarkaeufe ) {
   return Math.min( Math.max( 0, basar_bestellt - basarkaeufe ), Math.max( 0, rest ) );
 }
 
 // Text zur Summenkontrolle; rest: Liefermenge minus Zuteilungen, Muell und Basarkaeufe; fuer_basar: siehe oben
-function verteilrest_text( rest, liefermenge, basarkaeufe, einheit, fuer_basar ) {
+function verteilrest_text( rest, liefermenge, basarkaeufe, einheit, fuer_basar, toleranz ) {
   var zahl = function( x ) { return String( Math.round( x * 1000 ) / 1000 ); };
   var davor = '';
   if( fuer_basar > 0 ) {
     davor = zahl( fuer_basar ) + ' ' + einheit + ' für den Basar (hat bestellt). ';
     rest -= fuer_basar;
   }
-  if( Math.abs( rest ) < 0.0005 )
+  if( Math.abs( rest ) < ( toleranz || 0.0005 ) )
     return davor + 'Summe stimmt.';
   var prozent = liefermenge > 0 ? ' (' + ( Math.abs( rest ) / liefermenge * 100 ).toFixed( 1 ) + ' %)' : '';
   var menge = zahl( Math.abs( rest ) ) + ' ' + einheit + prozent;
@@ -376,11 +381,13 @@ var verteilliste = {
     var rest = Math.round( r.mBazaarRestValue * 1000 ) / 1000;
     var summe = this.summe( r.mGroupValues );
     var kaeufe = this.basarkaeufe( p );
+    var mengen = r.mGroupValues.concat( r.mGroupBazaarValues, [ r.mTrashValue ] ).filter( function( x ) { return x != 0; } );
+    var toleranz = verteilrest_toleranz( r.mDistMult, mengen.length );
     p.fuer_basar = isNaN( rest ) ? 0 : verteilrest_basar( rest, p.basar_bestellt, kaeufe );
     p.rest = rest - p.fuer_basar;
 
     p.basar_rechnerisch = Math.round( r.mBazaarValue * 1000 ) / 1000;
-    if( p.basar_ziel !== null && Math.abs( p.basar_ziel - p.basar_rechnerisch ) < 0.0005 )
+    if( p.basar_ziel !== null && Math.abs( p.basar_ziel - p.basar_rechnerisch ) < toleranz )
       p.basar_ziel = null; // geht auf
     var ziel = p.basar_ziel;
     if( ziel === null )
@@ -396,9 +403,9 @@ var verteilliste = {
     }
     p.text.textContent = ( p.hinweis ? p.hinweis + ' ' : '' )
       + ( isNaN( rest ) || isNaN( p.rest ) ? 'Eine Menge ist leer oder keine Zahl.' : ziel !== null ? verteilbasar_text( ziel, p.basar_rechnerisch, r.mTotal, p.einheit )
-        : verteilrest_text( rest, r.mTotal, kaeufe, p.einheit, p.fuer_basar ) );
-    p.text.className = p.rest < 0 ? 'verteil_zuviel' : '';
-    var offen = Math.abs( p.rest ) >= 0.0005; // bei NaN falsch
+        : verteilrest_text( rest, r.mTotal, kaeufe, p.einheit, p.fuer_basar, toleranz ) );
+    p.text.className = p.rest <= -toleranz ? 'verteil_zuviel' : '';
+    var offen = Math.abs( p.rest ) >= toleranz; // bei NaN falsch
     p.glatt_knopf.style.display = offen && summe > 0 ? '' : 'none';
     p.muell_knopf.style.display = offen ? '' : 'none';
     p.muell_knopf.textContent = p.rest > 0 ? 'Rest auf Müll (M)' : 'Als negativer Müll (M)';
@@ -411,6 +418,8 @@ var verteilliste = {
   // Vorschlag des Zauberstabs; uebernommen wird er erst mit dessen Knopf "OK"
   glattziehen: function( p ) {
     var ziel = p.basar_ziel !== null ? p.basar_ziel : Math.round( ( this.basarkaeufe( p ) + p.fuer_basar ) * 1000 ) / 1000;
+    if( ! p.rechner.mNotInteger )
+      ziel = Math.round( ziel );
     p.rechner.initUi();
     // im Basar bleibt, was eingetragen ist, sonst was dort schon gekauft wurde und was er selbst bestellt hat:
     document.getElementById( 'magic_' + p.schluessel + '_' + p.basar_id ).value = String( ziel );
@@ -420,7 +429,12 @@ var verteilliste = {
 
   auf_muell: function( p ) {
     var feld = document.getElementById( 'menge_' + p.schluessel + '_' + p.muell_id );
-    feld.value = String( Math.round( ( parseFloat( feld.value ) + p.rest ) * 1000 ) / 1000 );
+    var r = p.rechner;
+    var menge = Math.round( ( r.storedValue( parseFloat( feld.value ) ) + p.rest ) * 1000 ) / 1000;
+    // ganze Zahl, wenn sie genauso gespeichert wird:
+    if( r.storedValue( Math.round( menge ) ) === r.storedValue( menge ) )
+      menge = Math.round( menge );
+    feld.value = String( menge );
     feld.dispatchEvent( new Event( 'change', { bubbles: true } ) );
     p.fertig_knopf.focus();
   },

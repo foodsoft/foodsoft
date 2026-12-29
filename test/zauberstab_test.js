@@ -81,4 +81,13 @@ e = rechne(3, 0, 0, [0, 0, 0]);
 pruefe('alle Mengen 0: bleibt so, ohne Haenger', e, String(e) === '0,0,0');
 e = rechne(3, 0, 0, [NaN, 1, 1]);
 pruefe('leeres Feld: kein Haenger', e, Array.isArray(e));
+// Rechnung wie in der Datenbank: Kuerbis zu 1500 g, angezeigt sind gerundete Mengen (2051 statt 2050.5)
+const k = new MagicCalculator();
+k.mDistMult = 1500;
+k.mTotal = 13500;
+k.mTrashValue = -590;
+k.mGroupValues = [2400, 2051, 2430, 1640, 1700, 2400, 0, 1470, 0];
+k.mGroupBazaarValues = k.mGroupValues.map(() => 0);
+k.recalcCurrentBazaar();
+pruefe('Basar trotz gerundeter Anzeige 0', k.mBazaarValue + ' / ' + k.mBazaarRestValue, k.mBazaarValue === 0 && k.mBazaarRestValue === 0);
 process.exit(fehler ? 1 : 0);

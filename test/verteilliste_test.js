@@ -19,8 +19,8 @@
 const fs = require('fs');
 const path = require('path');
 const quelle = fs.readFileSync(path.join(__dirname, '../js/verteilliste.js'), 'utf8');
-const { deuten, auffaellig, rest, basar, basartext } = new Function(quelle
-  + '\nreturn { deuten: verteilmenge_deuten, auffaellig: verteilmenge_auffaellig, rest: verteilrest_text, basar: verteilrest_basar, basartext: verteilbasar_text };')();
+const { deuten, auffaellig, rest, basar, basartext, toleranz } = new Function(quelle
+  + '\nreturn { deuten: verteilmenge_deuten, auffaellig: verteilmenge_auffaellig, rest: verteilrest_text, basar: verteilrest_basar, basartext: verteilbasar_text, toleranz: verteilrest_toleranz };')();
 
 let fehler = 0;
 function gleich(was, ist, soll) {
@@ -62,4 +62,7 @@ gleich('Basar bekommt nichts bei Fehlmenge', basar(-50, 500, 0), 0);
 gleich('mehr im Basar als berechnet', basartext(376, 310, 3000, 'g'),
   'Basar 376 statt rechnerisch 310 g: 66 g (2.2 %) mehr verteilt als geliefert.');
 gleich('weniger im Basar', basartext(300, 310, 3000, 'g'), 'Basar 300 statt rechnerisch 310 g: 10 g (0.3 %) fehlen.');
+gleich('Rundungsrest', rest(-1, 13500, 0, 'g', 0, toleranz(1500, 8)), 'Summe stimmt.');
+gleich('mehr als Rundung', rest(-10, 13500, 0, 'g', 0, toleranz(1500, 8)), '10 g (0.1 %) mehr verteilt als geliefert.');
+gleich('ein Stück ist nie Rundung', rest(1, 4, 0, 'ST', 0, toleranz(1, 40)), '1 ST (25.0 %) übrig, bleibt im Basar.');
 process.exit(fehler ? 1 : 0);
