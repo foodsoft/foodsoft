@@ -252,6 +252,14 @@ function fc_window_defaults( $name ) {
       $parameters['class'] = 'href';
       $options = array_merge( $large_window_options, array( 'width' => 1000, 'height' => 820 ) );
       break;
+    case 'rechnungsabgleich':
+      $parameters['window'] = 'rechnungsabgleich';
+      $parameters['window_id'] = 'rechnungsabgleich';
+      $parameters['text'] = 'Rechnung vergleichen';
+      $parameters['title'] = 'Rechnung des Lieferanten mit Liefermengen und Preisen vergleichen...';
+      $parameters['class'] = 'href';
+      $options = array_merge( $large_window_options, array( 'width' => 1200, 'height' => 820 ) );
+      break;
     case 'katalog_upload':
       $parameters['window'] = 'katalog_upload';
       $parameters['window_id'] = 'katalog_upload';

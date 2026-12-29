@@ -14,19 +14,19 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-// terra_worker.js --- liest Terra-Rechnungen im Hintergrund, aufgerufen von js/pfand_vorfuellen.js
+// terra_worker.js --- liest Terra-Rechnungen im Hintergrund, aufgerufen von js/terra_lesen.js
 //
 // Als Web Worker, weil Prototype 1.7 auf der Seite Funktionen ersetzt, die pdf.js und terra.js brauchen.
-// Nachricht: { daten: ArrayBuffer, adressen: { pdf, pdfworker, terra } }, Antwort: { ergebnis } oder { fehler }
+// Nachricht: { daten: ArrayBuffer, adressen: { pdf, pdfworker, terra }, funktion: Name in Terra }, Antwort: { ergebnis } oder { fehler }
 
 self.onmessage = async function( nachricht ) {
-  const { daten, adressen } = nachricht.data;
+  const { daten, adressen, funktion } = nachricht.data;
   try {
     const pdfjs = await import( adressen.pdf );
     await import( adressen.terra );
     if( ! pdfjs.GlobalWorkerOptions.workerPort )
       pdfjs.GlobalWorkerOptions.workerPort = new Worker( adressen.pdfworker, { type: 'module' } );
-    self.postMessage( { ergebnis: Terra.auswerten( await Terra.pdfToText( pdfjs, daten ) ) } );
+    self.postMessage( { ergebnis: Terra[funktion]( await Terra.pdfToText( pdfjs, daten ) ) } );
   } catch( e ) {
     self.postMessage( { fehler: String( e && e.message || e ) } );
   }

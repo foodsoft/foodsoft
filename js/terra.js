@@ -218,6 +218,28 @@ const Terra = (() => {
     return { nummer: inv.rg, datum: inv.datum, zeilen: inv.rows.length, ...pfand(inv) };
   }
 
-  return { pdfToText, parseText, auswerten };
+  // Warenpositionen ohne Pfand, je MwSt-Satz gegen die Tabelle auf der Rechnung geprueft.
+  // menge und preis gelten je einheit; menge 0: nicht geliefert
+  function waren(text) {
+    const inv = parseText(text), gelesen = {}, laut = {};
+    const positionen = [];
+    for (const r of inv.rows) {
+      if (r["Pfand"] || r["Artikel"].startsWith("PFAND-GUTSCHRIFTEN") || r["Einzelpreis"] == null) continue;
+      const menge = (r["Gesamtmenge"] != null ? r["Gesamtmenge"] : r["Lief. Menge"]) || 0;
+      gelesen[r["MwSt"]] = (gelesen[r["MwSt"]] || 0) + (r["Gesamtpreis"] || 0);
+      positionen.push({
+        nummer: r["Art.-Nr."], name: r["Artikel"], menge, einheit: r["Einheit"], preis: r["Einzelpreis"], summe: r["Gesamtpreis"] || 0
+      , mwst: +r["MwSt"], bemerkung: r["Bemerkung"], lieferschein: "" });
+    }
+    for (const [k, netto] of inv.vat)
+      if (!k.startsWith("P")) laut[k] = (laut[k] || 0) + netto;
+    const pruefung = [...new Set([...Object.keys(gelesen), ...Object.keys(laut)])].sort().map(k => {
+      const g = r2(gelesen[k] || 0), l = r2(laut[k] || 0);
+      return { mwst: +k, gelesen: g, laut: l, ok: Math.abs(g - l) < 0.005 };
+    });
+    return { nummer: inv.rg, datum: inv.datum, positionen, pruefung };
+  }
+
+  return { pdfToText, parseText, auswerten, waren };
 })();
 if (typeof module !== "undefined") module.exports = Terra; else globalThis.Terra = Terra;

@@ -638,12 +638,16 @@ var ERechnung = (function() {
     return new TextDecoder(zeichensatz).decode(bytes);
   }
 
+  function pufferLesen(puffer) {
+    const text = dekodieren(puffer);
+    if (text.startsWith('%PDF'))
+      throw new Error('Das ist eine PDF-Datei. Bitte die XML-Datei auswählen; Rechnungen im PDF lassen sich direkt öffnen.');
+    return lesen(new DOMParser().parseFromString(text, 'text/xml'));
+  }
+
   function dateiAnzeigen(datei, ziel) {
     return datei.arrayBuffer().then(function(puffer) {
-      const text = dekodieren(puffer);
-      if (text.startsWith('%PDF'))
-        throw new Error('Das ist eine PDF-Datei. Bitte die XML-Datei auswählen; Rechnungen im PDF lassen sich direkt öffnen.');
-      const r = lesen(new DOMParser().parseFromString(text, 'text/xml'));
+      const r = pufferLesen(puffer);
       anzeigen(r, ziel, datei.name);
       // wird beim Drucken in eine PDF-Datei als Dateiname vorgeschlagen:
       document.title = r.art + ' ' + r.nummer + (r.verkaeufer ? ' ' + r.verkaeufer.name : '');
@@ -652,7 +656,7 @@ var ERechnung = (function() {
     });
   }
 
-  return { lesen: lesen, pruefen: pruefen, dateiAnzeigen: dateiAnzeigen };
+  return { lesen: lesen, pruefen: pruefen, pufferLesen: pufferLesen, dateiAnzeigen: dateiAnzeigen };
 })();
 
 if (typeof module !== 'undefined')

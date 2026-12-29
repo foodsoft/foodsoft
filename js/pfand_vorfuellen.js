@@ -17,7 +17,7 @@
 // pfand_vorfuellen.js --- Pfandmengen aus Terra-Rechnungen (PDF) in das Formular des Pfandzettels eintragen
 //
 // Laeuft vollstaendig im Browser, die Datei wird nicht uebertragen; gespeichert wird erst mit dem Knopf im Formular.
-// Verwendet von windows/pfandverpackungen.php. Gelesen wird die Rechnung in js/terra_worker.js.
+// Verwendet von windows/pfandverpackungen.php. Gelesen wird die Rechnung mit js/terra_lesen.js.
 //
 // Beim Speichern merkt sich der Browser-Tab die gelesenen Pfandposten (nicht das PDF) bis zum naechsten Laden der Seite und
 // zeigt dann einmal, ob die gespeicherten Mengen zur Rechnung passen.
@@ -151,27 +151,6 @@ var PfandVorfuellen = (function() {
       } );
     } );
     return t;
-  }
-
-  // Web Worker: dort gibt es kein Prototype, das pdf.js stoert
-  function lesen( datei, adressen ) {
-    return datei.arrayBuffer().then( daten => new Promise( function( fertig, fehler ) {
-      const absolut = {};
-      Object.keys( adressen ).forEach( k => { absolut[k] = new URL( adressen[k], location.href ).href; } );
-      const worker = new Worker( absolut.worker );
-      worker.onmessage = function( m ) {
-        worker.terminate();
-        if( m.data.ergebnis )
-          fertig( m.data.ergebnis );
-        else
-          fehler( new Error( m.data.fehler ) );
-      };
-      worker.onerror = function( e ) {
-        worker.terminate();
-        fehler( new Error( e.message || 'Leseprogramm konnte nicht geladen werden' ) );
-      };
-      worker.postMessage( { daten: daten, adressen: absolut }, [ daten ] );
-    } ) );
   }
 
   // o: { auswahl (Dateifeld), ausgabe (Element), form_id, abrechnung_id, verpackungen, lieferungen: [ 'JJJJ-MM-TT' ], adressen }
@@ -475,7 +454,7 @@ var PfandVorfuellen = (function() {
       for( let i = 0; i < dateien.length; ++i ) {
         const name = dateien[i].name;
         try {
-          const r = await lesen( dateien[i], o.adressen );
+          const r = await terraLesen( await dateien[i].arrayBuffer(), o.adressen, 'auswerten' );
           const falsch = r.pruefung.filter( p => ! p.ok );
           if( ! r.zeilen || r.nummer === '?' )
             meldungen.push( name + ': keine Terra-Rechnung erkannt.' );

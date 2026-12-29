@@ -394,7 +394,10 @@ if( $vorfuellen ) {
     , 'pdfworker' => $foodsoftdir . '/' . mit_version( 'js/lib/pdfjs/pdf.worker.min.js' )
     )
   ), JSON_HEX_TAG | JSON_UNESCAPED_UNICODE );
-  ?> <script type='text/javascript' src='<?php echo $foodsoftdir . '/' . mit_version( 'js/pfand_vorfuellen.js' ); ?>'></script> <?php
+  ?>
+    <script type='text/javascript' src='<?php echo $foodsoftdir . '/' . mit_version( 'js/terra_lesen.js' ); ?>'></script>
+    <script type='text/javascript' src='<?php echo $foodsoftdir . '/' . mit_version( 'js/pfand_vorfuellen.js' ); ?>'></script>
+  <?php
   open_javascript( "
     var pfand_optionen = $js_optionen;
     pfand_optionen.auswahl = document.getElementById( 'pfand_rechnung' );

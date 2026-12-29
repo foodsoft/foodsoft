@@ -110,7 +110,9 @@ chmod 644 js/lib/quagga.js-LICENSE
 chmod 644 js/lib/quagga.min.js
 chmod 644 js/pfand_tabelle.js
 chmod 644 js/pfand_vorfuellen.js
+chmod 644 js/rechnungsabgleich.js
 chmod 644 js/terra.js
+chmod 644 js/terra_lesen.js
 chmod 644 js/terra_worker.js
 chmod 644 js/tooltip.js
 chmod 644 leitvariable.php
@@ -135,6 +137,7 @@ chmod 644 test/hilfen.php
 chmod 644 test/pfand_dubletten_test.php
 chmod 644 test/pfand_preise_test.php
 chmod 644 test/pfand_test.js
+chmod 644 test/rechnungsabgleich_test.js
 chmod 644 test/testdaten.php
 chmod 755 test/umgebung.sh
 chmod 644 test/verteilliste_test.php
@@ -177,6 +180,7 @@ chmod 644 windows/pfandverpackungen.php
 chmod 644 windows/produkte.php
 chmod 644 windows/produktpreise.php
 chmod 644 windows/produktverteilung.php
+chmod 644 windows/rechnungsabgleich.php
 chmod 644 windows/updownload.php
 chmod 644 windows/verluste.php
 chmod 700 .git
