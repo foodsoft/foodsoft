@@ -3917,6 +3917,7 @@ function sql_lieferantenpfand( $lieferanten_id, $bestell_id = 0, $group_by = 'pf
   return mysql2array( doSql( "
     SELECT
       pfandverpackungen.id as verpackung_id
+    , pfandverpackungen.artikelnummer as artikelnummer
     , pfandverpackungen.name as name
     , pfandverpackungen.wert as wert
     , pfandverpackungen.mwst as mwst
@@ -4145,6 +4146,18 @@ function sql_pfandverpackungen_verwendung( $lieferanten_id ) {
   " ) );
 }
 
+// Eigene Reihenfolge der Pfandverpackungen: zuerst $ids, dann alle nicht genannten in bisheriger Reihenfolge
+//
+function sql_pfandverpackungen_reihenfolge( $lieferanten_id, $ids ) {
+  $alle = array_column( mysql2array( doSql( "
+    SELECT id FROM pfandverpackungen WHERE lieferanten_id = $lieferanten_id ORDER BY sort_id, id
+  " ) ), 'id' );
+  $ids = array_unique( $ids );
+  need( ! array_diff( $ids, $alle ), 'Pfandverpackung gehört zu einem anderen Lieferanten!' );
+  foreach( array_merge( $ids, array_diff( $alle, $ids ) ) as $i => $id )
+    sql_update( 'pfandverpackungen', $id, array( 'sort_id' => $i + 1 ) );
+}
+
 // Alle Buchungen der Verpackungen $alt_ids auf $ziel_id umbuchen und $alt_ids deaktivieren. Geht auch bei abgerechneten
 // Bestellungen, denn Lieferant, Wert und MwSt müssen gleich sein; an den Beträgen ändert sich also nichts.
 //
@@ -4152,12 +4165,17 @@ function sql_pfandverpackungen_zusammenfuehren( $ziel_id, $alt_ids ) {
   $ziel = sql_select_single_row( "SELECT * FROM pfandverpackungen WHERE id = $ziel_id" );
   need( $alt_ids, 'Keine Verpackung zum Umbuchen ausgewählt!' );
   need( $ziel['aktiv'], 'Die Verpackung, die bleiben soll, ist deaktiviert!' );
+  $nummer = $ziel['artikelnummer'];
   foreach( $alt_ids as $alt_id ) {
     need( $alt_id != $ziel_id, 'Eine Verpackung kann nicht mit sich selbst zusammengeführt werden!' );
     $alt = sql_select_single_row( "SELECT * FROM pfandverpackungen WHERE id = $alt_id" );
     foreach( array( 'lieferanten_id', 'wert', 'mwst' ) as $spalte )
       need( $alt[$spalte] == $ziel[$spalte], 'Lieferant, Wert und MwSt müssen übereinstimmen!' );
+    if( $nummer === '' )
+      $nummer = $alt['artikelnummer'];
   }
+  if( $nummer !== $ziel['artikelnummer'] )
+    sql_update( 'pfandverpackungen', $ziel_id, array( 'artikelnummer' => $nummer ) );
   foreach( $alt_ids as $alt_id ) {
     // bisherige Buchungen ins Logbuch, damit man sie notfalls zurueckbuchen kann:
     $buchungen = array();
@@ -5587,9 +5605,15 @@ function update_database( $version ) {
       logger( 'update_database: update to version 46 successful' );
     case 46:
       logger( 'starting update_database: from version 46' );
+      patch_database_47();
+    schema_47:
+      sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 47 ) );
+      logger( 'update_database: update to version 47 successful' );
+    case 47:
+      logger( 'starting update_database: from version 47' );
       patch_database_41();
       patch_database_42();
-      goto schema_10003;
+      goto schema_10004;
     schema_10000:
       sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 10000 ) );
       logger( 'update_database: update to version 10000 successful' );
@@ -5612,6 +5636,12 @@ function update_database( $version ) {
       sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 10003 ) );
       logger( 'update_database: update to version 10003 successful' );
     case 10003:
+      logger( 'starting update_database: from version 10003' );
+      patch_database_47();
+    schema_10004:
+      sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 10004 ) );
+      logger( 'update_database: update to version 10004 successful' );
+    case 10004:
       break;
     default:
       error( "update_database: no update path known from version $version" );
@@ -5651,6 +5681,15 @@ function patch_database_45() {
 function patch_database_46() {
   // nicht mehr benutzte Pfandverpackungen ausblenden, z.B. zusammengeführte Dubletten
   doSql( "ALTER TABLE `pfandverpackungen` ADD COLUMN `aktiv` tinyint(1) not null default 1" );
+}
+
+function patch_database_47() {
+  // Artikelnummer der Pfandverpackungen als eigene Spalte; bisher stand sie am Anfang des Namens
+  doSql( "ALTER TABLE `pfandverpackungen` ADD COLUMN `artikelnummer` varchar(20) not null default '' AFTER `lieferanten_id`" );
+  // MySQL weist von links nach rechts zu, die Nummer kommt also noch aus dem alten Namen:
+  doSql( "UPDATE `pfandverpackungen`
+          SET `artikelnummer` = SUBSTRING_INDEX( `name`, ' ', 1 ), `name` = TRIM( SUBSTRING( `name`, LOCATE( ' ', `name` ) + 1 ) )
+          WHERE `name` REGEXP '^[0-9]{5,6} +[^ ]'" );
 }
 
 function wikiLink( $topic, $text, $head = false ) {

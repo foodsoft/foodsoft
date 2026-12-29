@@ -33,10 +33,12 @@ if( $verpackung_id ) {
 } else {
   need_http_var( 'lieferanten_id', 'u', true );
   setWindowSubtitle( 'Neue Pfandverpackung eintragen' );
-  $row = array( 'name' => '', 'wert' => 0.00, 'mwst' => 7.00, 'aktiv' => 1 );
+  $row = array( 'artikelnummer' => '', 'name' => '', 'wert' => 0.00, 'mwst' => 7.00, 'aktiv' => 1 );
 }
 $lieferant_name = sql_lieferant_name( $lieferanten_id );
 
+get_http_var('artikelnummer','H',$row);
+$artikelnummer = trim( $artikelnummer );
 get_http_var('name','H',$row);
 get_http_var('wert','f',$row);
 get_http_var('mwst','f',$row);
@@ -46,7 +48,8 @@ get_http_var( 'aktiv', 'u', $action == 'save' ? 0 : $row );
 $editable or $action  = '';
 if( $action == 'save' ) {
   $values = array(
-    'name' => $name
+    'artikelnummer' => $artikelnummer
+  , 'name' => $name
   , 'wert' => $wert
   , 'mwst' => $mwst
   , 'aktiv' => ( $aktiv ? 1 : 0 )
@@ -54,6 +57,8 @@ if( $action == 'save' ) {
   );
 
   if( ! $name ) $problems .= "<div class='warn'>Die neue Verpackung muss eine Bezeichnung haben!</div>";
+
+  if( strlen( $artikelnummer ) > 20 ) $problems .= "<div class='warn'>Die Artikelnummer ist zu lang!</div>";
 
   // Wenn keine Fehler, dann einfügen...
   global $db_handle;
@@ -83,6 +88,7 @@ open_form( '', 'action=save' );
     echo $msg . $problems;
     open_table('small_form hfill');
       form_row_lieferant( 'Lieferant:', false, $lieferanten_id );
+      form_row_text( 'Artikelnummer:', 'artikelnummer', 10, $artikelnummer );
       form_row_text( 'Bezeichnung:', 'name', 30, $name );
       form_row_betrag( 'Wert:', 'wert', $wert, 4 );
       form_row_betrag( 'MWSt:', 'mwst', $mwst );
