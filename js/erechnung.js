@@ -502,7 +502,8 @@ var ERechnung = (function() {
           name.appendChild(el('div', 'small', z));
         // steht hinter dem Namen, spart beim Drucken viele Zeilen:
         if (p.bemerkungen.length)
-          name.insertBefore(el('span', 'small', ' (' + p.bemerkungen.join(', ') + ')'), name.childNodes[1] || null);
+          name.insertBefore(el('span', '', [' ', el('span', p.bemerkungen.join().length < 40 ? 'small zusatz' : 'small'
+                                              , '(' + p.bemerkungen.join(', ') + ')')]), name.childNodes[1] || null);
         let preistext = preis(p.preis);
         if (p.preisBasis !== 1)
           preistext += ' / ' + zahl(p.preisBasis);
@@ -599,7 +600,9 @@ var ERechnung = (function() {
         parteien.appendChild(parteiAnzeigen(p[0], p[1]));
     a.appendChild(parteien);
 
-    a.appendChild(angabenAnzeigen(r.angaben));
+    const kopf = angabenAnzeigen(r.angaben);
+    kopf.className += ' kopf';
+    a.appendChild(kopf);
     for (const b of r.bemerkungen)
       a.appendChild(el('div', 'bemerkung', b));
     if (r.positionen.length)
