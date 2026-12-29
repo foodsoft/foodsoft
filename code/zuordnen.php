@@ -1742,6 +1742,11 @@ function query_produkte( $op, $keys = array(), $using = array(), $orderby = fals
     $selects[] = 'produktpreise.zeitstart';
     $selects[] = 'produktpreise.zeitende';
     $selects[] = 'produktpreise.lieferpreis';
+    $selects[] = 'produktpreise.herkunft';
+    $selects[] = 'produktpreise.verband';
+    $selects[] = 'produktpreise.hersteller';
+    $selects[] = 'produktpreise.ean_einzeln';
+    $selects[] = 'produktpreise.bemerkung';
     $selects[] = 'produktpreise.id as preis_id';
   }
   if( $using ) {

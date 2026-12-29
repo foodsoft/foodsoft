@@ -799,8 +799,11 @@ function formular_produktpreis( $produkt_id, $vorschlag = array() ) {
   if( ! isset( $vorschlag['bestellnummer'] ) )
     $vorschlag['bestellnummer'] = $preis_id ? $produkt['bestellnummer'] : '';
 
-  if( ! isset( $vorschlag['bemerkung'] ) )
-    $vorschlag['bemerkung'] = $preis_id ? $produkt['bemerkung'] : '';
+  // in alten Preiseintraegen NULL:
+  foreach( array( 'herkunft', 'verband', 'hersteller', 'ean_einzeln', 'bemerkung' ) as $feld ) {
+    if( ! isset( $vorschlag[$feld] ) )
+      $vorschlag[$feld] = $produkt[$feld] ?? '';
+  }
 
   // restliche felder automatisch berechnen:
   //
