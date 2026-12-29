@@ -144,7 +144,7 @@ var verteilliste = {
       self.erwartet[ feld.name ] = parseFloat( feld.defaultValue ) || 0;
     } );
     // Tab geht von Feld zu Feld, nicht ueber die Links dazwischen
-    [ p.kopf, document.getElementById( 'neue_gruppen_' + p.schluessel ),
+    [ p.kopf, document.getElementById( 'liefermenge_' + p.schluessel ), document.getElementById( 'neue_gruppen_' + p.schluessel ),
       document.getElementById( 'menge_' + p.schluessel + '_' + p.basar_id ) ].forEach( function( e ) {
       if( ! e )
         return;
@@ -183,7 +183,7 @@ var verteilliste = {
     for( var zeile = p.kopf.parentNode; zeile && zeile !== ende; zeile = zeile.nextElementSibling ) {
       var felder = zeile.getElementsByTagName( 'input' );
       for( var i = 0; i < felder.length; ++i ) {
-        if( /^(liefermenge_\d+_\d+|(menge|basarmenge)_\d+_\d+_\d+)$/.test( felder[i].name ) )
+        if( /^(menge|basarmenge)_\d+_\d+_\d+$/.test( felder[i].name ) )
           ergebnis.push( felder[i] );
       }
     }
@@ -191,7 +191,7 @@ var verteilliste = {
   },
 
   produkt_von: function( feld ) {
-    var treffer = /^(?:liefermenge|menge|basarmenge)_\d+_(\d+)(_\d+)?$/.exec( feld.name || '' );
+    var treffer = /^(?:menge|basarmenge)_\d+_(\d+)_\d+$/.exec( feld.name || '' );
     if( ! treffer )
       return null;
     for( var i = 0; i < this.produkte.length; ++i ) {
@@ -292,14 +292,13 @@ var verteilliste = {
     return p.basar_ziel !== null;
   },
 
+  // Enter heisst immer nur "geprueft" und bucht nichts; mit Tab geht es vom Basarfeld zu den Knoepfen
   basar_nachfragen: function( p ) {
     p.kopf.scrollIntoView( { block: 'start' } );
-    if( isNaN( p.basar_ziel ) || p.muell_knopf.style.display === 'none' ) {
-      p.basar_feld.focus();
-      p.basar_feld.select();
-    } else {
-      p.muell_knopf.focus();
-    }
+    p.basar_feld.focus();
+    p.basar_feld.select();
+    p.meldung.className = 'warn';
+    p.meldung.textContent = 'Noch nicht gespeichert: Bitte erst die Abweichung beim Basar ausgleichen.';
   },
 
   kontrolle_bauen: function( p ) {
@@ -359,6 +358,11 @@ var verteilliste = {
       p.rest = Math.round( ( p.basar_rechnerisch - ziel ) * 1000 ) / 1000;
     p.basar_feld.classList.toggle( 'verteil_unlesbar', ziel !== null && isNaN( ziel ) );
     p.verwerfen_knopf.style.display = ziel === null ? 'none' : '';
+    p.fertig_knopf.disabled = ziel !== null;
+    if( ziel === null && ! p.problem ) {
+      p.meldung.textContent = '';
+      p.meldung.className = '';
+    }
     p.text.textContent = ( p.hinweis ? p.hinweis + ' ' : '' )
       + ( isNaN( rest ) || isNaN( p.rest ) ? 'Eine Menge ist leer oder keine Zahl.' : ziel !== null ? verteilbasar_text( ziel, p.basar_rechnerisch, r.mTotal, p.einheit )
         : verteilrest_text( rest, r.mTotal, kaeufe, p.einheit, p.fuer_basar ) );

@@ -68,7 +68,7 @@ if( $status < STATUS_LIEFERANT ) {
 bestellung_overview( $bestell_id );
 
 
-// aktionen verarbeiten; hier: liefer/verteilmengen aendern:
+// aktionen verarbeiten; hier: verteilmengen aendern:
 //
 $editable or $action = '';
 switch( $action ) {
@@ -123,16 +123,6 @@ function update_distribution( $bestell_id, $produkt_id ) {
                        . " $verteileinheit statt " . mult2string( $alt ) . ", deine Eingabe war " . mult2string( $neu );
       return true;
     };
-
-    if( $a = $aenderung( "liefermenge_{$bestell_id}_{$produkt_id}" ) ) {
-      [ $alt, $neu ] = $a;
-      $liefermenge = $produkt['liefermenge'];
-      if( ! $konflikt( 'Liefermenge', $alt, $neu, (float) sprintf( '%d', $liefermenge * $verteilmult ) ) ) {
-        sql_change_liefermenge( $bestell_id, $produkt_id, $neu / $verteilmult );
-        $liefermenge = round( $neu / $verteilmult, 3 );
-      }
-      $werte["liefermenge_{$bestell_id}_{$produkt_id}"] = sprintf( '%d', $liefermenge * $verteilmult );
-    }
 
     $gruppen = sql_gruppen( array( 'bestell_id' => $bestell_id, 'produkt_id' => $produkt_id ) );
     $gruppen[] = array( 'id' => sql_muell_id() );
