@@ -80,6 +80,12 @@ http( LISTE, $form );
 gleich( 'Liefermenge unveraendert', wert( 'SELECT liefermenge FROM bestellvorschlaege WHERE produkt_id = 1' ), 10 );
 gleich( 'Muell', menge( 1, 13, 30 ), -0.5 );
 
+echo "-- Krumme Muellmenge aendern: kein Konflikt mit sich selbst\n";
+$form = formular( http( LISTE ), 'menge_1_1_1' );
+$form['menge_1_1_13'] = -265.3;
+pruefe( 'ohne Hinweis', ! str_contains( http( LISTE, $form ), 'inzwischen' ) );
+gleich( 'Muell gespeichert', menge( 1, 13, 30 ), -0.531 );
+
 echo "-- Gruppe ohne Bestellung eintragen\n";
 $db->query( 'DELETE FROM gruppenbestellungen WHERE bestellgruppen_id = 5' );
 $html = http( LISTE );

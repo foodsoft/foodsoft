@@ -382,8 +382,10 @@ var MagicCalculator = Class.create(
     return string.replace(/\.?0+$/, '');
   },
   publishCurrentBazaar: function() {
-    $('menge_' + this.mBazaarField).textContent = this.formatNumber(this.mBazaarValue, 3);
-    $('basarmenge_' + this.mBazaarField).textContent = this.formatNumber(this.mBazaarRestValue, 3);
+    // larger amounts: hide what is only due to rounding in the database
+    var format = x => this.formatNumber(x, Math.abs(x) < 10 ? 3 : 1);
+    $('menge_' + this.mBazaarField).textContent = format(this.mBazaarValue);
+    $('basarmenge_' + this.mBazaarField).textContent = format(this.mBazaarRestValue);
   },
   calculate: function()
   {

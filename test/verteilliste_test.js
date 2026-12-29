@@ -65,4 +65,5 @@ gleich('weniger im Basar', basartext(300, 310, 3000, 'g'), 'Basar 300 statt rech
 gleich('Rundungsrest', rest(-1, 13500, 0, 'g', 0, toleranz(1500, 8)), 'Summe stimmt.');
 gleich('mehr als Rundung', rest(-10, 13500, 0, 'g', 0, toleranz(1500, 8)), '10 g (0.1 %) mehr verteilt als geliefert.');
 gleich('ein Stück ist nie Rundung', rest(1, 4, 0, 'ST', 0, toleranz(1, 40)), '1 ST (25.0 %) übrig, bleibt im Basar.');
+gleich('Rundung der Datenbank nicht zeigen', rest(100.02, 300, 0, 'g', 0, 0.05), '100 g (33.3 %) übrig, bleibt im Basar.');
 process.exit(fehler ? 1 : 0);
