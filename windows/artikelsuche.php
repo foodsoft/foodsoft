@@ -84,7 +84,9 @@ get_http_var( 'anummer', 'w', '', 'POST' ) or $anummer = '';
 $anummer and $filter .= " AND artikelnummer='$anummer'";
 
 get_http_var( 'name', 'H', '', 'POST' ) or $name = '';
-$name and $filter .= " AND name like '%".mysqli_real_escape_string( $db_handle, $name )."%' ";
+// alle Woerter, in beliebiger Reihenfolge: "Kohlrabi weiß" findet auch "Kohlrabi, weiß"
+foreach( preg_split( '/\s+/u', $name, -1, PREG_SPLIT_NO_EMPTY ) as $wort )
+  $filter .= " AND name like '%".mysqli_real_escape_string( $db_handle, $wort )."%' ";
 
 get_http_var( 'minpreis', 'f', 0, 'POST' ) or $minpreis = 0;
 ( $minpreis > 0 ) and $filter .= " AND preis >= $minpreis";

@@ -1449,4 +1449,90 @@ function action_lieferung_aufnehmen( $bestell_id_set ) {
     . fc_link( 'produktverteilung', "bestell_id=$bestell_id,produkt_id=$produkt_id,class=href,text=Verteilung prüfen..." ) );
 }
 
+// ausgeborgte Produkte (siehe sql_ausgeborgte_produkte()): Aktionen und Liste fuer die Produkte-Ansicht
+
+function ausgeborgtes_zuruecksetzen( $p, $tag ) {
+  $eintrag = sql_ausgeborgtes_zuruecksetzen( $p, $tag );
+  div_msg( 'ok', "{$p['name']}: wird ab $tag wieder unter {$eintrag['bestellnummer']} bestellt, Preis "
+    . price_view( $eintrag['lieferpreis'] ) . " € je {$eintrag['liefereinheit']}." );
+  // Bestellungen behalten den Preiseintrag, mit dem das Produkt aufgenommen wurde:
+  foreach( mysql2array( doSql( "
+    SELECT gesamtbestellungen.name FROM bestellvorschlaege
+    JOIN gesamtbestellungen ON gesamtbestellungen.id = bestellvorschlaege.gesamtbestellung_id
+    JOIN produktpreise ON produktpreise.id = bestellvorschlaege.produktpreise_id
+    WHERE bestellvorschlaege.produkt_id = {$p['produkt_id']} AND rechnungsstatus = " . STATUS_BESTELLEN . "
+      AND produktpreise.bestellnummer != '{$eintrag['bestellnummer']}'
+  " ) ) as $offen )
+    div_msg( 'warn', "In der laufenden Bestellung {$offen['name']} steht noch die andere Nummer. Bitte dort den neuen Preiseintrag auswählen." );
+}
+
+function action_ausgeborgte_produkte( $action, $lieferanten_id ) {
+  global $message, $mysqlheute;
+  need_http_var( 'message', 'U' );  // produkt_id
+  foreach( sql_ausgeborgte_produkte( array( 'lieferanten_id' => $lieferanten_id ) ) as $p ) {
+    if( $p['produkt_id'] != $message )
+      continue;
+    if( $action == 'nummer_zurueck' ) {
+      // beginnt der ausgeborgte Eintrag erst spaeter, dann nach ihm, sonst bliebe er der neueste:
+      ausgeborgtes_zuruecksetzen( $p, $p['zeitstart'] > "$mysqlheute 00:00:00"
+        ? date( 'Y-m-d', strtotime( substr( $p['zeitstart'], 0, 10 ) . ' +1 day' ) ) : $mysqlheute );
+    } else {
+      need( $p['anderes_produkt'] === null, 'Die Nummer gehört schon zu einem anderen Produkt' );
+      need( ctype_digit( $p['bestellnummer'] ), 'Die Bestellnummer ist keine gültige Artikelnummer' );
+      sql_update( 'produkte', $p['produkt_id'], array( 'artikelnummer' => $p['bestellnummer'] ) );
+      logger( "Produkt {$p['produkt_id']}: Artikelnummer {$p['artikelnummer']} -> {$p['bestellnummer']}" );
+      div_msg( 'ok', "{$p['name']}: Artikelnummer ist jetzt {$p['bestellnummer']} statt {$p['artikelnummer']}." );
+    }
+  }
+}
+
+// Suchbegriff fuer den Katalog: Name bis zur ersten Zahl oder Klammer, ohne Satzzeichen und Kaliber
+function katalog_suchbegriff( $name ) {
+  $name = html_entity_decode( $name, ENT_QUOTES, 'UTF-8' );
+  $kurz = trim( preg_replace( '/[\s,;:.*>]+|\bKal\b/u', ' ', preg_split( '~[\d(/]~', $name )[0] ) );
+  return htmlspecialchars( $kurz !== '' ? $kurz : $name, ENT_QUOTES, 'UTF-8' );
+}
+
+function ausgeborgte_produkte_view( $ausgeborgt, $lieferanten_id, $editable ) {
+  open_fieldset( 'small_form', '', 'Unter fremder Nummer bestellt (' . count( $ausgeborgt ) . ')', 'on' );
+    open_div( 'small', '', 'Bei diesen Produkten weicht die Bestellnummer im aktuellen Preiseintrag von der Artikelnummer ab, meist nach
+      einer Ersatzlieferung. Bestellt wird die Bestellnummer.' );
+    open_table( 'list' );
+      open_tr();
+        open_th( '', '', 'Produkt' );
+        open_th( '', "colspan='2'", 'Artikelnummer, im Katalog' );
+        open_th( '', "colspan='2'", 'bestellt wird, im Katalog' );
+        open_th( '', '', 'zuletzt geliefert' );
+        if( $editable )
+          open_th( '', '', 'Aktionen' );
+    foreach( $ausgeborgt as $p ) {
+      $id = $p['produkt_id'];
+      open_tr();
+        open_td( '', '', fc_link( 'produktpreise', array( 'produkt_id' => $id, 'text' => $p['name'], 'class' => 'href' ) ) );
+        open_td( 'number', '', $p['artikelnummer'] );
+        open_td( '', '', $p['katalog_a'] ?? 'steht nicht darin' );
+        open_td( 'number', '', $p['bestellnummer'] );
+        open_td( '', '', ( $p['katalog_b'] ?? 'steht nicht darin' ) . ( $p['anderes_produkt'] === null ? '' : " <div class='small'>gehört zu "
+          . fc_link( 'produktpreise', array( 'produkt_id' => $p['anderes_produkt'], 'class' => 'href'
+                                           , 'text' => sql_produkt( $p['anderes_produkt'] )['name'] ) ) . '</div>' ) );
+        open_td( '', '', $p['letzte_lieferung'] ?? '-' );
+        if( $editable ) {
+          $aktionen = array();
+          $aktionen[] = fc_action( array( 'update' => 1, 'text' => "wieder {$p['artikelnummer']} bestellen" )
+            , array( 'action' => 'nummer_zurueck', 'message' => $id ) );
+          if( $p['katalog_a'] === null ) {
+            if( $p['anderes_produkt'] === null )
+              $aktionen[] = fc_action( array( 'update' => 1, 'text' => "{$p['bestellnummer']} als Artikelnummer setzen" )
+                , array( 'action' => 'nummer_setzen', 'message' => $id ) );
+            $aktionen[] = fc_action( array( 'window' => 'artikelsuche', 'produkt_id' => $id, 'lieferanten_id' => $lieferanten_id
+              , 'text' => 'im Katalog suchen...', 'title' => 'Produkt unter neuer Nummer wiederfinden' )
+              , array( 'action' => 'search', 'name' => katalog_suchbegriff( $p['name'] ) ) );
+          }
+          open_td( 'oneline', '', implode( ' ', $aktionen ) );
+        }
+    }
+    close_table();
+  close_fieldset();
+}
+
 ?>

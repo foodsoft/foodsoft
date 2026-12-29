@@ -88,6 +88,16 @@ if( $action == 'delete' ) {
   need_http_var('produkt_id','u');
   sql_delete_produkt( $produkt_id );
 }
+if( $action == 'nummer_zurueck' || $action == 'nummer_setzen' )
+  action_ausgeborgte_produkte( $action, $lieferanten_id );
+
+$ausgeborgt = array();
+foreach( sql_ausgeborgte_produkte( array( 'lieferanten_id' => $lieferanten_id ) ) as $p )
+  $ausgeborgt[ $p['produkt_id'] ] = $p;
+if( $ausgeborgt ) {
+  ausgeborgte_produkte_view( $ausgeborgt, $lieferanten_id, $editable );
+  bigskip();
+}
 
 
 /////////////////////////////
@@ -153,6 +163,8 @@ open_table('list hfill');
         open_span( 'bold', '', $produkt['name'] );
         open_span( 'small floatright', '', catalogue_product_details( $katalogeintrag ));
         open_div( 'small', '', $produkt['notiz'] );
+        if( isset( $ausgeborgt[$id] ) )
+          open_div( 'small alert', '', "wird als {$ausgeborgt[$id]['bestellnummer']} statt {$produkt['artikelnummer']} bestellt, siehe oben" );
       if( $editable ) {
         if( $preis_id ) {
           if( $vormerkungen_menge > 0 ) {

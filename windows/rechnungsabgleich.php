@@ -48,18 +48,9 @@ if( $action == 'nummer' ) {
   need_http_var( 'message', '/^\d+_\d+$/' );
   list( $b_id, $p_id ) = explode( '_', $message );
   need( in_array( $b_id, $bestell_id_set ), 'Bestellung gehört nicht zu dieser Abrechnung' );
-  if( $eintrag = sql_ausgeborgtes_zuruecksetzen( $b_id, $p_id ) ) {
-    div_msg( 'ok', sql_produkt( array( 'produkt_id' => $p_id ) )['name'] . ": wird ab {$eintrag['zeitstart']} wieder unter {$eintrag['bestellnummer']} bestellt, Preis "
-      . price_view( $eintrag['lieferpreis'] ) . " € je {$eintrag['liefereinheit']}." );
-    // Bestellungen behalten den Preiseintrag, mit dem das Produkt aufgenommen wurde:
-    foreach( mysql2array( doSql( "
-      SELECT gesamtbestellungen.name FROM bestellvorschlaege
-      JOIN gesamtbestellungen ON gesamtbestellungen.id = bestellvorschlaege.gesamtbestellung_id
-      JOIN produktpreise ON produktpreise.id = bestellvorschlaege.produktpreise_id
-      WHERE bestellvorschlaege.produkt_id = $p_id AND rechnungsstatus = " . STATUS_BESTELLEN . "
-        AND produktpreise.bestellnummer != '{$eintrag['bestellnummer']}'
-    " ) ) as $offen )
-      div_msg( 'warn', "In der laufenden Bestellung {$offen['name']} steht noch die andere Nummer. Bitte dort den neuen Preiseintrag auswählen." );
+  foreach( sql_ausgeborgte_produkte( array( 'bestell_id' => $b_id ) ) as $p ) {
+    if( $p['produkt_id'] == $p_id )  // frühestens nach der letzten Lieferung unter der fremden Nummer
+      ausgeborgtes_zuruecksetzen( $p, date( 'Y-m-d', strtotime( max( $p['liefertag'], (string) $p['letzte_lieferung'] ) . ' +1 day' ) ) );
   }
 }
 if( $action == 'uebernehmen' ) {
@@ -160,12 +151,13 @@ open_div( '', "style='display:none;'", $links );
 
 $ausgeborgt = array();
 foreach( $bestell_id_set as $b_id ) {
-  foreach( sql_ausgeborgte_produkte( $b_id ) as $p )
+  foreach( sql_ausgeborgte_produkte( array( 'bestell_id' => $b_id ) ) as $p )
     $ausgeborgt[] = array( 'bestell_id' => $b_id ) + $p;
 }
 if( $ausgeborgt ) {
   medskip();
-  open_div( '', '', 'Unter einer anderen als der eigentlichen Artikelnummer bestellt, vermutlich für eine Ersatzlieferung:' );
+  open_div( '', '', 'Unter einer anderen als der eigentlichen Artikelnummer bestellt, vermutlich für eine Ersatzlieferung ('
+    . fc_link( 'produkte', "lieferanten_id={$bestellung['lieferanten_id']},class=href,text=alle in der Produkte-Ansicht" ) . '):' );
   open_table( 'list' );
     open_tr();
       open_th( '', '', 'Produkt' );
@@ -182,7 +174,7 @@ if( $ausgeborgt ) {
       if( $editable ) {
         open_td( '', '', fc_action( array( 'update' => 1, 'text' => "wieder {$p['artikelnummer']} bestellen" )
         , array( 'action' => 'nummer', 'message' => "{$p['bestell_id']}_{$p['produkt_id']}" ) )
-          . ( $p['im_katalog'] ? '' : " <span class='small'>steht zurzeit nicht im Katalog</span>" ) );
+          . ( $p['katalog_a'] !== null ? '' : " <span class='small'>steht zurzeit nicht im Katalog</span>" ) );
       }
   }
   close_table();

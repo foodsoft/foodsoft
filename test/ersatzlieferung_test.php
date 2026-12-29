@@ -25,7 +25,7 @@ const FENSTER = URL . '?window=rechnungsabgleich&window_id=rechnungsabgleich&abr
 $db->query( "SET sql_mode=''" );
 
 $sicherung = [];
-foreach( [ 'produkte', 'produktpreise', 'bestellvorschlaege', 'bestellzuordnung', 'gruppenbestellungen', 'lieferantenkatalog' ] as $t )
+foreach( [ 'produkte', 'produktpreise', 'bestellvorschlaege', 'bestellzuordnung', 'gruppenbestellungen', 'lieferantenkatalog', 'lieferanten' ] as $t )
   $sicherung[$t] = $db->query( "SELECT * FROM $t" )->fetch_all( MYSQLI_ASSOC );
 function wiederherstellen() {
   global $db, $sicherung;
@@ -201,6 +201,57 @@ http( FENSTER, [ 'action' => 'nummer', 'message' => "1_$kaese" ] + formular( htt
 $db->query( 'DELETE FROM gesamtbestellungen WHERE id = 900' );
 text_gleich( 'spätere Lieferung mit der fremden Nummer: erst danach', wert( "SELECT DATE( zeitstart ) FROM produktpreise WHERE produkt_id = $kaese AND zeitende IS NULL" )
 , date( 'Y-m-d', strtotime( $woche ) + 1.5 * 86400 ) );
+
+echo "-- Ausgeborgte Produkte in der Produkte-Ansicht\n";
+const PRODUKTE = URL . '?window=produkte&window_id=produkte&lieferanten_id=1';
+function geborgt( $beginn, $nummer = '5999' ) {
+  global $db, $kaese;
+  $db->query( "DELETE FROM produktpreise WHERE produkt_id = $kaese" );
+  $db->query( "INSERT INTO produktpreise (produkt_id, lieferpreis, zeitstart, zeitende, bestellnummer, mwst, verteileinheit, liefereinheit, lv_faktor, gebindegroesse)
+               VALUES ($kaese, 19, '2026-01-01', '2026-02-01 23:59:59', '5003', 7, '100 g', '1000 g', 10, 5)
+                    , ($kaese, 22, '$beginn', NULL, '$nummer', 7, '100 g', '1000 g', 10, 5)" );
+}
+function nummer( $action ) {
+  global $kaese;
+  return http( PRODUKTE, [ 'action' => $action, 'message' => $kaese ] + formular( http( PRODUKTE ), 'message' ) );
+}
+function aktueller() {
+  global $kaese;
+  $p = zeile( "SELECT * FROM produktpreise WHERE produkt_id = $kaese AND zeitende IS NULL" );
+  return $p['bestellnummer'] . ' ' . (float) $p['lieferpreis'] . ' ' . $p['zeitstart'];
+}
+$heute = wert( 'SELECT CURDATE()' );
+$morgen = wert( 'SELECT CURDATE() + INTERVAL 1 DAY' );
+geborgt( '2026-02-02' );
+$html = http( PRODUKTE );
+pruefe( 'wird angezeigt', str_contains( $html, 'wieder 5003 bestellen' ) && str_contains( $html, 'wird als 5999 statt 5003 bestellt' ) );
+pruefe( 'nicht im Katalog: Nummer setzen und Suche', str_contains( $html, '5999 als Artikelnummer setzen' ) && str_contains( $html, 'im Katalog suchen...' ) );
+nummer( 'nummer_zurueck' );
+text_gleich( 'zurück ab heute, ohne Katalog zum alten Preis', aktueller(), "5003 19 $heute 00:00:00" );
+geborgt( "$heute 23:59:00" );
+nummer( 'nummer_zurueck' );
+text_gleich( 'beginnt der ausgeborgte erst später: nach ihm', aktueller(), "5003 19 $morgen 00:00:00" );
+
+geborgt( '2026-02-02' );
+$db->query( "INSERT INTO lieferantenkatalog (lieferanten_id, artikelnummer, bestellnummer, name, liefereinheit, gebinde, mwst, preis, gueltig, katalogformat)
+             VALUES (1, 5003, 5003, 'Käse, jung', '1 kg', 5, 7, 20, 1, 'bnn')" );
+$db->query( "UPDATE lieferanten SET katalogformat = 'bnn', katalogaufschlag = 10 WHERE id = 1" );
+$html = http( PRODUKTE );
+pruefe( 'im Katalog: mit Name, ohne Nummer setzen', str_contains( $html, 'Käse, jung' ) && ! str_contains( $html, 'als Artikelnummer setzen' ) );
+$suche = URL . '?window=artikelsuche&window_id=artikelsuche&lieferanten_id=1';
+pruefe( 'Suche wortweise', str_contains( http( $suche, [ 'action' => 'search', 'name' => 'Käse jung' ] + formular( $html, 'message' ) ), 'Käse, jung' ) );
+nummer( 'nummer_zurueck' );
+text_gleich( 'Katalogpreis mit Aufschlag', aktueller(), "5003 22 $heute 00:00:00" );
+$db->query( 'DELETE FROM lieferantenkatalog WHERE artikelnummer = 5003' );
+
+geborgt( '2026-02-02', '5001' );
+pruefe( 'Nummer gehört anderem Produkt: Link statt Knopf', ! str_contains( $html = http( PRODUKTE ), 'als Artikelnummer setzen' ) && str_contains( $html, 'gehört zu' ) );
+nummer( 'nummer_setzen' );
+gleich( '... und wird abgelehnt', wert( "SELECT artikelnummer FROM produkte WHERE id = $kaese" ), 5003 );
+geborgt( '2026-02-02' );
+$html = nummer( 'nummer_setzen' );
+gleich( 'sonst neue Artikelnummer', wert( "SELECT artikelnummer FROM produkte WHERE id = $kaese" ), 5999 );
+pruefe( 'danach nicht mehr angezeigt', ! str_contains( $html, 'Unter fremder Nummer' ) );
 
 echo $fehler ? "\n$fehler Fehler\n" : "\nalles in Ordnung\n";
 exit( $fehler ? 1 : 0 );

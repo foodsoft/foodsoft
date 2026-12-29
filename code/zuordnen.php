@@ -4775,52 +4775,82 @@ function sql_lieferung_aufnehmen( $bestell_id, $produkt, $preis, $menge, $vertei
 
 // ausgeborgte Produkte: fuer eine Ersatzlieferung wurde im Preiseintrag die Bestellnummer des Ersatzes eingetragen. Bestellt werden
 // soll danach wieder die eigentliche Artikelnummer. Nur bei Lieferanten mit Katalog, denn nur dort sind beide Nummern gleich.
-// Liefert die Produkte der Bestellung, deren neuester Preiseintrag spaetestens am Liefertag beginnt und eine fremde Nummer hat.
+// $keys: 'lieferanten_id': alle Produkte des Lieferanten, deren neuester Preiseintrag eine fremde Nummer hat
+//        'bestell_id': nur in dieser Bestellung gelieferte, deren neuester Preiseintrag spaetestens am Liefertag beginnt
+// katalog_a, katalog_b: Name im Katalog unter Artikel- bzw. Bestellnummer, NULL: steht nicht darin
+// anderes_produkt: Produkt, dem die Bestellnummer gehoert, NULL: keins
+// letzte_lieferung: letzte Lieferung mit diesem Preiseintrag
 //
-function sql_ausgeborgte_produkte( $bestell_id ) {
+function sql_ausgeborgte_produkte( $keys ) {
+  $select = '';
+  $join = '';
+  $where = '';
+  foreach( $keys as $key => $wert ) {
+    switch( $key ) {
+      case 'lieferanten_id':
+        $where .= " AND produkte.lieferanten_id = $wert";
+        break;
+      case 'bestell_id':
+        $join = "JOIN bestellvorschlaege ON bestellvorschlaege.produkt_id = produkte.id
+                 JOIN gesamtbestellungen ON gesamtbestellungen.id = bestellvorschlaege.gesamtbestellung_id";
+        $select = ', DATE( gesamtbestellungen.lieferung ) AS liefertag';
+        $where .= " AND gesamtbestellungen.id = $wert AND bestellvorschlaege.liefermenge > 0
+                    AND produktpreise.zeitstart < DATE( gesamtbestellungen.lieferung ) + INTERVAL 1 DAY";
+        break;
+      default:
+        error( "undefined key: $key" );
+    }
+  }
+  $katalog = 'SELECT MIN( k.name ) FROM lieferantenkatalog k WHERE k.lieferanten_id = produkte.lieferanten_id AND k.gueltig AND k.artikelnummer';
   return mysql2array( doSql( "
-    SELECT produkte.id AS produkt_id, produkte.name, produkte.artikelnummer, produktpreise.bestellnummer
+    SELECT produkte.id AS produkt_id, produkte.name, produkte.artikelnummer, produktpreise.bestellnummer, produktpreise.zeitstart
+         , ( $katalog = produkte.artikelnummer ) AS katalog_a
+         , ( $katalog = produktpreise.bestellnummer ) AS katalog_b
+         , ( SELECT MIN( p.id ) FROM produkte p WHERE p.lieferanten_id = produkte.lieferanten_id AND p.id != produkte.id
+             AND p.artikelnummer = produktpreise.bestellnummer ) AS anderes_produkt
          , ( SELECT DATE( MAX( g.lieferung ) ) FROM gesamtbestellungen g JOIN bestellvorschlaege v ON v.gesamtbestellung_id = g.id
              WHERE v.produktpreise_id = produktpreise.id AND v.liefermenge > 0 AND g.rechnungsstatus >= ".STATUS_VERTEILT."
            ) AS letzte_lieferung
-         , DATE( gesamtbestellungen.lieferung ) AS liefertag
-         , EXISTS( SELECT * FROM lieferantenkatalog k WHERE k.lieferanten_id = produkte.lieferanten_id
-                   AND k.artikelnummer = produkte.artikelnummer AND k.gueltig ) AS im_katalog
-    FROM bestellvorschlaege
-    JOIN gesamtbestellungen ON gesamtbestellungen.id = bestellvorschlaege.gesamtbestellung_id
-    JOIN produkte ON produkte.id = bestellvorschlaege.produkt_id
+         $select
+    FROM produkte
     JOIN produktpreise ON produktpreise.produkt_id = produkte.id AND produktpreise.zeitende IS NULL
-    WHERE bestellvorschlaege.gesamtbestellung_id = $bestell_id AND bestellvorschlaege.liefermenge > 0
-      AND produktpreise.zeitstart < DATE( gesamtbestellungen.lieferung ) + INTERVAL 1 DAY
-      AND produkte.artikelnummer != 0 AND produktpreise.bestellnummer NOT IN ( '', '0' )
+    $join
+    WHERE produkte.artikelnummer != 0 AND produktpreise.bestellnummer NOT IN ( '', '0' )
       AND produktpreise.bestellnummer != CAST( produkte.artikelnummer AS CHAR )
       AND EXISTS( SELECT * FROM lieferantenkatalog k WHERE k.lieferanten_id = produkte.lieferanten_id )
+      $where
     GROUP BY produkte.id
     ORDER BY produkte.name
   " ) );
 }
 
-// sql_ausgeborgtes_zuruecksetzen: ab dem Tag nach der Lieferung (der letzten, falls es weitere mit der fremden Nummer gab) wieder die eigentliche Artikelnummer bestellen. Preis und Einheiten
-// kommen vom letzten Eintrag mit dieser Nummer, sonst vom bisherigen. Rueckgabe: der neue Eintrag, oder false, wenn nichts zu tun war
+// sql_ausgeborgtes_zuruecksetzen: ab $tag (JJJJ-MM-TT) wieder die eigentliche Artikelnummer bestellen. Einheiten kommen vom letzten
+// Eintrag mit dieser Nummer, sonst vom bisherigen; ebenso der Preis, falls der Katalog keinen fuer dieselbe Einheit hat.
+// $p: Zeile von sql_ausgeborgte_produkte(). Rueckgabe: der neue Eintrag
 //
-function sql_ausgeborgtes_zuruecksetzen( $bestell_id, $produkt_id ) {
+function sql_ausgeborgtes_zuruecksetzen( $p, $tag ) {
   nur_fuer_dienst(4);
   fail_if_readonly();
-  foreach( sql_ausgeborgte_produkte( $bestell_id ) as $p ) {
-    if( $p['produkt_id'] != $produkt_id )
-      continue;
-    $soll = sql_select_single_row( "
-      SELECT * FROM produktpreise
-      WHERE produkt_id = $produkt_id AND ( bestellnummer = '{$p['artikelnummer']}' OR zeitende IS NULL )
-        AND ( zeitende IS NULL OR zeitende >= zeitstart )
-      ORDER BY bestellnummer = '{$p['artikelnummer']}' DESC, zeitstart DESC, id DESC LIMIT 1
-    " );
-    $soll['bestellnummer'] = $p['artikelnummer'];
-    list( $preis_id, $neu ) = sql_produktpreis_ab( $produkt_id, $soll, date( 'Y-m-d', strtotime( max( $p['liefertag'], (string) $p['letzte_lieferung'] ) . ' +1 day' ) ) );
-    logger( "Produkt $produkt_id: wieder unter {$p['artikelnummer']} statt {$p['bestellnummer']} bestellen (Preiseintrag $preis_id)" );
-    return sql_select_single_row( "SELECT * FROM produktpreise WHERE id = $preis_id" );
+  $produkt_id = $p['produkt_id'];
+  $soll = sql_select_single_row( "
+    SELECT * FROM produktpreise
+    WHERE produkt_id = $produkt_id AND ( bestellnummer = '{$p['artikelnummer']}' OR zeitende IS NULL )
+      AND ( zeitende IS NULL OR zeitende >= zeitstart )
+    ORDER BY bestellnummer = '{$p['artikelnummer']}' DESC, zeitstart DESC, id DESC LIMIT 1
+  " );
+  $soll['bestellnummer'] = $p['artikelnummer'];
+  $katalog = array();
+  if( $p['katalog_a'] !== null )
+    katalogabgleich( $produkt_id, 0, false, $katalog );
+  if( ( $katalog['lieferpreis'] ?? 0 ) > 0
+      && kanonische_einheit( $katalog['liefereinheit'], false ) == kanonische_einheit( $soll['liefereinheit'], false ) ) {
+    $soll['lieferpreis'] = $katalog['lieferpreis'];
+    if( isset( $katalog['mwst'] ) )
+      $soll['mwst'] = $katalog['mwst'];
   }
-  return false;
+  list( $preis_id, $neu ) = sql_produktpreis_ab( $produkt_id, $soll, $tag );
+  logger( "Produkt $produkt_id: wieder unter {$p['artikelnummer']} statt {$p['bestellnummer']} bestellen (Preiseintrag $preis_id)" );
+  return sql_select_single_row( "SELECT * FROM produktpreise WHERE id = $preis_id" );
 }
 
 
