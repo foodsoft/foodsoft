@@ -87,11 +87,37 @@ get_http_var('action','w','');
 $editable or $action = '';
 
 if( $abrechnung_id and ( $action == 'save' ) ) {
+  // aus der Rechnung uebernommene neue Verpackungen; erst alles pruefen, dann schreiben:
+  $neue = array();
+  if( get_http_var( 'neu_name[]', 'H' ) ) {
+    need( sql_bestellung_status( $abrechnung_id ) < STATUS_ABGERECHNET, 'Pfandzuordnung nicht mehr möglich: Bestellung ist abgerechnet!' );
+    need_http_var( 'neu_wert[]', 'f' );
+    need_http_var( 'neu_mwst[]', 'f' );
+    need_http_var( 'neu_voll[]', 'u' );
+    need_http_var( 'neu_leer[]', 'u' );
+    foreach( $neu_name as $i => $name ) {
+      need( trim( $name ) !== '', 'Die neue Verpackung muss eine Bezeichnung haben!' );
+      need( isset( $neu_wert[$i], $neu_mwst[$i], $neu_voll[$i], $neu_leer[$i] ), 'Angaben zur neuen Verpackung unvollständig' );
+      $neue[] = array( trim( $name ), $neu_wert[$i], $neu_mwst[$i], $neu_voll[$i], $neu_leer[$i] );
+    }
+  }
   foreach( sql_lieferantenpfand( $lieferanten_id, $abrechnung_id ) as $row ) {
     $id = $row['verpackung_id'];
+    if( get_http_var( "name_$id", 'H' ) and trim( ${"name_$id"} ) !== '' and ${"name_$id"} !== $row['name'] ) {
+      sql_update( 'pfandverpackungen', $id, array( 'name' => trim( ${"name_$id"} ) ) );
+      logger( "Pfandverpackung $id umbenannt: {$row['name']} -> " . ${"name_$id"} );
+    }
     if( get_http_var( "anzahl_voll_$id", 'u' ) and get_http_var( "anzahl_leer_$id", 'u' ) ) {
       sql_pfandzuordnung_lieferant( $abrechnung_id, $id, ${"anzahl_voll_$id"}, ${"anzahl_leer_$id"} );
     }
+  }
+  foreach( $neue as list( $name, $wert, $mwst, $voll, $leer ) ) {
+    $id = sql_insert( 'pfandverpackungen', array(
+      'name' => $name, 'wert' => $wert, 'mwst' => $mwst, 'lieferanten_id' => $lieferanten_id
+    ) );
+    sql_update( 'pfandverpackungen', $id, array( 'sort_id' => $id ) );
+    logger( "Pfandverpackung $id angelegt: $name" );
+    sql_pfandzuordnung_lieferant( $abrechnung_id, $id, $voll, $leer );
   }
 }
 if( $action == 'moveup' ) {
@@ -186,7 +212,7 @@ $verpackungen = sql_lieferantenpfand( $lieferanten_id, $abrechnung_id );
 foreach( $verpackungen as $row ) {
   $verpackung_id = $row['verpackung_id'];
   open_tr();
-    open_td( '', '', $row['name'] );
+    open_td( '', "id='pfand_name_$verpackung_id'", $row['name'] );
     open_td( 'number', '', price_view( $row['wert'], false, true, true, 4 ) );
     open_td( 'number', '', price_view( $row['mwst'] ) );
 
