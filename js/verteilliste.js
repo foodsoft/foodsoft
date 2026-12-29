@@ -64,6 +64,15 @@ function verteilrest_text( rest, liefermenge, basarkaeufe, einheit, fuer_basar )
     ? '. Darin ' + zahl( basarkaeufe ) + ' ' + einheit + ' schon im Basar gekauft.' : '.' );
 }
 
+// Text, wenn beim Basar eine andere Menge eingetragen ist, als sich rechnerisch ergibt
+function verteilbasar_text( ziel, basar, liefermenge, einheit ) {
+  var zahl = function( x ) { return String( Math.round( x * 1000 ) / 1000 ); };
+  var abweichung = Math.abs( ziel - basar );
+  return 'Basar ' + zahl( ziel ) + ' statt rechnerisch ' + zahl( basar ) + ' ' + einheit + ': ' + zahl( abweichung ) + ' ' + einheit
+    + ( liefermenge > 0 ? ' (' + ( abweichung / liefermenge * 100 ).toFixed( 1 ) + ' %)' : '' )
+    + ( ziel > basar ? ' mehr verteilt als geliefert.' : ' fehlen.' );
+}
+
 var verteilliste = {
   produkte: [],
   geprueft: {},
@@ -111,7 +120,11 @@ var verteilliste = {
     var alle_speichern = window.submit_form;
     window.submit_form = function( form_id ) {
       self.kette.then( function() {
-        if( ! self.gestoert )
+        // eine Basarmenge wird nicht gespeichert, sondern ueber Muell oder Glattziehen ausgeglichen
+        var offen = self.produkte.filter( function( p ) { return self.basar_offen( p ); } )[0];
+        if( offen )
+          self.basar_nachfragen( offen );
+        else if( ! self.gestoert )
           alle_speichern( form_id );
       } );
     };
@@ -140,6 +153,7 @@ var verteilliste = {
         links[i].tabIndex = -1;
     } );
 
+    this.basarfeld_bauen( p );
     this.kontrolle_bauen( p );
     // jede Neuberechnung (Eingabe, Zauberstab, neue Gruppe, Zuruecksetzen) zeigt auch die Kontrolle neu
     var rechnen = p.rechner.handleChangedDistribution;
@@ -223,6 +237,71 @@ var verteilliste = {
     feld.dispatchEvent( new Event( 'change', { bubbles: true } ) );
   },
 
+  // Feld fuer die Basarmenge (vor Basarkaeufen) wie auf dem Zettel. p.basar_ziel: eingetragene Menge, null = rechnerische Menge.
+  // Das Feld hat keinen Namen und wird nicht abgeschickt.
+  basarfeld_bauen: function( p ) {
+    var self = this;
+    var anzeige = document.getElementById( 'menge_' + p.schluessel + '_' + p.basar_id );
+    var feld = document.createElement( 'input' );
+    p.basar_ziel = null;
+    p.basar_feld = feld;
+    feld.type = 'text';
+    feld.inputMode = 'decimal';
+    feld.size = 8;
+    feld.className = 'number';
+    feld.title = 'Menge im Basar nach dem Verteilen, vor Basarkäufen';
+    anzeige.style.display = 'none'; // braucht der Zauberstab
+    anzeige.parentNode.insertBefore( feld, anzeige );
+    feld.addEventListener( 'change', function() { self.basar_eingabe( p ); } );
+    feld.addEventListener( 'keydown', function( ev ) {
+      if( ev.key !== 'Enter' )
+        return;
+      ev.preventDefault();
+      if( ! ev.repeat ) {
+        self.basar_eingabe( p );
+        self.fertig( p );
+      }
+    } );
+    $( p.form ).observe( 'form:afterReset', function() {
+      p.basar_ziel = null;
+      self.zeigen( p );
+    } );
+    // auch ueber das Symbol geoeffnet rechnet der Zauberstab mit der eingetragenen Menge
+    var oeffnen = p.rechner.initUi;
+    p.rechner.initUi = function() {
+      oeffnen.call( p.rechner );
+      if( self.basar_offen( p ) && ! isNaN( p.basar_ziel ) ) {
+        document.getElementById( 'magic_' + p.schluessel + '_' + p.basar_id ).value = String( p.basar_ziel );
+        p.rechner.updateUi();
+      }
+    };
+  },
+
+  basar_eingabe: function( p ) {
+    var ergebnis = verteilmenge_deuten( p.basar_feld.value, p.einheit, p.basar_rechnerisch );
+    p.basar_ziel = ergebnis ? ergebnis.menge : NaN;
+    if( ergebnis )
+      p.basar_feld.value = String( ergebnis.menge );
+    this.zeigen( p );
+    if( this.basar_offen( p ) )
+      this.merken( p, false );
+  },
+
+  // weicht die eingetragene Basarmenge noch vom rechnerischen Ergebnis ab?
+  basar_offen: function( p ) {
+    return p.basar_ziel !== null;
+  },
+
+  basar_nachfragen: function( p ) {
+    p.kopf.scrollIntoView( { block: 'start' } );
+    if( isNaN( p.basar_ziel ) || p.muell_knopf.style.display === 'none' ) {
+      p.basar_feld.focus();
+      p.basar_feld.select();
+    } else {
+      p.muell_knopf.focus();
+    }
+  },
+
   kontrolle_bauen: function( p ) {
     var self = this;
     var zelle = document.getElementById( 'kontrolle_' + p.schluessel );
@@ -241,6 +320,11 @@ var verteilliste = {
       self.glattziehen( p );
     } );
     p.muell_knopf = knopf( '', '', function() { self.auf_muell( p ); } );
+    p.verwerfen_knopf = knopf( 'Basarmenge verwerfen', 'wieder die rechnerische Menge einsetzen', function() {
+      p.basar_ziel = null;
+      self.zeigen( p );
+      p.basar_feld.focus();
+    } );
     p.fertig_knopf = knopf( 'Geprüft (Enter)', 'Produkt speichern und weiter zum nächsten', function() { self.fertig( p ); } );
     p.meldung = document.createElement( 'div' );
     zelle.appendChild( p.meldung );
@@ -264,14 +348,26 @@ var verteilliste = {
     var kaeufe = this.basarkaeufe( p );
     p.fuer_basar = isNaN( rest ) ? 0 : verteilrest_basar( rest, p.basar_bestellt, kaeufe );
     p.rest = rest - p.fuer_basar;
+
+    p.basar_rechnerisch = Math.round( r.mBazaarValue * 1000 ) / 1000;
+    if( p.basar_ziel !== null && Math.abs( p.basar_ziel - p.basar_rechnerisch ) < 0.0005 )
+      p.basar_ziel = null; // geht auf
+    var ziel = p.basar_ziel;
+    if( ziel === null )
+      p.basar_feld.value = isNaN( p.basar_rechnerisch ) ? '' : String( p.basar_rechnerisch );
+    else
+      p.rest = Math.round( ( p.basar_rechnerisch - ziel ) * 1000 ) / 1000;
+    p.basar_feld.classList.toggle( 'verteil_unlesbar', ziel !== null && isNaN( ziel ) );
+    p.verwerfen_knopf.style.display = ziel === null ? 'none' : '';
     p.text.textContent = ( p.hinweis ? p.hinweis + ' ' : '' )
-      + ( isNaN( rest ) ? 'Eine Menge ist leer oder keine Zahl.' : verteilrest_text( rest, r.mTotal, kaeufe, p.einheit, p.fuer_basar ) );
-    p.text.className = rest < 0 ? 'verteil_zuviel' : '';
+      + ( isNaN( rest ) || isNaN( p.rest ) ? 'Eine Menge ist leer oder keine Zahl.' : ziel !== null ? verteilbasar_text( ziel, p.basar_rechnerisch, r.mTotal, p.einheit )
+        : verteilrest_text( rest, r.mTotal, kaeufe, p.einheit, p.fuer_basar ) );
+    p.text.className = p.rest < 0 ? 'verteil_zuviel' : '';
     var offen = Math.abs( p.rest ) >= 0.0005; // bei NaN falsch
     p.glatt_knopf.style.display = offen && summe > 0 ? '' : 'none';
     p.muell_knopf.style.display = offen ? '' : 'none';
-    p.muell_knopf.textContent = rest > 0 ? 'Rest auf Müll' : 'Als negativer Müll';
-    p.muell_knopf.title = rest > 0
+    p.muell_knopf.textContent = p.rest > 0 ? 'Rest auf Müll' : 'Als negativer Müll';
+    p.muell_knopf.title = p.rest > 0
       ? 'verdorben oder zu wenig da: die ganze FC trägt den Rest'
       : 'großzügige Lieferung: Gruppen zahlen ihre Menge, der Überschuss kommt der ganzen FC zugute';
     this.felder( p ).forEach( this.faerben, this );
@@ -279,9 +375,9 @@ var verteilliste = {
 
   // Vorschlag des Zauberstabs; uebernommen wird er erst mit dessen Knopf "OK"
   glattziehen: function( p ) {
-    var ziel = Math.round( ( this.basarkaeufe( p ) + p.fuer_basar ) * 1000 ) / 1000;
+    var ziel = p.basar_ziel !== null ? p.basar_ziel : Math.round( ( this.basarkaeufe( p ) + p.fuer_basar ) * 1000 ) / 1000;
     p.rechner.initUi();
-    // im Basar bleibt, was dort schon gekauft wurde und was er selbst bestellt hat:
+    // im Basar bleibt, was eingetragen ist, sonst was dort schon gekauft wurde und was er selbst bestellt hat:
     document.getElementById( 'magic_' + p.schluessel + '_' + p.basar_id ).value = String( ziel );
     p.rechner.updateUi();
     document.getElementById( 'magic_' + p.schluessel + '_apply' ).getElementsByTagName( 'a' )[0].focus();
@@ -351,6 +447,10 @@ var verteilliste = {
     if( unlesbar.length ) {
       unlesbar[0].focus();
       unlesbar[0].select();
+      return;
+    }
+    if( this.basar_offen( p ) ) {
+      this.basar_nachfragen( p );
       return;
     }
     if( this.gestoert )
