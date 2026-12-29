@@ -19,8 +19,8 @@
 const fs = require('fs');
 const path = require('path');
 const quelle = fs.readFileSync(path.join(__dirname, '../js/verteilliste.js'), 'utf8');
-const { deuten, auffaellig, rest } = new Function(quelle
-  + '\nreturn { deuten: verteilmenge_deuten, auffaellig: verteilmenge_auffaellig, rest: verteilrest_text };')();
+const { deuten, auffaellig, rest, basar } = new Function(quelle
+  + '\nreturn { deuten: verteilmenge_deuten, auffaellig: verteilmenge_auffaellig, rest: verteilrest_text, basar: verteilrest_basar };')();
 
 let fehler = 0;
 function gleich(was, ist, soll) {
@@ -54,4 +54,9 @@ gleich('Rest', rest(230, 10000, 0, 'g'), '230 g (2.3 %) übrig, bleibt im Basar.
 gleich('zu viel', rest(-230, 10000, 0, 'g'), '230 g (2.3 %) mehr verteilt als geliefert.');
 gleich('Basarkauf', rest(-1, 4, 2, 'ST'), '1 ST (25.0 %) mehr verteilt als geliefert. Darin 2 ST schon im Basar gekauft.');
 gleich('ohne Lieferung', rest(-1, 0, 0, 'ST'), '1 ST mehr verteilt als geliefert.');
+gleich('Basar hat bestellt', [basar(500, 500, 0), rest(500, 3000, 0, 'g', 500)], [500, '500 g für den Basar (hat bestellt). Summe stimmt.']);
+gleich('und mehr ist übrig', [basar(600, 500, 0), rest(600, 3000, 0, 'g', 500)],
+  [500, '500 g für den Basar (hat bestellt). 100 g (3.3 %) übrig, bleibt im Basar.']);
+gleich('schon aus dem Basar gekauft', basar(100, 500, 400), 100);
+gleich('Basar bekommt nichts bei Fehlmenge', basar(-50, 500, 0), 0);
 process.exit(fehler ? 1 : 0);
