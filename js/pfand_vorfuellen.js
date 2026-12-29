@@ -181,6 +181,7 @@ var PfandVorfuellen = (function() {
     let neueNamen = {};    // von Hand geaenderte Bezeichnungen neuer Verpackungen
     let namenUebernehmen = true;
     let neue = [];         // anzulegende Verpackungen
+    let bereinigt = {};      // auf 0 gesetzte Eintraege: id -> [ geliefert, gutgeschrieben ] vorher
     let nurPruefen = false;  // nach dem Speichern: vergleichen, aber nichts eintragen
     let kontrolle = null;
 
@@ -266,6 +267,36 @@ var PfandVorfuellen = (function() {
       return span;
     }
 
+    function knopf( text, aktion ) {
+      const k = knoten( 'button', 'button', text );
+      k.type = 'button';
+      k.addEventListener( 'click', function() {
+        aktion();
+        on_change( o.form_id );
+        eintragen();
+      } );
+      return k;
+    }
+
+    // Eintrag, der nicht auf der Rechnung steht, auf 0 setzen; geloescht wird er erst beim Speichern
+    function bereinigen( id ) {
+      const felder = [ feld( 'voll', id ), feld( 'leer', id ) ];
+      bereinigt[id] = felder.map( f => anzahl( f ) );
+      felder.forEach( function( f ) {
+        if( anzahl( f ) )
+          f.classList.add( 'vorgefuellt' );
+        f.value = '0';
+      } );
+    }
+
+    function bereinigenZuruecknehmen( id ) {
+      [ feld( 'voll', id ), feld( 'leer', id ) ].forEach( function( f, i ) {
+        f.value = String( bereinigt[id][i] );
+        f.classList.remove( 'vorgefuellt' );
+      } );
+      delete bereinigt[id];
+    }
+
     function namenZeigen( namen ) {
       const anders = o.verpackungen.filter( v => namen[v.id] && namen[v.id] !== v.name );
       o.verpackungen.forEach( function( v ) {
@@ -323,10 +354,16 @@ var PfandVorfuellen = (function() {
               f.classList.remove( 'vorgefuellt' );
               delete vorgefuellt[f.name];
             } );
-          if( alt[0] || alt[1] )
-            zusaetzlich.push( { zellen: [ v.name, alt[0], alt[1] ] } );
+          if( alt[0] || alt[1] ) {
+            delete bereinigt[v.id];
+            zusaetzlich.push( { id: v.id, zellen: [ v.name, alt[0], alt[1], knopf( 'auf 0 setzen', () => bereinigen( v.id ) ) ] } );
+          } else if( bereinigt[v.id] ) {
+            zusaetzlich.push( { zellen: [ v.name ].concat( bereinigt[v.id].map( n => n ? n + ' → 0' : 0 )
+                                                    , [ knopf( 'rückgängig', () => bereinigenZuruecknehmen( v.id ) ) ] ) } );
+          }
           return;
         }
+        delete bereinigt[v.id];
         const neu = [ m.voll, m.leer ];
         if( alt[0] === neu[0] && alt[1] === neu[1] )
           return;
@@ -372,7 +409,10 @@ var PfandVorfuellen = (function() {
       }
       if( zusaetzlich.length ) {
         o.ausgabe.appendChild( knoten( 'h4', '', 'Eingetragen, aber nicht auf der Rechnung gefunden' ) );
-        o.ausgabe.appendChild( tabelle( [ 'Bezeichnung', 'geliefert', 'gutgeschrieben' ], zusaetzlich ) );
+        o.ausgabe.appendChild( tabelle( [ 'Bezeichnung', 'geliefert', 'gutgeschrieben', '' ], zusaetzlich ) );
+        const offene = zusaetzlich.filter( z => z.id );
+        if( offene.length > 1 )
+          o.ausgabe.appendChild( knopf( 'alle ' + offene.length + ' auf 0 setzen', () => offene.forEach( z => { bereinigen( z.id ); } ) ) );
       }
       kontrolle = o.ausgabe.appendChild( knoten( 'div', 'kontrolle' ) );
       kontrolleZeigen();
@@ -429,6 +469,7 @@ var PfandVorfuellen = (function() {
       neueNamen = {};
       namenUebernehmen = true;
       neue = [];
+      bereinigt = {};
       nurPruefen = false;
       kontrolle = null;
       namenZeigen( {} );
