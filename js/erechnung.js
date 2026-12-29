@@ -587,7 +587,8 @@ var ERechnung = (function() {
         liste.appendChild(el('li', '', h));
       a.appendChild(el('div', 'warn', ['Beim Nachrechnen sind Abweichungen aufgefallen:', liste]));
     } else {
-      a.appendChild(el('div', 'ok', 'Nachgerechnet: Positionen, Steuer und Summen stimmen.'));
+      a.appendChild(el('div', 'ok', 'Die Rechnung ist in sich richtig gerechnet (Menge × Preis, Steuer, Summen). '
+        + 'Mit der Bestellung wurde sie nicht verglichen.'));
     }
 
     const parteien = el('div', 'parteien');
