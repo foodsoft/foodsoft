@@ -4170,6 +4170,16 @@ function sql_pfandverpackung_loeschbar( $verpackung_id ) {
   return ! sql_select_single_field( "SELECT COUNT(*) AS anzahl FROM lieferantenpfand WHERE verpackung_id = $verpackung_id", 'anzahl' );
 }
 
+// IDs aller Verpackungen des Lieferanten, die sich loeschen lassen
+//
+function sql_pfandverpackungen_unbenutzt( $lieferanten_id ) {
+  return array_column( mysql2array( doSql( "
+    SELECT id FROM pfandverpackungen
+    WHERE lieferanten_id = $lieferanten_id
+      AND NOT EXISTS ( SELECT 1 FROM lieferantenpfand WHERE lieferantenpfand.verpackung_id = pfandverpackungen.id )
+  " ) ), 'id' );
+}
+
 function sql_delete_pfandverpackung( $verpackung_id ) {
   $row = sql_select_single_row( "SELECT * FROM pfandverpackungen WHERE id = $verpackung_id" );
   need( sql_pfandverpackung_loeschbar( $verpackung_id ), 'Die Verpackung wird noch verwendet und kann nicht gelöscht werden!' );

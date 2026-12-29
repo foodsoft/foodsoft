@@ -132,6 +132,11 @@ if( $abrechnung_id and ( $action == 'save' ) ) {
     sql_pfandzuordnung_lieferant( $abrechnung_id, $id, $voll, $leer );
   }
 }
+if( $action == 'delete' ) {
+  need_http_var( 'delete_id', 'U' );
+  need( in_array( $delete_id, array_column( sql_lieferantenpfand( $lieferanten_id ), 'verpackung_id' ) ), 'Pfandverpackung gehört zu einem anderen Lieferanten!' );
+  sql_delete_pfandverpackung( $delete_id );
+}
 if( $action == 'save' ) {
   // eigene Reihenfolge, nur wenn etwas verschoben wurde; neue Verpackungen kommen ans Ende:
   if( get_http_var( 'reihenfolge', '/^\d+(,\d+)*$/' ) )
@@ -172,6 +177,8 @@ if( $formular ) {
 }
 
 $verpackungen = sql_lieferantenpfand( $lieferanten_id, $abrechnung_id );
+// Loeschen nur in der Uebersicht des Lieferanten, im Pfandzettel gingen dabei eingetippte Mengen verloren:
+$loeschbar = ( ( $editable && ! $abrechnung_id ) ? sql_pfandverpackungen_unbenutzt( $lieferanten_id ) : array() );
 
 // Deaktivierte ohne Mengen stehen in der Tabelle, sind aber ausgeblendet:
 // Pos. ist der Platz in der eigenen Reihenfolge, angezeigt wird zunächst nach Artikelnummer (Einträge ohne Nummer danach).
@@ -262,6 +269,13 @@ foreach( $verpackungen as $row ) {
     if( $editable ) {
       open_td();
         echo fc_link( 'edit_verpackung', "verpackung_id=$verpackung_id" );
+        if( in_array( $verpackung_id, $loeschbar ) ) {
+          // der Name steht in JavaScript in einer Adresse, also nur unverfaengliche Zeichen:
+          $name = preg_replace( '/[^\p{L}\p{N} .,()\/-]/u', '', html_entity_decode( $row['name'], ENT_QUOTES, 'UTF-8' ) );
+          echo fc_action( array( 'class' => 'drop', 'text' => '', 'title' => 'Nie benutzte Verpackung löschen'
+                               , 'confirm' => "Soll die Verpackung $name wirklich GELÖSCHT werden?" )
+                        , array( 'action' => 'delete', 'delete_id' => $verpackung_id ) );
+        }
     }
 
   $summe_voll_anzahl += $row['pfand_voll_anzahl'];
