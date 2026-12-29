@@ -1,0 +1,33 @@
+// foodsoft: Order system for Food-Coops
+// Copyright (C) 2026  Tilman Vogel <tilman.vogel@web.de>
+
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+// terra_worker.js --- liest Terra-Rechnungen im Hintergrund, aufgerufen von js/pfand_vorfuellen.js
+//
+// Als Web Worker, weil Prototype 1.7 auf der Seite Funktionen ersetzt, die pdf.js und terra.js brauchen.
+// Nachricht: { daten: ArrayBuffer, adressen: { pdf, pdfworker, terra } }, Antwort: { ergebnis } oder { fehler }
+
+self.onmessage = async function( nachricht ) {
+  const { daten, adressen } = nachricht.data;
+  try {
+    const pdfjs = await import( adressen.pdf );
+    await import( adressen.terra );
+    if( ! pdfjs.GlobalWorkerOptions.workerPort )
+      pdfjs.GlobalWorkerOptions.workerPort = new Worker( adressen.pdfworker, { type: 'module' } );
+    self.postMessage( { ergebnis: Terra.auswerten( await Terra.pdfToText( pdfjs, daten ) ) } );
+  } catch( e ) {
+    self.postMessage( { fehler: String( e && e.message || e ) } );
+  }
+};

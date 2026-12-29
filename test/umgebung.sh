@@ -42,8 +42,9 @@ case "${1:-}" in
     if command -v node >/dev/null; then
       node zauberstab_test.js
       node erechnung_test.js
+      node pfand_test.js
     else
-      echo "node fehlt: Zauberstab und E-Rechnung nicht getestet"
+      echo "node fehlt: Zauberstab, E-Rechnung und Terra-Pfand nicht getestet"
     fi
     ;;
   stop)

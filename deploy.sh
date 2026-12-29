@@ -84,10 +84,16 @@ chmod 644 index.php
 chmod 644 js/Acronyms.js
 chmod 644 js/erechnung.js
 chmod 644 js/foodsoft.js
+chmod 644 js/lib/pdfjs/LICENSE
+chmod 644 js/lib/pdfjs/pdf.min.js
+chmod 644 js/lib/pdfjs/pdf.worker.min.js
 chmod 644 js/lib/prototype.js
 chmod 644 js/lib/qrcode.js
 chmod 644 js/lib/qrcode.js-LICENSE
 chmod 644 js/lib/qrcode.min.js
+chmod 644 js/pfand_vorfuellen.js
+chmod 644 js/terra.js
+chmod 644 js/terra_worker.js
 chmod 644 js/tooltip.js
 chmod 644 leitvariable.php
 chmod 644 links_und_parameter
@@ -105,6 +111,7 @@ chmod 644 test/apache.conf
 chmod 644 test/compose.yml
 chmod 644 test/erechnung_beispiel.xml
 chmod 644 test/erechnung_test.js
+chmod 644 test/pfand_test.js
 chmod 644 test/testdaten.php
 chmod 755 test/umgebung.sh
 chmod 644 test/verteilliste_test.php
