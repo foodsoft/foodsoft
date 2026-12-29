@@ -94,6 +94,7 @@ gleich( 'Gebinde aus dem Katalog, in Liefereinheiten', $form['gebindegroesse'], 
 gleich( 'V-Preis mit MwSt', $form['vpreis'], 1.3375 );
 pruefe( 'Preisvergleich mit Warnung', str_contains( $html, '+39 %' ) && str_contains( $html, 'abgesprochen' ) );
 pruefe( 'Zuteilungen werden angezeigt', str_contains( $html, '2 Gruppe 2: 2000 g' ) );
+pruefe( 'JavaScript kennt das Formular', preg_match( "/preisform = '(form_\d+)'/", $html, $m ) && str_contains( $html, "id='{$m[1]}'" ) );
 pruefe( 'nur das Formular schreibt nichts', neueste() === 3 );
 
 echo "-- Ersatz mit umrechenbarer Einheit, andere Packung\n";

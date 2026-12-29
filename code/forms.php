@@ -1272,7 +1272,7 @@ function lieferung_aufnehmen_parameter( $bestell_id_set ) {
 }
 
 function formular_lieferung_aufnehmen( $bestell_id_set ) {
-  global $ziel, $nummer, $name, $menge, $liefereinheit, $lieferpreis, $mwst, $form_id;
+  global $ziel, $nummer, $name, $menge, $liefereinheit, $lieferpreis, $mwst;
   list( $bestell_id, $original_id, $anummer, $produkt, $katalog ) = lieferung_aufnehmen_parameter( $bestell_id_set );
 
   $original = false;
@@ -1327,7 +1327,7 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
     $vorschlag['unbekannte_einheit'] = $liefereinheit;
   $vorschlag = preisdatenSetzen( $vorschlag );
 
-  $form_id = open_form( '', 'action=aufnehmen' );
+  $form_id = open_form( '', 'action=aufnehmen' );  // lokal: close_form() setzt die globale Variable zurueck
   hidden_input( 'nummer', $nummer );
   open_fieldset( 'small_form', '', $original ? 'Als Ersatz übernehmen' : 'In die Bestellung aufnehmen' );
     open_table( 'small_form' );
