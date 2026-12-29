@@ -17,7 +17,7 @@
 // rechnungsabgleich_test.js --- prueft js/rechnungsabgleich.js und Terra.waren() in Node, mit erfundenen Rechnungen
 
 const Terra = require('../js/terra.js');
-const { vergleichen, passendeLieferscheine, weitereLieferungen, rueckfrage, ausTerra, ausERechnung } = require('../js/rechnungsabgleich.js');
+const { vergleichen, passendeLieferscheine, weitereLieferungen, nummerFehlt, rueckfrage, ausTerra, ausERechnung } = require('../js/rechnungsabgleich.js');
 
 let fehler = 0;
 function gleich(was, ist, soll) {
@@ -163,4 +163,6 @@ gleich('Lieferung nach der Rechnung oder lange davor', sammel(l1, [lieferung(1, 
 gleich('nichts passt', sammel(l1, [lieferung(1, '2026-01-02', falsch)]), []);
 gleich('drei Lieferungen auf einer Rechnung', sammel(l1.concat([pos2('3', 5, 'L2')]), [lieferung(1, '2026-01-02', falsch), lieferung(2, '2026-01-09', gut)]), [[1, ['R1|L2'], 0], [2, ['R1|L1'], 0]]);
 gleich('schon zusammengefasste Lieferungen als Ganzes', sammel(l1.concat([pos2('3', 5, 'L2')]), [lieferung(1, '2026-01-02', gut.concat(falsch))]), [[1, ['R1|L1', 'R1|L2'], 0]]);
+gleich('Rechnungsnummer fehlt', [['R1'], ['R1 vom 2.1.26'], ['R1', ''], ['R12'], ['Lieferschein'], ['R1, R2']].map(e => nummerFehlt(['R1'], e)), [false, false, true, true, true, false]);
+gleich('eine von zwei fehlt', nummerFehlt(['R1', 'R2'], ['R1']), true);
 process.exit(fehler ? 1 : 0);

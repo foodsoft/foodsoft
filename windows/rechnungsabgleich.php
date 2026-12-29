@@ -30,7 +30,7 @@ if( $action == 'zusammenfassen' && hat_dienst(4) && ! $readonly ) {
   need_http_var( 'wieder_oeffnen', 'u' );  // 1: sie war beim Klick als abgerechnet angezeigt
   sql_abrechnungen_zusammenfassen( $abrechnung_id, $message, $wieder_oeffnen );
   div_msg( 'ok', 'Zusammengefasst. Verglichen wird jetzt mit allen Bestellungen dieser Abrechnung.' );
-  $action = '';
+  $action = 'rechnungsnummer';
 }
 
 $bestell_id_set = sql_abrechnung_set( $abrechnung_id );
@@ -50,6 +50,15 @@ $bestellung = sql_bestellung( $abrechnung_id );
 
 $editable or $action = '';
 
+if( $action == 'rechnungsnummer' ) {
+  need_http_var( 'rechnungsnummer', 'H' );
+  need( $rechnungsnummer !== '', 'keine Rechnungsnummer' );
+  foreach( $bestell_id_set as $b_id )
+    sql_update( 'gesamtbestellungen', $b_id, array( 'rechnungsnummer' => $rechnungsnummer ) );
+  logger( "Abrechnung $abrechnung_id: Rechnungsnummer $rechnungsnummer eingetragen" );
+  // das Fenster Abrechnung wuerde beim Speichern sonst seinen alten Wert zurueckschreiben:
+  div_msg( 'ok', "Rechnungsnummer $rechnungsnummer eingetragen. Ist das Fenster „Abrechnung“ noch offen, bitte dort neu laden." );
+}
 if( $action == 'aufnehmen' )
   action_lieferung_aufnehmen( $bestell_id_set );
 if( $action == 'nummer' ) {
@@ -138,6 +147,7 @@ $js_produkt = function( $b_id, $p ) {
 
 $js_produkte = array();
 $js_bestellungen = array();
+$js_rechnungsnummern = array();
 $links = '';
 open_table( 'list' );
   open_tr();
@@ -147,6 +157,7 @@ open_table( 'list' );
 foreach( $bestell_id_set as $b_id ) {
   $b = sql_bestellung( $b_id );
   $js_bestellungen[$b_id] = html_entity_decode( $b['name'], ENT_QUOTES, 'UTF-8' );
+  $js_rechnungsnummern[] = trim( html_entity_decode( $b['rechnungsnummer'], ENT_QUOTES, 'UTF-8' ) );
   open_tr();
     open_td( '', '', $b['name'] );
     open_td( '', '', $b['lieferdatum_trad'] );
@@ -238,7 +249,9 @@ foreach( sql_benachbarte_abrechnungen( $abrechnung_id, 45 ) as $a_id => $bestell
 }
 
 if( $editable ) {
-  $zusammen_form_id = open_form( '', 'action=zusammenfassen,message=,wieder_oeffnen=0' );
+  $zusammen_form_id = open_form( '', 'action=zusammenfassen,message=,wieder_oeffnen=0,rechnungsnummer=' );
+  close_form();
+  $nummer_form_id = open_form( '', 'action=rechnungsnummer,rechnungsnummer=' );
   close_form();
 }
 
@@ -247,6 +260,8 @@ $js_optionen = json_encode( array(
 , 'form_id' => $editable ? (int) $uebernahme_form_id : 0
 , 'aufnahme_form_id' => $editable ? (int) $aufnahme_form_id : 0
 , 'zusammen_form_id' => $editable ? (int) $zusammen_form_id : 0
+, 'nummer_form_id' => $editable ? (int) $nummer_form_id : 0
+, 'rechnungsnummern' => $js_rechnungsnummern
 , 'abgeschlossen' => $status != STATUS_VERTEILT
 , 'bestellungen' => (object) $js_bestellungen
 , 'andere' => $js_andere
