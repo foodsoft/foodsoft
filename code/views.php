@@ -1891,7 +1891,7 @@ function distribution_tabellenkopf( $status ) {
     if( $status >= STATUS_LIEFERANT ) {
       open_th('' ,'colspan="2"', 'zugeteilt');
       if ($status >= STATUS_VERTEILT) {
-        open_th('bottom', 'colspan="2" rowspan="2"', 'Basarkäufe');
+        open_th('', 'colspan="2"', 'Basarkäufe');
       }
       open_th('', "title='Endpreis: mit MWSt. und ggf. Pfand und FC-Aufschlag (nur bei Gruppen)'", 'Gesamtpreis');
     }
