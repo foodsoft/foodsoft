@@ -76,7 +76,7 @@ foreach( [ 1, 2, 3, 4, 5, 13, 99 ] as $id ) {
 einfuegen( 'lieferanten', [ 'id' => 1, 'name' => 'Testhof' ] );
 einfuegen( 'produktgruppen', [ 'id' => 1, 'name' => 'Gemüse' ] );
 einfuegen( 'gesamtbestellungen', [
-  'id' => 1, 'name' => 'Testhof verteilt', 'lieferanten_id' => 1, 'rechnungsstatus' => 30, 'aufschlag_prozent' => 3
+  'id' => 1, 'name' => 'Testhof verteilt', 'lieferanten_id' => 1, 'abrechnung_id' => 1, 'rechnungsstatus' => 30, 'aufschlag_prozent' => 3
 , 'bestellstart' => date( 'Y-m-d H:i:s', time() - 7 * 86400 ), 'bestellende' => date( 'Y-m-d H:i:s', time() - 2 * 86400 )
 , 'lieferung' => date( 'Y-m-d', time() - 86400 )
 ] );
