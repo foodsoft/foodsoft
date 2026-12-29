@@ -109,6 +109,7 @@ var PfandTabelle = (function() {
         const f = z.querySelector( 'input.pfand_pos' );
         if( ! f )
           return;
+        f.addEventListener( 'click', () => f.select() );  // damit die neue Zahl die alte ersetzt
         f.addEventListener( 'change', () => verschieben( z, f.value ) );
         f.addEventListener( 'keydown', function( e ) {
           if( e.key === 'Enter' ) {  // nicht das Formular abschicken
