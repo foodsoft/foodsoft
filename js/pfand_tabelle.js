@@ -92,7 +92,7 @@ var PfandTabelle = (function() {
           o.feld.value = liste.map( z => z.dataset.id ).join( ',' );
           on_change( o.form_id );
           sortieren( 'pos' );
-          zeile.scrollIntoView( { block: 'nearest' } );
+          zeile.scrollIntoView( { block: 'center' } );  // oben steht der Speichern-Kasten
         }
       }
       posZeigen();
