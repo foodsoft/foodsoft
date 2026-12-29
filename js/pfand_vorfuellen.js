@@ -26,9 +26,9 @@ var PfandVorfuellen = (function() {
   'use strict';
 
   const gleich = ( a, b ) => Math.abs( a - b ) < 0.00005;
-  const euro = x => ( Math.abs( x ) < 0.005 ? 0 : x ).toFixed( 2 ).replace( '.', ',' );
+  const euro = x => ( Math.abs( x ) < 0.005 ? 0 : x ).toFixed( 2 );
   const deutsch = datum => datum.split( '-' ).reverse().join( '.' );
-  const prozent = x => String( x ).replace( '.', ',' ) + ' %';
+  const prozent = x => String( x ) + ' %';
 
   // Bisher steht die Artikelnummer nur am Anfang des Namens:
   function nummerAusName( name ) {
