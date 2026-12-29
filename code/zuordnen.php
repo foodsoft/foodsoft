@@ -4918,6 +4918,9 @@ function sql_lieferung_aufnehmen( $bestell_id, $produkt, $preis, $menge, $origin
 function sql_ausgeborgte_produkte( $bestell_id ) {
   return mysql2array( doSql( "
     SELECT produkte.id AS produkt_id, produkte.name, produkte.artikelnummer, produktpreise.bestellnummer
+         , ( SELECT DATE( MAX( g.lieferung ) ) FROM gesamtbestellungen g JOIN bestellvorschlaege v ON v.gesamtbestellung_id = g.id
+             WHERE v.produktpreise_id = produktpreise.id AND v.liefermenge > 0 AND g.rechnungsstatus >= ".STATUS_VERTEILT."
+           ) AS letzte_lieferung
          , DATE( gesamtbestellungen.lieferung ) AS liefertag
          , EXISTS( SELECT * FROM lieferantenkatalog k WHERE k.lieferanten_id = produkte.lieferanten_id
                    AND k.artikelnummer = produkte.artikelnummer AND k.gueltig ) AS im_katalog
@@ -4935,7 +4938,7 @@ function sql_ausgeborgte_produkte( $bestell_id ) {
   " ) );
 }
 
-// sql_ausgeborgtes_zuruecksetzen: ab dem Tag nach der Lieferung wieder die eigentliche Artikelnummer bestellen. Preis und Einheiten
+// sql_ausgeborgtes_zuruecksetzen: ab dem Tag nach der Lieferung (der letzten, falls es weitere mit der fremden Nummer gab) wieder die eigentliche Artikelnummer bestellen. Preis und Einheiten
 // kommen vom letzten Eintrag mit dieser Nummer, sonst vom bisherigen. Rueckgabe: der neue Eintrag, oder false, wenn nichts zu tun war
 //
 function sql_ausgeborgtes_zuruecksetzen( $bestell_id, $produkt_id ) {
@@ -4951,7 +4954,7 @@ function sql_ausgeborgtes_zuruecksetzen( $bestell_id, $produkt_id ) {
       ORDER BY bestellnummer = '{$p['artikelnummer']}' DESC, zeitstart DESC, id DESC LIMIT 1
     " );
     $soll['bestellnummer'] = $p['artikelnummer'];
-    list( $preis_id, $neu ) = sql_produktpreis_ab( $produkt_id, $soll, date( 'Y-m-d', strtotime( $p['liefertag'] . ' +1 day' ) ) );
+    list( $preis_id, $neu ) = sql_produktpreis_ab( $produkt_id, $soll, date( 'Y-m-d', strtotime( max( $p['liefertag'], (string) $p['letzte_lieferung'] ) . ' +1 day' ) ) );
     logger( "Produkt $produkt_id: wieder unter {$p['artikelnummer']} statt {$p['bestellnummer']} bestellen (Preiseintrag $preis_id)" );
     return sql_select_single_row( "SELECT * FROM produktpreise WHERE id = $preis_id" );
   }
