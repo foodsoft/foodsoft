@@ -160,5 +160,17 @@ text_gleich( 'neuer Eintrag ab dem Tag danach, Preis vom alten', "{$p['bestellnu
 text_gleich( 'ausgeborgter endet am Liefertag', wert( "SELECT zeitende FROM produktpreise WHERE produkt_id = $kaese AND bestellnummer = '5999'" ), "$tag 23:59:59" );
 pruefe( 'danach nicht mehr angezeigt', ! str_contains( $html, 'wieder 5003 bestellen' ) );
 
+
+$db->query( "DELETE FROM produktpreise WHERE produkt_id = $kaese AND zeitstart > '$tag'" );
+$db->query( "UPDATE produktpreise SET zeitende = NULL WHERE produkt_id = $kaese AND bestellnummer = '5999'" );
+$geborgt = wert( "SELECT id FROM produktpreise WHERE produkt_id = $kaese AND bestellnummer = '5999'" );
+$woche = date( 'Y-m-d', strtotime( $tag ) + 7.5 * 86400 );
+$db->query( "INSERT INTO gesamtbestellungen (id, name, lieferanten_id, rechnungsstatus, lieferung) VALUES (900, 'später', 1, 30, '$woche')" );
+$db->query( "INSERT INTO bestellvorschlaege (produkt_id, gesamtbestellung_id, produktpreise_id, liefermenge) VALUES ($kaese, 900, $geborgt, 1)" );
+http( FENSTER, [ 'action' => 'nummer', 'message' => "1_$kaese" ] + formular( http( FENSTER ), 'message' ) );
+$db->query( 'DELETE FROM gesamtbestellungen WHERE id = 900' );
+text_gleich( 'spätere Lieferung mit der fremden Nummer: erst danach', wert( "SELECT DATE( zeitstart ) FROM produktpreise WHERE produkt_id = $kaese AND zeitende IS NULL" )
+, date( 'Y-m-d', strtotime( $woche ) + 1.5 * 86400 ) );
+
 echo $fehler ? "\n$fehler Fehler\n" : "\nalles in Ordnung\n";
 exit( $fehler ? 1 : 0 );
