@@ -132,7 +132,7 @@ gleich('Gutschrift abgelehnt', abgelehnt, true);
 v = vergleichen([position('300', 'Pilze', 0, 'KG', 5, { bemerkung: 'Pause - Ersatz: 400000 Edelpilze' }), position('400000', 'Edelpilze', 1.5, 'KG', 6)]
   , [produkt('300', 'Pilze', 3, 5, { ...kg, bestell_id: 7, id: 70 })]);
 gleich('Ersatz: Original und Einheit', v.zeilen.map(z => z.aufnehmen)
-  , [null, { ziel: '7_70', nummer: '400000', name: 'Edelpilze', menge: 1.5, liefereinheit: '1000 g', preis: 6, mwst: 7 }]);
+  , [null, { ziel: '7_70', nummer: '400000', name: 'Edelpilze', menge: 1.5, liefereinheit: '1000 g', lieferpreis: 6, mwst: 7 }]);
 v = vergleichen([position('500', 'Neu', 2, 'KI', 6)], [produkt('300', 'Pilze', 3, 5)]);
 gleich('nicht bestellt: Original offen', [v.zeilen[0].aufnehmen.ziel, v.zeilen[0].aufnehmen.liefereinheit], ['', '1 KI']);
 v = vergleichen([position('300', 'Pilze', 3, 'ST', 5)], [produkt('300', 'Pilze', 3, 5)]);

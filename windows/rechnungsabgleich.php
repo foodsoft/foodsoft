@@ -202,7 +202,7 @@ close_div();
 if( $editable ) {
   $uebernahme_form_id = open_form( '', 'action=uebernehmen,art=,bestell_id=,produkt_id=,wert=,alt=,stueck=0' );
   close_form();
-  $aufnahme_form_id = open_form( '', 'action=aufnehmen_formular,ziel=,nummer=,name=,menge=,liefereinheit=,preis=,mwst=' );
+  $aufnahme_form_id = open_form( '', 'action=aufnehmen_formular,ziel=,nummer=,name=,menge=,liefereinheit=,lieferpreis=,mwst=' );
   close_form();
 }
 

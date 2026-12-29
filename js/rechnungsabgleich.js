@@ -176,7 +176,7 @@ var Rechnungsabgleich = (function() {
         ziel: g.original ? g.original.bestell_id + '_' + g.original.id : ''
       , nummer: position.nummer, name: position.name, menge: runde( menge, 6 )
       , liefereinheit: mass ? mass[1] + ' ' + mass[0] : '1 ' + einheitText( position.einheit )
-      , preis: runde( g.positionen.length > 1 ? z.netto[1] / menge : position.preis, 4 ), mwst: position.mwst
+      , lieferpreis: runde( g.positionen.length > 1 ? z.netto[1] / menge : position.preis, 4 ), mwst: position.mwst
       };
     }
     if( ! erstes ) {
