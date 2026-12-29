@@ -72,12 +72,12 @@ gleich( 'erste Aenderung bleibt', menge( 1, 3, 30 ), 2 );
 gleich( 'andere Aenderung der zweiten Person ist gespeichert', menge( 1, 1, 30 ), 1.6 );
 pruefe( 'Hinweis erscheint', str_contains( $antwort, 'inzwischen' ) );
 
-echo "-- Liefermenge und Muell\n";
+echo "-- Muell; die Liefermenge laesst sich hier nicht aendern\n";
 $form = formular( http( LISTE ), 'menge_1_1_1' );
 $form['liefermenge_1_1'] = 6000;
 $form['menge_1_1_13'] = -250;
 http( LISTE, $form );
-gleich( 'Liefermenge', wert( 'SELECT liefermenge FROM bestellvorschlaege WHERE produkt_id = 1' ), 12 );
+gleich( 'Liefermenge unveraendert', wert( 'SELECT liefermenge FROM bestellvorschlaege WHERE produkt_id = 1' ), 10 );
 gleich( 'Muell', menge( 1, 13, 30 ), -0.5 );
 
 echo "-- Gruppe ohne Bestellung eintragen\n";

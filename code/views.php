@@ -2028,7 +2028,7 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
 
   // angezeigte Werte der Eingabefelder: werden mitgeschickt, damit beim Speichern erkennbar ist, was wirklich
   // geaendert wurde (siehe update_distribution() in windows/produktverteilung.php)
-  $ausgangswerte = [ "liefermenge_{$bestell_id}_{$produkt_id}" => sprintf( '%d', $liefermenge ) ];
+  $ausgangswerte = [];
 
   $magicCalculator = "window.magicCalculator_{$bestell_id}_{$produkt_id}";
   $js_on_exit[] = "$magicCalculator = new MagicCalculator($bestell_id, $produkt_id, $verteilmult, $vpreis, $endpreis);";
@@ -2045,8 +2045,14 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
     if( $status < STATUS_LIEFERANT ) {
       open_th('', "colspan='3'", 'Bestellte Mengen' );
     } else {
-      open_th('', "colspan='3'", 'Liefermenge:' );
-      open_td('mult','',int_view( $liefermenge, ( $editable ? "liefermenge_{$bestell_id}_{$produkt_id}" : false ) ) );
+      open_th('', "colspan='3'", $editable
+        ? fc_link( 'lieferschein', array( 'class' => 'href', 'text' => 'Liefermenge:', 'bestell_id' => $bestell_id
+                                        , 'title' => 'Liefermenge laut Rechnung, zu ändern im Lieferschein...' ) )
+        : 'Liefermenge:' );
+      // nur Anzeige: die Liefermenge richtet sich nach der Rechnung und wird im Lieferschein geaendert
+      open_td( 'mult', '', mult_view( $liefermenge ) );
+        if( $editable )  // fuer MagicCalculator (js/foodsoft.js), wird nicht abgeschickt
+          echo "<input type='hidden' id='liefermenge_{$bestell_id}_{$produkt_id}' value='" . mult2string( $liefermenge ) . "'>";
       open_td('unit','',$verteileinheit );
       $skip_basar_column();
       open_td('number','', price_view( $vpreis * $liefermenge / $verteilmult, ($editable ? "preis_{$bestell_id}_{$produkt_id}" : false), false, false) );
