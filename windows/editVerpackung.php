@@ -33,7 +33,7 @@ if( $verpackung_id ) {
 } else {
   need_http_var( 'lieferanten_id', 'u', true );
   setWindowSubtitle( 'Neue Pfandverpackung eintragen' );
-  $row = array( 'name' => '', 'wert' => 0.00, 'mwst' => 7.00 );
+  $row = array( 'name' => '', 'wert' => 0.00, 'mwst' => 7.00, 'aktiv' => 1 );
 }
 $lieferant_name = sql_lieferant_name( $lieferanten_id );
 
@@ -42,12 +42,14 @@ get_http_var('wert','f',$row);
 get_http_var('mwst','f',$row);
 
 get_http_var( 'action', 'w', '' );
+get_http_var( 'aktiv', 'u', $action == 'save' ? 0 : $row );
 $editable or $action  = '';
 if( $action == 'save' ) {
   $values = array(
     'name' => $name
   , 'wert' => $wert
   , 'mwst' => $mwst
+  , 'aktiv' => ( $aktiv ? 1 : 0 )
   , 'lieferanten_id' => $lieferanten_id
   );
 
@@ -84,6 +86,10 @@ open_form( '', 'action=save' );
       form_row_text( 'Bezeichnung:', 'name', 30, $name );
       form_row_betrag( 'Wert:', 'wert', $wert, 4 );
       form_row_betrag( 'MWSt:', 'mwst', $mwst );
+      open_tr();
+        open_td( 'label', '', 'aktiv:' );
+        open_td( 'kbd', "title='Deaktivierte Verpackungen erscheinen im Pfandzettel nur, wenn dort Mengen eingetragen sind'" );
+          echo "<input type='checkbox' name='aktiv' value='1'" . ( $aktiv ? ' checked' : '' ) . ( $editable ? " $input_event_handlers" : ' disabled' ) . '>';
       open_tr();
         open_td('right smallskip', "colspan='2'");
           if( $editable ) {

@@ -129,6 +129,8 @@ chmod 644 test/apache.conf
 chmod 644 test/compose.yml
 chmod 644 test/erechnung_beispiel.xml
 chmod 644 test/erechnung_test.js
+chmod 644 test/hilfen.php
+chmod 644 test/pfand_dubletten_test.php
 chmod 644 test/pfand_test.js
 chmod 644 test/testdaten.php
 chmod 755 test/umgebung.sh
@@ -167,6 +169,7 @@ chmod 644 windows/konto.php
 chmod 644 windows/lieferanten.php
 chmod 644 windows/lieferantenkonto.php
 chmod 644 windows/menu.php
+chmod 644 windows/pfand_dubletten.php
 chmod 644 windows/pfandverpackungen.php
 chmod 644 windows/produkte.php
 chmod 644 windows/produktpreise.php

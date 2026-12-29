@@ -1,0 +1,104 @@
+<?php
+// foodsoft: Order system for Food-Coops
+// Copyright (C) 2026  Tilman Vogel <tilman.vogel@web.de>
+
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+// pfand_dubletten_test.php --- prueft das Zusammenfuehren doppelter Pfandverpackungen und das Ausblenden im Pfandzettel
+//
+// Aufruf ueber test/umgebung.sh test. Braucht die erfundenen Daten (test/umgebung.sh daten).
+
+require __DIR__ . '/hilfen.php';
+
+const FENSTER = URL . '?window=pfand_dubletten&window_id=pfand_dubletten&lieferanten_id=1';
+const ZETTEL = URL . '?window=pfandverpackungen&window_id=pfandzettel&lieferanten_id=1&abrechnung_id=1';
+
+function mengen() {
+  return wert( 'SELECT GROUP_CONCAT( verpackung_id, ":", bestell_id, ":", anzahl_voll, "/", anzahl_leer ORDER BY verpackung_id, bestell_id SEPARATOR " " ) FROM lieferantenpfand' );
+}
+function gleicher_text( $was, $ist, $soll ) {
+  pruefe( $was . ( $ist === $soll ? '' : ": $ist statt $soll" ), $ist === $soll );
+}
+function aufraeumen() {
+  global $db;
+  $db->query( 'DELETE FROM lieferantenpfand' );
+  $db->query( 'DELETE FROM pfandverpackungen' );
+  $db->query( 'DELETE FROM gesamtbestellungen WHERE id IN (901, 902)' );
+}
+
+aufraeumen();
+// 901 ist aelter und abgerechnet, 902 noch aelter; 1 ist die offene Bestellung aus den Testdaten
+foreach( [ 901 => [ 40, '2026-01-09' ], 902 => [ 40, '2026-01-02' ] ] as $id => [ $status, $datum ] )
+  $db->query( "INSERT INTO gesamtbestellungen (id, name, lieferanten_id, abrechnung_id, rechnungsstatus, bestellstart, bestellende, lieferung)
+               VALUES ($id, 'Pfandtest', 1, $id, $status, '$datum', '$datum', '$datum')" );
+$db->query( 'UPDATE gesamtbestellungen SET abrechnung_id = 1 WHERE id = 1' );
+$db->query( "INSERT INTO pfandverpackungen (id, lieferanten_id, name, wert, mwst, sort_id) VALUES
+  (1, 1, '998408 alt', 2.4, 19, 1), (2, 1, '998408 neu', 2.4, 19, 2), (3, 1, '998300 andere Kiste', 2.4, 19, 3), (4, 1, '998408 teurer', 3, 19, 4)" );
+$db->query( 'INSERT INTO lieferantenpfand (verpackung_id, bestell_id, anzahl_voll, anzahl_leer) VALUES
+  (1, 901, 2, 1), (1, 902, 5, 0), (2, 901, 3, 4), (2, 1, 1, 0), (3, 901, 7, 7), (4, 901, 1, 1)' );
+$vorher = mengen();
+
+echo "-- Vorschlag\n";
+$html = http( FENSTER );
+$auswahl = [];
+preg_match_all( "/<input type='(radio|checkbox)' name='([^']*)' value='(\d+)'[^>]*checked/", $html, $treffer, PREG_SET_ORDER );
+foreach( $treffer as $t )
+  $auswahl[] = "$t[2]=$t[3]";
+gleicher_text( 'zuletzt benutzter Eintrag soll bleiben, obwohl der andere gleich oft vorkommt', implode( ' ', $auswahl ), 'alt_2_4000_19_00[]=1 ziel_2_4000_19_00=2' );
+pruefe( 'anderer Wert wird nicht angeboten', ! str_contains( $html, '998408 teurer' ) );
+
+echo "-- Ungueltige Auswahl aendert nichts\n";
+function absenden( $ziel, $alt ) {
+  $form = formular( http( FENSTER ), 'wert_mwst' );
+  $k = $form['wert_mwst'];
+  unset( $form["alt_{$k}[]"] );
+  return http( FENSTER, [ "ziel_$k" => $ziel, "alt_$k" => $alt ] + $form );
+}
+absenden( 2, [ 1, 4 ] );
+gleicher_text( 'anderer Wert abgelehnt, auch der passende bleibt', mengen(), $vorher );
+absenden( 2, [ 2 ] );
+gleicher_text( 'nur sich selbst abgelehnt', mengen(), $vorher );
+gleicher_text( 'alle noch aktiv', wert( 'SELECT SUM(aktiv) FROM pfandverpackungen' ), '4' );
+
+echo "-- Zusammenfuehren\n";
+$html = absenden( 2, [ 1 ] );
+gleicher_text( 'gemeinsame Bestellung addiert, uebrige umgehaengt', mengen(), '2:1:1/0 2:901:5/5 2:902:5/0 3:901:7/7 4:901:1/1' );
+gleicher_text( 'nur der alte Eintrag ist deaktiviert', wert( 'SELECT GROUP_CONCAT(id) FROM pfandverpackungen WHERE NOT aktiv' ), '1' );
+pruefe( 'Kontostaende unveraendert gemeldet', str_contains( $html, 'sind unverändert' ) );
+pruefe( 'alte Buchungen im Logbuch', wert( "SELECT COUNT(*) FROM logbook WHERE notiz LIKE '%901:2/1 902:5/0%'" ) > 0 );
+
+echo "-- Pfandzettel\n";
+$html = http( ZETTEL );
+pruefe( 'deaktivierter Eintrag ist ausgeblendet', (bool) preg_match( "/<tr[^>]*pfand_verborgen[^>]*>\s*<td[^>]*pfand_name_1'/", $html ) );
+gleicher_text( 'sonst keiner', (string) preg_match_all( '/<tr[^>]*pfand_verborgen/', $html ), '1' );
+$form = formular( $html, 'anzahl_voll_2' );
+$form['anzahl_voll_1'] = 2;
+http( ZETTEL, $form );
+$html = http( ZETTEL );
+gleicher_text( 'mit Mengen ist er wieder zu sehen', (string) preg_match_all( '/<tr[^>]*pfand_verborgen/', $html ), '0' );
+
+echo "-- Von Hand aktivieren und deaktivieren\n";
+$stamm = URL . '?window=editVerpackung&window_id=edit_verpackung&verpackung_id=1';
+$form = formular( http( $stamm ), 'wert' );
+http( $stamm, [ 'aktiv' => 1 ] + $form );
+gleicher_text( 'aktiviert', wert( 'SELECT aktiv FROM pfandverpackungen WHERE id = 1' ), '1' );
+$form = formular( http( $stamm ), 'wert' );
+unset( $form['aktiv'] );
+http( $stamm, $form );
+gleicher_text( 'deaktiviert', wert( 'SELECT aktiv FROM pfandverpackungen WHERE id = 1' ), '0' );
+
+aufraeumen();
+echo $fehler ? "\n$fehler Fehler\n" : "\nalles in Ordnung\n";
+exit( $fehler ? 1 : 0 );

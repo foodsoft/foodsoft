@@ -285,6 +285,14 @@ function fc_window_defaults( $name ) {
       $parameters['class'] = 'fant';
       $options = $large_window_options;
       break;
+    case 'pfand_dubletten':
+      $parameters['window'] = 'pfand_dubletten';
+      $parameters['window_id'] = 'pfand_dubletten';
+      $parameters['text'] = 'Dubletten zusammenführen';
+      $parameters['title'] = 'Doppelt angelegte Pfandverpackungen zusammenführen';
+      $parameters['class'] = 'bigbutton';
+      $options = $large_window_options;
+      break;
     case 'produktpreise':
     case 'produktdetails':
       $parameters['window'] = 'produktpreise';

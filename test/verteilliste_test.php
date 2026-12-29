@@ -20,79 +20,19 @@
 //
 // Aufruf ueber test/umgebung.sh test. Braucht die erfundenen Daten (test/umgebung.sh daten).
 
-if( PHP_SAPI !== 'cli' || getenv( 'mysql_db_name' ) !== 'foodsoft_test' ) {
-  exit( "nur fuer die Testumgebung\n" );
-}
-mysqli_report( MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT );
-$db = mysqli_connect( getenv( 'mysql_db_server' ), getenv( 'mysql_db_user' ), getenv( 'mysql_db_password' ), 'foodsoft_test' );
-if( wert( "SELECT value FROM leitvariable WHERE name='foodcoop_name'" ) !== 'Testdaten' ) {
-  exit( "Der Test veraendert Daten und laeuft nur mit den erfundenen: erst 'test/umgebung.sh daten' aufrufen.\n" );
-}
+require __DIR__ . '/hilfen.php';
 
-const URL = 'http://localhost/foodsoft/index.php';
 const LISTE = URL . '?window=produktverteilung&window_id=produktverteilung&bestell_id=1';
-
-function wert( $sql ) {
-  global $db;
-  return $db->query( $sql )->fetch_row()[0] ?? null;
-}
 
 // Mengen in V-Einheiten, art 30 = Zuteilung, 31 = Basar
 function menge( $produkt, $gruppe, $art ) {
   return (float) wert( "SELECT SUM(menge) FROM bestellzuordnung WHERE produkt_id=$produkt AND gruppenbestellung_id=$gruppe AND art=$art" );
 }
 
-function http( $url, $post = null ) {
-  static $curl = null;
-  $curl ??= curl_init();
-  curl_setopt_array( $curl, [ CURLOPT_URL => $url, CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEFILE => ''
-  , CURLOPT_USERAGENT => 'Mozilla/5.0 (Test)' ] );
-  if( $post === null )
-    curl_setopt( $curl, CURLOPT_HTTPGET, true );
-  else
-    curl_setopt( $curl, CURLOPT_POSTFIELDS, http_build_query( $post ) );
-  $html = curl_exec( $curl );
-  if( preg_match( '/<b>(Warning|Fatal error|Deprecated)<\/b>.*/', $html, $m ) )
-    pruefe( 'keine PHP-Meldung: ' . strip_tags( $m[0] ), false );
-  return $html;
-}
-
-// alle abgeschickten Felder des Formulars, das $feld enthaelt
-function formular( $html, $feld ) {
-  // jede Seite hat mehrere Formulare; nur das richtige auswerten
-  foreach( preg_split( '/(?=<form\b)/', $html ) as $teil ) {
-    if( str_contains( $teil, "name='$feld'" ) )
-      $html = $teil;
-  }
-  $doc = new DOMDocument();
-  @$doc->loadHTML( '<?xml encoding="utf-8"?>' . $html );
-  $felder = [];
-  foreach( $doc->getElementsByTagName( 'input' ) as $i ) {
-    if( $i->getAttribute( 'name' ) !== '' && $i->getAttribute( 'type' ) !== 'radio' )
-      $felder[$i->getAttribute( 'name' )] = $i->getAttribute( 'value' );
-  }
-  isset( $felder[$feld] ) or exit( "Feld $feld nicht gefunden\n" . strip_tags( $html ) );
-  return $felder;
-}
-
-$fehler = 0;
-function pruefe( $was, $ok ) {
-  global $fehler;
-  echo ( $ok ? 'ok      ' : 'FEHLER  ' ) . $was . "\n";
-  $ok or $fehler++;
-}
-
-function gleich( $was, $ist, $soll ) {
-  pruefe( "$was: $ist" . ( $ist == $soll ? '' : " statt $soll" ), abs( $ist - $soll ) < 0.0001 );
-}
-
 function basarkauf( $produkt, $gruppe, $menge ) {
   global $db;
   $db->query( "INSERT INTO bestellzuordnung (produkt_id, gruppenbestellung_id, menge, art) VALUES ($produkt, $gruppe, $menge, 31)" );
 }
-
-$login = formular( http( URL ), 'passwort' );
-http( URL, [ 'login' => 'login', 'login_gruppen_id' => 1, 'passwort' => 'test', 'dienst' => 4, 'coopie_name' => 'Test' ] + $login );
 
 // Ausgangslage: Moehren (Produkt 1, 1 V-Einheit = 500 g) Gruppen 1-3: 1000, 2000, 1500 g
 $db->query( 'DELETE FROM bestellzuordnung WHERE art = 31' );

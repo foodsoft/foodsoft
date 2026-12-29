@@ -47,7 +47,7 @@ var PfandVorfuellen = (function() {
   }
 
   // Positionen mehrerer Rechnungen zusammenzaehlen und den Verpackungen zuordnen.
-  // positionen: [ { nummer, name, wert, mwst, voll, leer } ], verpackungen: [ { id, name, wert, mwst } ]
+  // positionen: [ { nummer, name, wert, mwst, voll, leer } ], verpackungen: [ { id, name, wert, mwst, aktiv } ]
   // wahl: { key: 'neu' oder id } fuer Positionen, die sich nicht von selbst zuordnen lassen
   // vorhanden: { id: { voll, leer } } schon eingetragene Mengen; erklaeren sie eine offene Position genau, gilt sie als zugeordnet
   // Ergebnis: mengen: { id: { voll, leer } }, namen: { id: Bezeichnung laut Rechnung }
@@ -57,6 +57,13 @@ var PfandVorfuellen = (function() {
     const summen = {}, mengen = {}, namen = {}, offen = [], erledigt = [], unklar = [];
     wahl = wahl || {};
     vorhanden = vorhanden || {};
+    // Deaktivierte nur, wenn dort schon Mengen stehen oder es zur selben Nummer keinen aktiven Eintrag gibt (statt neu anzulegen):
+    verpackungen = verpackungen.filter( function( v ) {
+      const m = vorhanden[v.id], nr = nummerAusName( v.name );
+      return v.aktiv !== false || ( m && ( m.voll || m.leer ) )
+             || ( nr !== null && ! verpackungen.some( w => w.aktiv !== false && nummerAusName( w.name ) === nr
+                                                           && gleich( w.wert, v.wert ) && gleich( w.mwst, v.mwst ) ) );
+    } );
     positionen.forEach( function( p ) {
       const key = [ p.nummer, p.wert, p.mwst ].join( '|' );
       if( ! summen[key] )
@@ -386,6 +393,7 @@ var PfandVorfuellen = (function() {
           }
           return;
         }
+        document.getElementById( 'pfand_name_' + v.id ).parentNode.classList.remove( 'pfand_verborgen' );
         delete bereinigt[v.id];
         const neu = [ m.voll, m.leer ];
         if( uebernommen[v.id] ) {
