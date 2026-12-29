@@ -39,7 +39,12 @@ case "${1:-}" in
     ;;
   test)
     docker compose exec -T -w /var/www/html/foodsoft web php test/verteilliste_test.php
-    if command -v node >/dev/null; then node zauberstab_test.js; else echo "node fehlt, Zauberstab nicht getestet"; fi
+    if command -v node >/dev/null; then
+      node zauberstab_test.js
+      node erechnung_test.js
+    else
+      echo "node fehlt: Zauberstab und E-Rechnung nicht getestet"
+    fi
     ;;
   stop)
     docker compose stop

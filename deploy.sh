@@ -82,6 +82,7 @@ chmod 644 img/question_small.png
 chmod 644 img/reload_black.gif
 chmod 644 index.php
 chmod 644 js/Acronyms.js
+chmod 644 js/erechnung.js
 chmod 644 js/foodsoft.js
 chmod 644 js/lib/prototype.js
 chmod 644 js/lib/qrcode.js
@@ -102,6 +103,8 @@ chmod 644 test/Dockerfile
 chmod 644 test/README.md
 chmod 644 test/apache.conf
 chmod 644 test/compose.yml
+chmod 644 test/erechnung_beispiel.xml
+chmod 644 test/erechnung_test.js
 chmod 644 test/testdaten.php
 chmod 755 test/umgebung.sh
 chmod 644 test/verteilliste_test.php
@@ -126,6 +129,7 @@ chmod 644 windows/editLieferant.php
 chmod 644 windows/editProdukt.php
 chmod 644 windows/editProduktgruppe.php
 chmod 644 windows/editVerpackung.php
+chmod 644 windows/erechnung.php
 chmod 644 windows/gesamtlieferschein.php
 chmod 644 windows/gruppen.php
 chmod 644 windows/gruppenkonto.php
