@@ -1,0 +1,164 @@
+<?php
+// foodsoft: Order system for Food-Coops
+// Copyright (C) 2026  Tilman Vogel <tilman.vogel@web.de>
+
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+// ersatzlieferung_test.php --- Ware aus der Rechnung in die Bestellung aufnehmen, als Ersatz verteilen, ausgeborgte Nummern zuruecksetzen
+//
+// Aufruf ueber test/umgebung.sh test. Braucht die erfundenen Daten (test/umgebung.sh daten), stellt sie am Ende wieder her.
+
+require __DIR__ . '/hilfen.php';
+
+const FENSTER = URL . '?window=rechnungsabgleich&window_id=rechnungsabgleich&abrechnung_id=1';
+$db->query( "SET sql_mode=''" );
+
+$sicherung = [];
+foreach( [ 'produkte', 'produktpreise', 'bestellvorschlaege', 'bestellzuordnung', 'gruppenbestellungen', 'lieferantenkatalog' ] as $t )
+  $sicherung[$t] = $db->query( "SELECT * FROM $t" )->fetch_all( MYSQLI_ASSOC );
+function wiederherstellen() {
+  global $db, $sicherung;
+  foreach( $sicherung as $t => $zeilen ) {
+    $db->query( "DELETE FROM $t" );
+    foreach( $zeilen as $z )
+      $db->prepare( "INSERT INTO $t (" . implode( ',', array_keys( $z ) ) . ') VALUES (' . implode( ',', array_fill( 0, count( $z ), '?' ) ) . ')' )
+         ->execute( array_values( $z ) );
+  }
+}
+register_shutdown_function( 'wiederherstellen' );
+
+// wie im Browser: Knopf in der Tabelle, dann Formular ausfuellen und abschicken
+function vorschlag( $ware ) {
+  return http( FENSTER, $ware + [ 'action' => 'aufnehmen_formular' ] + formular( http( FENSTER ), 'ziel' ) );
+}
+function aufnehmen( $ware, $aenderungen = [] ) {
+  $html = vorschlag( $ware );
+  $form = formular( $html, 'lv_faktor' );
+  $form['ziel'] = $ware['ziel'];
+  if( preg_match( "/<select name='produktgruppen_id'>.*?value='(\d+)'\s+selected/s", $html, $m ) )
+    $form['produktgruppen_id'] = $m[1];
+  $form = array_merge( $form, $aenderungen );
+  return http( FENSTER, array_filter( $form, fn( $x ) => $x !== null ) );
+}
+function zeile( $sql ) {
+  global $db;
+  return $db->query( $sql )->fetch_assoc();
+}
+// "gruppe:art:menge ..."
+function verteilung( $produkt_id ) {
+  return (string) wert( "SELECT GROUP_CONCAT( gruppenbestellung_id, ':', art, ':', CAST( menge AS DOUBLE ) ORDER BY gruppenbestellung_id, art SEPARATOR ' ' )
+                         FROM bestellzuordnung WHERE produkt_id = $produkt_id AND art BETWEEN 30 AND 39" );
+}
+function text_gleich( $was, $ist, $soll ) {
+  pruefe( "$was: $ist" . ( $ist === $soll ? '' : " statt $soll" ), $ist === $soll );
+}
+function liefermenge( $produkt_id ) {
+  return (float) wert( "SELECT liefermenge FROM bestellvorschlaege WHERE gesamtbestellung_id = 1 AND produkt_id = $produkt_id" );
+}
+function neueste() {
+  return (int) wert( 'SELECT MAX(id) FROM produkte' );
+}
+
+$tag = substr( wert( 'SELECT lieferung FROM gesamtbestellungen WHERE id = 1' ), 0, 10 );
+$db->query( 'DELETE FROM bestellzuordnung WHERE art BETWEEN 30 AND 39' );
+$db->query( 'INSERT INTO bestellzuordnung (produkt_id, gruppenbestellung_id, menge, art)
+             VALUES (1,1,2,30), (1,2,4,30), (1,3,0,30), (1,4,1,31), (1,13,1,30), (2,1,1,30), (2,2,2,30)' );
+$db->query( 'UPDATE bestellvorschlaege SET liefermenge = IF( produkt_id = 1, 10, 4 ) WHERE produkt_id IN (1,2)' );
+$db->query( "INSERT INTO lieferantenkatalog (lieferanten_id, artikelnummer, bestellnummer, name, liefereinheit, gebinde, mwst, preis, herkunft, verband, gueltig)
+             VALUES (1, 5001, 5001, 'Möhren bunt Kiste', '1000 g', 5, 7, 2.1, 'DE', 'DD', 1)" );
+$bestellt = wert( "SELECT GROUP_CONCAT( id, ':', menge ORDER BY id ) FROM bestellzuordnung WHERE art BETWEEN 20 AND 29" );
+$ware = [ 'ziel' => '1_1', 'nummer' => '5001', 'name' => 'Möhren "bunt"', 'menge' => '4', 'liefereinheit' => '1000 g', 'preis' => '2.5', 'mwst' => '7' ];
+
+echo "-- Vorschlag\n";
+$html = vorschlag( $ware );
+$form = formular( $html, 'lv_faktor' );
+text_gleich( 'Verteileinheit wie beim Original', $form['verteileinheit'], '500 g' );
+gleich( 'L/V-Faktor', $form['lv_faktor'], 2 );
+gleich( 'Gebinde aus dem Katalog, in Verteileinheiten', $form['gebindegroesse'], 10 );
+pruefe( 'Preisvergleich mit Warnung', str_contains( $html, '+39 %' ) && str_contains( $html, 'abgesprochen' ) );
+pruefe( 'Zuteilungen werden angezeigt', str_contains( $html, '2 Gruppe 2: 2000 g' ) );
+pruefe( 'nur das Formular schreibt nichts', neueste() === 3 );
+
+echo "-- Ersatz mit umrechenbarer Einheit, andere Packung\n";
+$html = aufnehmen( $ware, [ 'verteileinheit' => '250 g', 'lv_faktor' => 1 ] );
+$neu = neueste();
+$p = zeile( "SELECT * FROM produkte WHERE id = $neu" );
+text_gleich( 'neues Produkt', "{$p['artikelnummer']} {$p['name']} {$p['lieferanten_id']} {$p['produktgruppen_id']}", '5001 Möhren &quot;bunt&quot; 1 1' );
+$pr = zeile( "SELECT * FROM produktpreise WHERE produkt_id = $neu" );
+text_gleich( 'Preiseintrag', implode( ' ', [ (float) $pr['lieferpreis'], $pr['bestellnummer'], $pr['verteileinheit'], (float) $pr['lv_faktor']
+  , $pr['zeitstart'], $pr['herkunft'], $pr['verband'], var_export( $pr['zeitende'], true ) ] ), "2.5 5001 250 g 4 $tag 00:00:00 DE DD NULL" );
+gleich( 'Liefermenge 4 kg in 250 g', liefermenge( $neu ), 16 );
+text_gleich( 'Zuteilungen, Basarkauf und Müll umgerechnet', verteilung( $neu ), '1:30:4 2:30:8 3:30:0 4:31:2 13:30:2' );
+gleich( 'Original: Menge 0', liefermenge( 1 ), 0 );
+text_gleich( 'Original: keine Zuteilungen', verteilung( 1 ), '' );
+text_gleich( 'Bestellungen unverändert', wert( "SELECT GROUP_CONCAT( id, ':', menge ORDER BY id ) FROM bestellzuordnung WHERE art BETWEEN 20 AND 29" ), $bestellt );
+$liste = http( URL . "?window=produktverteilung&window_id=produktverteilung&bestell_id=1&produkt_id=$neu" );
+pruefe( 'Verteilliste zeigt auch die Gruppe mit 0', str_contains( $liste, "name='menge_1_{$neu}_3'" ) );
+$html = aufnehmen( [ 'ziel' => '1_0' ] + $ware );
+gleich( 'zweites Mal abgelehnt', liefermenge( $neu ), 16 );
+gleich( 'kein doppeltes Produkt', neueste(), $neu );
+
+echo "-- Ersatz in anderer Einheit: Gruppen mit 0\n";
+$ware = [ 'ziel' => '1_2', 'nummer' => '5002', 'name' => 'Kohlrabi lose', 'menge' => '3', 'liefereinheit' => '1000 g', 'preis' => '3', 'mwst' => '7' ];
+$html = aufnehmen( $ware );
+$lose = neueste();
+gleich( 'Liefermenge', liefermenge( $lose ), 3 );
+text_gleich( 'alle Besteller stehen mit 0 da', verteilung( $lose ), '1:30:0 2:30:0 3:30:0 4:30:0' );
+gleich( 'Original: Menge 0', liefermenge( 2 ), 0 );
+
+echo "-- Ohne Haken bleibt das Original, vorhandenes Produkt wird benutzt\n";
+$db->query( "INSERT INTO produkte (artikelnummer, name, lieferanten_id, produktgruppen_id) VALUES (5003, 'Käse jung', 1, 1)" );
+$kaese = $db->insert_id;
+$db->query( "INSERT INTO produktpreise (produkt_id, lieferpreis, zeitstart, bestellnummer, mwst, verteileinheit, liefereinheit, lv_faktor, gebindegroesse)
+             VALUES ($kaese, 20, '2026-01-01', '5003', 7, '100 g', '1000 g', 10, 5)" );
+$ware = [ 'ziel' => '1_3', 'nummer' => '5003', 'name' => 'Käse', 'menge' => '1', 'liefereinheit' => '1000 g', 'preis' => '20', 'mwst' => '7' ];
+$db->query( 'INSERT INTO bestellzuordnung (produkt_id, gruppenbestellung_id, menge, art) VALUES (3,1,3,30), (3,2,3,30)' );
+$vorher = verteilung( 3 );
+aufnehmen( $ware, [ 'umziehen' => null ] );
+gleich( 'kein neues Produkt', neueste(), $kaese );
+gleich( 'vorhandener Preiseintrag', wert( "SELECT COUNT(*) FROM produktpreise WHERE produkt_id = $kaese" ), 1 );
+gleich( 'Menge in seiner Verteileinheit', liefermenge( $kaese ), 10 );
+text_gleich( 'Gruppen mit 0', verteilung( $kaese ), '1:30:0 2:30:0' );
+text_gleich( 'Original behält Zuteilungen', verteilung( 3 ), $vorher );
+gleich( 'Original behält Menge', liefermenge( 3 ), 10 );
+
+echo "-- Kein Ersatz, und falsche Eingaben schreiben nichts\n";
+$ware = [ 'ziel' => '1_0', 'nummer' => '', 'name' => 'Überraschung', 'menge' => '2', 'liefereinheit' => '1 ST', 'preis' => '1', 'mwst' => '7' ];
+aufnehmen( $ware, [ 'produktgruppen_id' => 0 ] );
+aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'verteileinheit' => '100 g' ] );
+aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'preis' => 0 ] );
+aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'ziel' => '777_0' ] );
+aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'ziel' => '1_777' ] );
+gleich( 'kein Produkt angelegt', neueste(), $kaese );
+aufnehmen( $ware, [ 'produktgruppen_id' => 1 ] );
+gleich( 'dann doch', neueste(), $kaese + 1 );
+gleich( 'Menge', liefermenge( $kaese + 1 ), 2 );
+text_gleich( 'niemand zugeteilt, alles im Basar', verteilung( $kaese + 1 ), '' );
+
+echo "-- Ausgeborgte Produkte\n";
+$spaeter = date( 'Y-m-d', strtotime( $tag ) + 1.5 * 86400 );
+$db->query( "UPDATE produktpreise SET zeitende = '2026-02-01 23:59:59', bestellnummer = '5003', lieferpreis = 19 WHERE produkt_id = $kaese" );
+$db->query( "INSERT INTO produktpreise (produkt_id, lieferpreis, zeitstart, bestellnummer, mwst, verteileinheit, liefereinheit, lv_faktor, gebindegroesse)
+             VALUES ($kaese, 22, '$tag', '5999', 7, '100 g', '1000 g', 10, 5)" );
+$html = http( FENSTER );
+pruefe( 'wird angezeigt', str_contains( $html, 'wieder 5003 bestellen' ) );
+$form = formular( $html, 'message' );
+$html = http( FENSTER, [ 'action' => 'nummer', 'message' => "1_$kaese" ] + $form );
+$p = zeile( "SELECT * FROM produktpreise WHERE produkt_id = $kaese AND zeitende IS NULL" );
+text_gleich( 'neuer Eintrag ab dem Tag danach, Preis vom alten', "{$p['bestellnummer']} " . (float) $p['lieferpreis'] . " {$p['zeitstart']}", "5003 19 $spaeter 00:00:00" );
+text_gleich( 'ausgeborgter endet am Liefertag', wert( "SELECT zeitende FROM produktpreise WHERE produkt_id = $kaese AND bestellnummer = '5999'" ), "$tag 23:59:59" );
+pruefe( 'danach nicht mehr angezeigt', ! str_contains( $html, 'wieder 5003 bestellen' ) );
+
+echo $fehler ? "\n$fehler Fehler\n" : "\nalles in Ordnung\n";
+exit( $fehler ? 1 : 0 );

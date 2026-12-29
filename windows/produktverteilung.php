@@ -85,7 +85,7 @@ function update_distribution( $bestell_id, $produkt_id ) {
     need( is_array( $ausgangswerte ), 'fehlerhaftes Formular uebergeben' );
 
     // liefert [ angezeigter Wert, neuer Wert ], oder null falls das Feld fehlt oder nicht geaendert wurde:
-    $aenderung = function( $feldname ) use( $ausgangswerte ) {
+    $aenderung = function( $feldname ) use( & $ausgangswerte ) {
       if( ! isset( $ausgangswerte[$feldname] ) || ! get_http_var( $feldname, 'f' ) )
         return null;
       $alt = (float) $ausgangswerte[$feldname];
@@ -111,6 +111,19 @@ function update_distribution( $bestell_id, $produkt_id ) {
 
     $gruppen = sql_gruppen( array( 'bestell_id' => $bestell_id, 'produkt_id' => $produkt_id ) );
     $gruppen[] = array( 'id' => sql_muell_id() );
+    // in der Liste hinzugefuegte Gruppen: angezeigt war 0. Hat die Gruppe inzwischen etwas, ist sie schon in $gruppen, und
+    // $konflikt() verhindert das Ueberschreiben.
+    if( get_http_var( "neue_gruppen_{$bestell_id}_{$produkt_id}", '/^[0-9,]*$/' ) ) {
+      foreach( array_unique( explode( ',', $GLOBALS["neue_gruppen_{$bestell_id}_{$produkt_id}"] ) ) as $id ) {
+        if( ! (int) $id || isset( $ausgangswerte["menge_{$bestell_id}_{$produkt_id}_{$id}"] ) )
+          continue;
+        need( sql_gruppe_aktiv( $id ) && $id != sql_basar_id(), 'keine aktive Gruppe' );
+        $ausgangswerte["menge_{$bestell_id}_{$produkt_id}_{$id}"] = 0;
+        $ausgangswerte["basarmenge_{$bestell_id}_{$produkt_id}_{$id}"] = 0;
+        if( ! in_array( $id, array_column( $gruppen, 'id' ) ) )
+          $gruppen[] = array( 'id' => $id );
+      }
+    }
     foreach( $gruppen as $gruppe ) {
       $gruppen_id = $gruppe['id'];
 
@@ -158,6 +171,12 @@ if( $editable ) {
       setTimeout( function() { unveraendert.each( function( e ) { e.disabled = false; } ); }, 0 );
     }
   " );
+  $auswahl = array();
+  foreach( sql_gruppen( array( 'aktiv' => 'true' ) ) as $gruppe ) {
+    if( $gruppe['id'] != sql_basar_id() && $gruppe['id'] != sql_muell_id() )
+      $auswahl[] = array( (int) $gruppe['id'], html_entity_decode( "{$gruppe['gruppennummer']} {$gruppe['name']}", ENT_QUOTES, 'UTF-8' ) );
+  }
+  open_javascript( 'var verteilliste_gruppen = ' . json_encode( $auswahl, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE ) . ';' );
   open_form( [ 'attr' => "autocomplete='off' onsubmit='nur_geaenderte_senden( this );'" ], 'action=update_distribution' );
   floating_submission_button();
 }

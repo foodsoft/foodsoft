@@ -42,6 +42,26 @@ $bestellung = sql_bestellung( $abrechnung_id );
 get_http_var( 'action', 'w', '' );
 $editable or $action = '';
 
+if( $action == 'aufnehmen' )
+  action_lieferung_aufnehmen( $bestell_id_set );
+if( $action == 'nummer' ) {
+  need_http_var( 'message', '/^\d+_\d+$/' );
+  list( $b_id, $p_id ) = explode( '_', $message );
+  need( in_array( $b_id, $bestell_id_set ), 'Bestellung gehört nicht zu dieser Abrechnung' );
+  if( $eintrag = sql_ausgeborgtes_zuruecksetzen( $b_id, $p_id ) ) {
+    div_msg( 'ok', sql_produkt( array( 'produkt_id' => $p_id ) )['name'] . ": wird ab {$eintrag['zeitstart']} wieder unter {$eintrag['bestellnummer']} bestellt, Preis "
+      . price_view( $eintrag['lieferpreis'] ) . " € je {$eintrag['liefereinheit']}." );
+    // Bestellungen behalten den Preiseintrag, mit dem das Produkt aufgenommen wurde:
+    foreach( mysql2array( doSql( "
+      SELECT gesamtbestellungen.name FROM bestellvorschlaege
+      JOIN gesamtbestellungen ON gesamtbestellungen.id = bestellvorschlaege.gesamtbestellung_id
+      JOIN produktpreise ON produktpreise.id = bestellvorschlaege.produktpreise_id
+      WHERE bestellvorschlaege.produkt_id = $p_id AND rechnungsstatus = " . STATUS_BESTELLEN . "
+        AND produktpreise.bestellnummer != '{$eintrag['bestellnummer']}'
+    " ) ) as $offen )
+      div_msg( 'warn', "In der laufenden Bestellung {$offen['name']} steht noch die andere Nummer. Bitte dort den neuen Preiseintrag auswählen." );
+  }
+}
 if( $action == 'uebernehmen' ) {
   need_http_var( 'art', 'w' );
   need_http_var( 'bestell_id', 'U' );
@@ -91,6 +111,11 @@ if( $action == 'uebernehmen' ) {
 
 echo '<h1>Rechnung vergleichen: ' . sql_lieferant_name( $bestellung['lieferanten_id'] ) . '</h1>';
 
+if( $action == 'aufnehmen_formular' ) {
+  formular_lieferung_aufnehmen( $bestell_id_set );
+  medskip();
+}
+
 $js_produkte = array();
 $js_bestellungen = array();
 $links = '';
@@ -133,6 +158,36 @@ foreach( $bestell_id_set as $b_id ) {
 close_table();
 open_div( '', "style='display:none;'", $links );
 
+$ausgeborgt = array();
+foreach( $bestell_id_set as $b_id ) {
+  foreach( sql_ausgeborgte_produkte( $b_id ) as $p )
+    $ausgeborgt[] = array( 'bestell_id' => $b_id ) + $p;
+}
+if( $ausgeborgt ) {
+  medskip();
+  open_div( '', '', 'Unter einer anderen als der eigentlichen Artikelnummer bestellt, vermutlich für eine Ersatzlieferung:' );
+  open_table( 'list' );
+    open_tr();
+      open_th( '', '', 'Produkt' );
+      open_th( '', '', 'Artikelnummer' );
+      open_th( '', '', 'zuletzt bestellt als' );
+      if( $editable )
+        open_th( '', '', 'nach dieser Lieferung' );
+  foreach( $ausgeborgt as $p ) {
+    open_tr();
+      open_td( '', '', fc_link( 'produktpreise', array( 'produkt_id' => $p['produkt_id'], 'text' => $p['name'], 'class' => 'href' ) ) );
+      open_td( 'number', '', $p['artikelnummer'] );
+      open_td( 'number', '', $p['bestellnummer'] );
+      if( $editable ) {
+        open_td( '', '', fc_action( array( 'update' => 1, 'text' => "wieder {$p['artikelnummer']} bestellen" )
+        , array( 'action' => 'nummer', 'message' => "{$p['bestell_id']}_{$p['produkt_id']}" ) ) );
+        if( ! $p['im_katalog'] )
+          open_div( 'small', '', 'steht zurzeit nicht im Katalog' );
+      }
+  }
+  close_table();
+}
+
 medskip();
 open_div( 'auswahl' );
   ?>
@@ -148,11 +203,14 @@ close_div();
 if( $editable ) {
   $uebernahme_form_id = open_form( '', 'action=uebernehmen,art=,bestell_id=,produkt_id=,wert=,alt=,stueck=0' );
   close_form();
+  $aufnahme_form_id = open_form( '', 'action=aufnehmen_formular,ziel=,nummer=,name=,menge=,liefereinheit=,preis=,mwst=' );
+  close_form();
 }
 
 $js_optionen = json_encode( array(
   'abrechnung_id' => (int) $abrechnung_id
 , 'form_id' => $editable ? (int) $uebernahme_form_id : 0
+, 'aufnahme_form_id' => $editable ? (int) $aufnahme_form_id : 0
 , 'bestellungen' => (object) $js_bestellungen
 , 'produkte' => $js_produkte
 , 'adressen' => array(
