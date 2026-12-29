@@ -1372,7 +1372,7 @@ function ersatz_verteilung_view( $bestell_id, $original, $vorschlag ) {
       open_th( '', '', 'Gruppe' );
       open_th( '', '', 'bestellt (Toleranz)' );
       open_th( '', '', 'Original zugeteilt' );
-      open_th( '', '', 'Ersatz bekommt' );
+      open_th( '', '', 'Ersatz bekommen' );
   foreach( $zuteilungen as $z ) {
     $ist_muell = ( $z['gruppen_id'] == sql_muell_id() );
     $basar = ( $z['zuteilungsart'] == BESTELLZUORDNUNG_ART_ZUTEILUNG_BASAR );
