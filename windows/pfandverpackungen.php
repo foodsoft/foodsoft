@@ -90,11 +90,15 @@ $lieferant_name = sql_lieferant_name( $lieferanten_id );
 get_http_var('action','w','');
 $editable or $action = '';
 
+// Nach der Abrechnung ist der Pfandzettel nur noch Ansicht; Stammdaten und Reihenfolge lassen sich beim Lieferanten aendern:
+$abgerechnet = ( $abrechnung_id && ( sql_bestellung_status( $abrechnung_id ) >= STATUS_ABGERECHNET ) );
+// vor allen Schreibzugriffen pruefen, falls das Formular beim Abrechnen noch offen war:
+need( ! ( $abgerechnet and $action == 'save' ), 'Pfandzuordnung nicht mehr möglich: Bestellung ist abgerechnet!' );
+
 if( $abrechnung_id and ( $action == 'save' ) ) {
   // aus der Rechnung uebernommene neue Verpackungen; erst alles pruefen, dann schreiben:
   $neue = array();
   if( get_http_var( 'neu_name[]', 'H' ) ) {
-    need( sql_bestellung_status( $abrechnung_id ) < STATUS_ABGERECHNET, 'Pfandzuordnung nicht mehr möglich: Bestellung ist abgerechnet!' );
     need_http_var( 'neu_nummer[]', 'H' );
     need_http_var( 'neu_wert[]', 'f' );
     need_http_var( 'neu_mwst[]', 'f' );
@@ -147,7 +151,7 @@ if( $action == 'save' ) {
 // Terra-Rechnung (PDF) im Browser lesen und das Formular vorausfuellen; gespeichert wird wie sonst von Hand:
 //
 $vorfuellen = ( $abrechnung_id && $editable && ( stripos( $lieferant_name, 'terra' ) !== false )
-                && ( sql_bestellung_status( $abrechnung_id ) < STATUS_ABGERECHNET ) );
+                && ! $abgerechnet );
 if( $vorfuellen ) {
   ?>
     <style type='text/css'>
@@ -165,12 +169,12 @@ if( $vorfuellen ) {
 }
 
 $pfand_form_id = 0;
-// Bei abgerechneten Bestellungen nimmt das Formular nichts mehr an; verschieben geht dann in der Ansicht des Lieferanten.
-$verschiebbar = ( $editable && ( ! $abrechnung_id || sql_bestellung_status( $abrechnung_id ) < STATUS_ABGERECHNET ) );
-if( $editable ) {
+$formular = ( $editable && ! $abgerechnet );
+if( $abgerechnet )
+  open_div( 'kommentar', '', 'Die Bestellung ist abgerechnet, die Mengen lassen sich nicht mehr ändern.' );
+if( $formular ) {
   $pfand_form_id = open_form( '', 'action=save' );
-  if( $verschiebbar )
-    hidden_input( 'reihenfolge', '', "id='pfand_reihenfolge'" );
+  hidden_input( 'reihenfolge', '', "id='pfand_reihenfolge'" );
 }
 
 $verpackungen = sql_lieferantenpfand( $lieferanten_id, $abrechnung_id );
@@ -230,7 +234,7 @@ foreach( $verpackungen as $row ) {
   $verpackung_id = $row['verpackung_id'];
   open_tr( 'pfand_zeile' . ( $row['verborgen'] ? ' pfand_verborgen' : '' )
          , "data-id='$verpackung_id' data-pos='{$row['pos']}' data-nummer='{$row['artikelnummer']}' data-name='{$row['name']}' data-wert='{$row['wert']}'" );
-    if( $verschiebbar and $row['pos'] )
+    if( $formular and $row['pos'] )
       open_td( 'number', '', "<input type='text' class='int number pfand_pos' size='3' value='{$row['pos']}' autocomplete='off' title='verschieben nach Pos. ...'>" );
     else
       open_td( 'number', '', $row['pos'] );
@@ -239,11 +243,11 @@ foreach( $verpackungen as $row ) {
     open_td( 'number', '', price_view( $row['wert'], false, true, true, 4 ) );
     open_td( 'number', '', price_view( $row['mwst'] ) );
 
-    open_td( 'number', '', int_view( $row['pfand_voll_anzahl'], ( ($editable and $abrechnung_id) ? "anzahl_voll_$verpackung_id" : false ) ) );
+    open_td( 'number', '', int_view( $row['pfand_voll_anzahl'], ( ($formular and $abrechnung_id) ? "anzahl_voll_$verpackung_id" : false ) ) );
     open_td( 'number', '', price_view( $row['pfand_voll_netto_soll'] ) );
     open_td( 'number', '', price_view( $row['pfand_voll_brutto_soll'] ) );
 
-    open_td( 'number', '', int_view( $row['pfand_leer_anzahl'], ( ($editable and $abrechnung_id) ? "anzahl_leer_$verpackung_id" : false ) ) );
+    open_td( 'number', '', int_view( $row['pfand_leer_anzahl'], ( ($formular and $abrechnung_id) ? "anzahl_leer_$verpackung_id" : false ) ) );
     open_td( 'number', '', price_view( $row['pfand_leer_netto_soll'] ) );
     open_td( 'number', '', price_view( $row['pfand_leer_brutto_soll'] ) );
 
@@ -306,7 +310,7 @@ open_tr('summe');
 
 close_table();
 
-if( $editable ) {
+if( $formular ) {
   floating_submission_button();
   close_form();
 }

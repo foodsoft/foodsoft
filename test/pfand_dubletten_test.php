@@ -122,6 +122,19 @@ gleicher_text( 'ohne Verschieben bleibt die Reihenfolge', reihenfolge(), '3,4,2,
 http( ZETTEL, [ 'nummer_3' => '998300', 'nummer_4' => '111111' ] + formular( http( ZETTEL ), 'anzahl_voll_2' ) );
 gleicher_text( 'nur fehlende Nummer wird ergänzt', wert( 'SELECT GROUP_CONCAT( artikelnummer ORDER BY id ) FROM pfandverpackungen' ), '998408,998408,998300,998408' );
 
+echo "-- Abgerechnete Bestellung\n";
+$alt = str_replace( 'abrechnung_id=1', 'abrechnung_id=901', ZETTEL );
+$html = http( $alt );
+pruefe( 'zeigt Mengen, aber keine Eingabefelder', str_contains( $html, 'pfand_zeile' ) && ! str_contains( $html, 'anzahl_voll_' )
+                                                  && ! str_contains( $html, "name='reihenfolge'" ) );
+// Formular war noch offen, waehrend abgerechnet wurde:
+$form = [ 'anzahl_voll_2' => 50, 'name_2' => 'umbenannt', 'reihenfolge' => '1,2,3,4' ] + formular( http( ZETTEL ), 'anzahl_voll_2' );
+$vorher = mengen();
+pruefe( 'Speichern wird abgelehnt', str_contains( http( $alt, $form ), 'Pfandzuordnung nicht mehr möglich' ) );
+gleicher_text( 'Mengen unverändert', mengen(), $vorher );
+gleicher_text( 'nichts umbenannt', wert( 'SELECT name FROM pfandverpackungen WHERE id = 2' ), 'neu' );
+gleicher_text( 'Reihenfolge unverändert', reihenfolge(), '3,4,2,1' );
+
 aufraeumen();
 echo $fehler ? "\n$fehler Fehler\n" : "\nalles in Ordnung\n";
 exit( $fehler ? 1 : 0 );
