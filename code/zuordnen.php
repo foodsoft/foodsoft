@@ -4708,9 +4708,11 @@ function sql_insert_produktpreis (
 // sql_bestellung_lieferpreis_setzen: anderen Lieferpreis (netto je L-Einheit) fuer ein Produkt einer Bestellung verwenden.
 // - ein am Liefertag gueltiger, sonst gleicher Preiseintrag wird wiederverwendet
 // - sonst entsteht ein neuer, gueltig ab dem Liefertag bis zum naechsten Eintrag; alles ausser dem Preis kommt vom bisherigen.
+// - $stueck > 0: soviele Stueck enthaelt eine L-Einheit (etwa eine Kiste); L/V-Faktor, Gebindegroesse und die in V-Einheiten
+//   gespeicherte Liefermenge werden umgerechnet, die gelieferte Anzahl L-Einheiten bleibt also gleich
 // Andere Bestellungen behalten ihren Preis. Rueckgabe: true, wenn ein neuer Eintrag angelegt wurde.
 //
-function sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $lieferpreis ) {
+function sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $lieferpreis, $stueck = 0 ) {
   nur_fuer_dienst(4);
   fail_if_readonly();
   need( $lieferpreis > 0, 'kein gültiger Lieferpreis' );
@@ -4720,10 +4722,22 @@ function sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $lieferpre
   need( $liefertag > '2000', 'Bestellung hat kein Lieferdatum' );
   $beginn = "$liefertag 00:00:00";
   $alt = sql_select_single_row( "
-    SELECT produktpreise.* FROM produktpreise
+    SELECT produktpreise.*, bestellvorschlaege.liefermenge FROM produktpreise
     JOIN bestellvorschlaege ON bestellvorschlaege.produktpreise_id = produktpreise.id
     WHERE bestellvorschlaege.gesamtbestellung_id = $bestell_id AND bestellvorschlaege.produkt_id = $produkt_id
   " );
+  $soll = $alt;
+  $liefermenge = $alt['liefermenge'];
+  if( $stueck > 0 ) {
+    list( $v_mass, $v_einheit ) = kanonische_einheit( $alt['verteileinheit'] );
+    list( $l_mass, $l_einheit ) = kanonische_einheit( $alt['liefereinheit'] );
+    need( $v_einheit == 'ST' && $l_einheit != 'ST', 'Stückzahl lässt sich bei diesen Einheiten nicht ändern' );
+    $soll['lv_faktor'] = $stueck / $v_mass;
+    $verhaeltnis = $soll['lv_faktor'] / $alt['lv_faktor'];
+    $soll['gebindegroesse'] = round( $alt['gebindegroesse'] * $verhaeltnis );
+    need( $soll['gebindegroesse'] >= 1, 'keine gültige Gebindegröße' );
+    $liefermenge = round( $alt['liefermenge'] * $verhaeltnis, 3 );
+  }
   // Eintraege, die vor ihrem Beginn enden, wurden am selben Tag ersetzt und gelten nie
   $preise = mysql2array( doSql( "
     SELECT * FROM produktpreise
@@ -4741,7 +4755,7 @@ function sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $lieferpre
       $gueltig[] = $p;
       $gleich = abs( $p['lieferpreis'] - $lieferpreis ) < 0.005;  // Rechnungen haben meist nur zwei Stellen
       foreach( array( 'liefereinheit', 'verteileinheit', 'lv_faktor', 'gebindegroesse', 'mwst', 'pfand' ) as $feld )
-        $gleich = $gleich && ( $p[$feld] == $alt[$feld] );
+        $gleich = $gleich && ( is_numeric( $soll[$feld] ) ? abs( $p[$feld] - $soll[$feld] ) < 0.00001 : $p[$feld] == $soll[$feld] );
       if( $gleich )
         $preis_id = $p['id'];
     }
@@ -4752,8 +4766,8 @@ function sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $lieferpre
     $werte = array( 'produkt_id' => $produkt_id, 'lieferpreis' => $lieferpreis, 'zeitstart' => $beginn );
     foreach( array( 'bestellnummer', 'gebindegroesse', 'mwst', 'pfand', 'liefereinheit', 'verteileinheit', 'lv_faktor'
                   , 'herkunft', 'verband', 'hersteller', 'ean_einzeln', 'bemerkung' ) as $feld ) {
-      if( $alt[$feld] !== null )
-        $werte[$feld] = $alt[$feld];
+      if( $soll[$feld] !== null )
+        $werte[$feld] = $soll[$feld];
     }
     if( $naechster )
       $werte['zeitende'] = date( 'Y-m-d H:i:s', strtotime( $naechster ) - 1 );
@@ -4765,9 +4779,10 @@ function sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $lieferpre
   }
   sql_update( 'bestellvorschlaege'
   , array( 'gesamtbestellung_id' => $bestell_id, 'produkt_id' => $produkt_id )
-  , array( 'produktpreise_id' => $preis_id )
+  , array( 'produktpreise_id' => $preis_id, 'liefermenge' => $liefermenge )
   );
-  logger( "Preis laut Rechnung: Bestellung $bestell_id, Produkt $produkt_id: {$alt['lieferpreis']} -> $lieferpreis (Preiseintrag $preis_id)" );
+  logger( "Preis laut Rechnung: Bestellung $bestell_id, Produkt $produkt_id: {$alt['lieferpreis']} -> $lieferpreis (Preiseintrag $preis_id)"
+    . ( $stueck > 0 ? ", $stueck Stück je Liefereinheit, Liefermenge {$alt['liefermenge']} -> $liefermenge" : '' ) );
   return $neu;
 }
 

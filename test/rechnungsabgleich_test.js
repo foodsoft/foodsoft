@@ -78,7 +78,7 @@ gleich('Gewicht gegen Stück wird benannt', eine(position('1', 'A', 2, 'KG', 10)
 gleich('mehrere Nachkommastellen im Preis', eine(position('1', 'A', 1, 'EA', 1.23), produkt('1', 'A', 1, 1.2346)), ['']);
 gleich('1 Cent Preisunterschied', eine(position('1', 'A', 1, 'EA', 1.24), produkt('1', 'A', 1, 1.23)), ['Preis']);
 gleich('MwSt', eine(position('1', 'A', 1, 'EA', 1, { mwst: 19 }), produkt('1', 'A', 1, 1)), ['MwSt laut Rechnung 19 %, Foodsoft 7 %']);
-const kiste = { einheit: 'KI', anzeige: '1 KI', lv_faktor: 8 };
+const kiste = { einheit: 'KI', anzeige: '1 KI', lv_faktor: 8, v_einheit: 'ST', v_mass: 1 };
 gleich('andere Stückzahl je Kiste', eine(position('1', 'Salat 12 St', 1, 'KI', 9), produkt('1', 'Salat', 1, 9, kiste))
   , ['laut Rechnung 12 St je 1 KI, Foodsoft 8']);
 gleich('gleiche Stückzahl je Kiste', eine(position('1', 'Salat 8 St', 1, 'KI', 9), produkt('1', 'Salat', 1, 9, kiste)), ['']);
@@ -107,6 +107,12 @@ gleich('zwei Preise auf der Rechnung: keine Übernahme'
   , aktionen([position('1', 'A', 1, 'EA', 1), position('1', 'A', 1, 'EA', 2)], produkt('1', 'A', 2, 3)), []);
 gleich('zwei Bestellungen: Preis nur für die falsche, Menge gar nicht', aktionen(position('1', 'A', 7, 'EA', 2.62)
   , [produkt('1', 'A', 2, 2.62, { bestell_id: 12 }), produkt('1', 'A', 4, 2.66, { bestell_id: 16 })]), [['preis', 16, 2.62, 2.66]]);
+const salat = (preis, name) => vergleichen([position('1', name, 1, 'KI', 17.52)], [produkt('1', 'Salat', 1, preis, kiste)]).zeilen[0].aktionen
+  .map(a => [a.text, a.wert, a.stueck || 0]);
+gleich('Preis und Stückzahl', salat(17.38, 'Salat 12 St')
+  , [['Preis 17.52 und 12 St je 1 KI übernehmen', 17.52, 12], ['nur Preis 17.52 übernehmen', 17.52, 0]]);
+gleich('nur Stückzahl', salat(17.52, 'Salat 12 St'), [['12 St je 1 KI übernehmen', 17.52, 12]]);
+gleich('nur Preis', salat(17.38, 'Salat 8 St'), [['Preis 17.52 übernehmen', 17.52, 0]]);
 gleich('Rückfrage', rueckfrage('R1', vergleichen([position('1', 'Kohl', 5.5, 'KG', 2.45)]
   , [produkt('1', 'Spitzkohl', 6, 2.1, kg), produkt('2', 'Wirsing', 1, 2.89, kg)]).zeilen).split('\n').filter(x => x.startsWith('-')), [
   '- Kohl: 6 kg erhalten, 5.5 kg berechnet; Preis je 1 kg 2.45 €, erwartet 2.10 €', '- Wirsing: 1 kg erhalten, aber nicht berechnet'

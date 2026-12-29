@@ -23,9 +23,9 @@ require __DIR__ . '/hilfen.php';
 
 const FENSTER = URL . '?window=rechnungsabgleich&window_id=rechnungsabgleich&abrechnung_id=1';
 
-function uebernehmen( $art, $produkt_id, $wert, $alt, $bestell_id = 1 ) {
+function uebernehmen( $art, $produkt_id, $wert, $alt, $bestell_id = 1, $stueck = 0 ) {
   $form = formular( http( FENSTER ), 'art' );
-  return http( FENSTER, compact( 'art', 'bestell_id', 'produkt_id', 'wert', 'alt' ) + $form );
+  return http( FENSTER, compact( 'art', 'bestell_id', 'produkt_id', 'wert', 'alt', 'stueck' ) + $form );
 }
 function preis( $produkt_id ) {
   global $db;
@@ -95,6 +95,27 @@ $db->query( "UPDATE produktpreise SET zeitende = '$davor' WHERE id = 2" );
 $db->query( "INSERT INTO produktpreise (produkt_id, lieferpreis, zeitstart, bestellnummer, mwst) VALUES (2, 1.5, '$spaeter', '', 7)" );
 uebernehmen( 'preis', 2, '1.3', '1.2' );
 text_gleich( 'neuer Preis endet vor dem nächsten', preise( 2 ), "1.2 2026-01-01..$vortag | 1.3 $tag..$davor | 1.5 $spaeter.." );
+
+echo "-- Stückzahl je Kiste\n";
+$db->query( "INSERT INTO produktpreise (produkt_id, lieferpreis, zeitstart, bestellnummer, mwst, verteileinheit, liefereinheit, lv_faktor, gebindegroesse)
+             VALUES (3, 17.38, '2026-02-01', '', 7, '1 ST', '1 KI', 8, 8)" );
+$kiste = $db->insert_id;
+$db->query( "UPDATE produktpreise SET zeitende = '2026-01-31 23:59:59' WHERE id = 3" );
+$db->query( "UPDATE bestellvorschlaege SET produktpreise_id = $kiste, liefermenge = 16 WHERE produkt_id = 3" );
+$verteilt = zuteilungen( 3 );
+uebernehmen( 'preis', 3, '17.52', '17.38', 1, 12 );
+$neu = preis( 3 );
+gleich( 'Preis', $neu['lieferpreis'], 17.52 );
+gleich( 'Stück je Kiste', $neu['lv_faktor'], 12 );
+gleich( 'Gebindegröße', $neu['gebindegroesse'], 12 );
+gleich( 'zwei Kisten sind jetzt 24 Stück', wert( 'SELECT liefermenge FROM bestellvorschlaege WHERE produkt_id = 3' ), 24 );
+gleich( 'Zuteilungen unverändert', zuteilungen( 3 ), $verteilt );
+gleich( 'alter Preiseintrag behält 8', wert( "SELECT lv_faktor FROM produktpreise WHERE id = $kiste" ), 8 );
+uebernehmen( 'preis', 3, '17.6', '17.52' );
+gleich( 'nur Preis: Stückzahl bleibt', preis( 3 )['lv_faktor'], 12 );
+gleich( 'nur Preis: Menge bleibt', wert( 'SELECT liefermenge FROM bestellvorschlaege WHERE produkt_id = 3' ), 24 );
+uebernehmen( 'preis', 1, '2.1', '2.1', 1, 12 );
+gleich( 'bei Gewicht abgelehnt', preis( 1 )['lv_faktor'], 2 );
 
 echo "-- Menge\n";
 $verteilt = zuteilungen( 1 );
