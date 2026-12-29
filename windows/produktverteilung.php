@@ -125,7 +125,9 @@ function update_distribution( $bestell_id, $produkt_id ) {
     };
 
     $gruppen = sql_gruppen( array( 'bestell_id' => $bestell_id, 'produkt_id' => $produkt_id ) );
-    $gruppen[] = array( 'id' => sql_muell_id() );
+    // sql_gruppen() liefert auch den Muell, sobald dort etwas eingetragen ist
+    if( ! in_array( sql_muell_id(), array_column( $gruppen, 'id' ) ) )
+      $gruppen[] = array( 'id' => sql_muell_id() );
     // in der Liste hinzugefuegte Gruppen: angezeigt war 0. Hat die Gruppe inzwischen etwas, ist sie schon in $gruppen, und
     // $konflikt() verhindert das Ueberschreiben.
     if( get_http_var( "neue_gruppen_{$bestell_id}_{$produkt_id}", '/^[0-9,]*$/' ) ) {
