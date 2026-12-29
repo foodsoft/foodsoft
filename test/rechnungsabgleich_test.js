@@ -1,0 +1,105 @@
+// foodsoft: Order system for Food-Coops
+// Copyright (C) 2026  Tilman Vogel <tilman.vogel@web.de>
+
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+// rechnungsabgleich_test.js --- prueft js/rechnungsabgleich.js und Terra.waren() in Node, mit erfundenen Rechnungen
+
+const Terra = require('../js/terra.js');
+const { vergleichen, passendeLieferscheine, ausTerra, ausERechnung } = require('../js/rechnungsabgleich.js');
+
+let fehler = 0;
+function gleich(was, ist, soll) {
+  const ok = JSON.stringify(ist) === JSON.stringify(soll);
+  console.log((ok ? 'ok      ' : 'FEHLER  ') + was + (ok ? '' : ': ' + JSON.stringify(ist) + ' statt ' + JSON.stringify(soll)));
+  if (!ok)
+    ++fehler;
+}
+
+let id = 0;
+const produkt = (nummer, name, menge, preis, mehr) => ({
+  id: ++id, bestell_id: 1, nummer, bestellnummer: '', name, menge, preis, mwst: 7, einheit: 'ST', mass: 1, anzeige: '1 ST', lv_faktor: 1, ...mehr
+});
+const position = (nummer, name, menge, einheit, preis, mehr) => ({
+  nummer, name, menge, einheit, preis, summe: Math.round(menge * preis * 100) / 100, mwst: 7, bemerkung: '', lieferschein: '', ...mehr
+});
+const kg = { einheit: 'g', mass: 1000, anzeige: '1 kg' };
+const eine = (po, pr) => vergleichen([].concat(po), [].concat(pr)).zeilen.map(z => z.gruende.join('; '));
+
+// Terra-PDF, Text so wie von pdf.js:
+const text = `
+Rechnung: RG99/000001
+Kd-Nr.     Auftr.-Nr.    Tour  Lieferdatum       Ext. Belegnr.
+12345      67890         1     02.01.26
+Art.-Nr.    Hrk.  IK    Artikel                          Herst. Gebinde   Preis Menge  Menge    Menge       Preis
+111111     DE    DD    Testmilch 3,5%                   abc    6 FL      1,00      1      1       6 FL     6,00   7
+999010                 -PFAND: Milch-Kiste 6er voll            1 KI      2,40             1       1 KI     2,40  P7  N
+222222     DE    DD    Testkäse ca.1,6kg                abc  1,6 KG     10,00      1      1    1,75 KG    17,50   7
+333333     DE    DD    Testpilze                        abc    1 KG      5,00      1      0         KG            7
+                 Pause - Ersatz: 444444 Edelpilze
+444444     DE    DD    Edelpilze                        abc    1 KG      6,00             1       1 KG     6,00   7
+Zwischensumme (EUR)                                                                                       31,90
+7       7,00     29,50     0,00    29,50    2,07   31,57
+P7      7,00      2,40     0,00     2,40    0,17    2,57
+`;
+const waren = Terra.waren(text);
+gleich('Terra: Waren ohne Pfand', waren.positionen.map(p => [p.nummer, p.menge, p.einheit, p.preis, p.summe]), [
+  ['111111', 6, 'FL', 1, 6], ['222222', 1.75, 'KG', 10, 17.5], ['333333', 0, 'KG', 5, 0], ['444444', 1, 'KG', 6, 6]
+]);
+gleich('Terra: Waren passen zur Steuertabelle', waren.pruefung.map(p => p.ok), [true]);
+gleich('Terra: fehlende Zeile fällt auf', Terra.waren(text.replace(/^222222.*\n/m, '')).pruefung.map(p => p.ok), [false]);
+
+const v = vergleichen(ausTerra(waren).positionen, [
+  produkt('111111', 'Testmilch', 6, 1), produkt('222222', 'Testkäse', 1.6, 10, { ...kg, lv_faktor: 5 })
+, produkt('333333', 'Testpilze', 1, 5, kg), produkt('555555', 'Brot', 1, 4), produkt('666666', 'nicht geliefert', 0, 4)
+]);
+gleich('Abweichungen, Ersatz und Fehlendes', v.zeilen.map(z => [z.nummer, z.gruende.join('; ')]), [
+  ['111111', ''], ['222222', 'Menge'], ['333333', 'nicht geliefert']
+, ['444444', 'nicht in der Bestellung, Ersatz für Testpilze'], ['555555', 'nicht auf der Rechnung']
+]);
+gleich('Differenzen erklären den Unterschied', Math.round(v.zeilen.map(z => z.differenz).reduce((a, b) => a + b) * 100)
+  , Math.round((v.netto[1] - v.netto[0]) * 100));
+
+gleich('kg gegen 500 g', eine(position('1', 'A', 1.5, 'KGM', 4), produkt('1', 'A', 3, 2, { einheit: 'g', mass: 500, anzeige: '500 g' })), ['']);
+gleich('Liter gegen Stück', eine(position('1', 'A', 10, 'LT', 1.49), produkt('1', 'A', 10, 1.49)), ['']);
+gleich('Gewicht gegen Stück wird benannt', eine(position('1', 'A', 2, 'KG', 10), produkt('1', 'A', 4, 5))
+  , ['andere Einheit: Rechnung in kg, Foodsoft in 1 ST, gleicher Betrag']);
+gleich('mehrere Nachkommastellen im Preis', eine(position('1', 'A', 1, 'EA', 1.23), produkt('1', 'A', 1, 1.2346)), ['']);
+gleich('1 Cent Preisunterschied', eine(position('1', 'A', 1, 'EA', 1.24), produkt('1', 'A', 1, 1.23)), ['Preis']);
+gleich('MwSt', eine(position('1', 'A', 1, 'EA', 1, { mwst: 19 }), produkt('1', 'A', 1, 1)), ['MwSt laut Rechnung 19 %, Foodsoft 7 %']);
+const kiste = { einheit: 'KI', anzeige: '1 KI', lv_faktor: 8 };
+gleich('andere Stückzahl je Kiste', eine(position('1', 'Salat 12 St', 1, 'KI', 9), produkt('1', 'Salat', 1, 9, kiste))
+  , ['laut Rechnung 12 St je 1 KI, Foodsoft 8']);
+gleich('gleiche Stückzahl je Kiste', eine(position('1', 'Salat 8 St', 1, 'KI', 9), produkt('1', 'Salat', 1, 9, kiste)), ['']);
+gleich('in der Foodsoft auf 0', eine(position('1', 'A', 2, 'EA', 1), produkt('1', 'A', 0, 1)), ['in der Foodsoft nicht geliefert']);
+gleich('beide Seiten 0', eine(position('1', 'A', 0, 'EA', 1), produkt('1', 'A', 0, 1)), ['']);
+gleich('zwei Zeilen, zwei Bestellungen zusammengezählt'
+  , eine([position('1', 'A', 2, 'EA', 1), position('1', 'A', 3, 'EA', 1)], [produkt('1', 'A', 4, 1), produkt('1', 'A', 1, 1)]), ['']);
+gleich('ohne Artikelnummer über den Namen', eine(position('7', 'Rote  Bete', 2, 'EA', 1), produkt('', 'Rote Bete', 2, 1)), ['']);
+gleich('ohne Artikelnummer über die Bestellnummer', eine(position('7', 'X', 2, 'EA', 1), produkt('', 'Y', 2, 1, { bestellnummer: '7' })), ['']);
+
+const zwei = [position('1', 'A', 2, 'EA', 1, { lieferschein: 'L1' }), position('1', 'A', 3, 'EA', 1, { lieferschein: 'L2' })];
+gleich('passender Lieferschein', passendeLieferscheine(zwei, [produkt('1', 'A', 3, 1)]), ['|L2']);
+gleich('beide Lieferscheine', passendeLieferscheine(zwei, [produkt('1', 'A', 5, 1)]), ['|L1', '|L2']);
+
+const rechnung = {
+  art: 'Rechnung', nummer: 'R1', datum: '02.01.2026', zuschlaege: [{ istZuschlag: false, betrag: 1.5 }]
+, positionen: [{ artikelnummer: '1', name: 'A', menge: 2, einheit: 'EA', preis: 5, preisBasis: 1, zuschlaege: [{}], satz: 7, summe: 9, lieferschein: '' }]
+};
+const e = ausERechnung(rechnung, []);
+gleich('E-Rechnung: Rabatte', [e.positionen[0].preis, e.zusatz], [4.5, -1.5]);
+let abgelehnt = false;
+try { ausERechnung({ ...rechnung, art: 'Gutschrift' }, []); } catch (x) { abgelehnt = true; }
+gleich('Gutschrift abgelehnt', abgelehnt, true);
+process.exit(fehler ? 1 : 0);

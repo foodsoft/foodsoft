@@ -46,8 +46,9 @@ case "${1:-}" in
       node zauberstab_test.js
       node erechnung_test.js
       node pfand_test.js
+      node rechnungsabgleich_test.js
     else
-      echo "node fehlt: Zauberstab, E-Rechnung und Terra-Pfand nicht getestet"
+      echo "node fehlt: Zauberstab, E-Rechnung, Terra-Pfand und Rechnungsabgleich nicht getestet"
     fi
     ;;
   stop)
