@@ -153,6 +153,7 @@ $db->query( "INSERT INTO produktpreise (produkt_id, lieferpreis, zeitstart, best
              VALUES ($kaese, 22, '$tag', '5999', 7, '100 g', '1000 g', 10, 5)" );
 $html = http( FENSTER );
 pruefe( 'wird angezeigt', str_contains( $html, 'wieder 5003 bestellen' ) );
+pruefe( 'mit Hinweis in derselben Zelle', (bool) preg_match( '~wieder 5003 bestellen(?:(?!</td>).)*nicht im Katalog~s', $html ) );
 $form = formular( $html, 'message' );
 $html = http( FENSTER, [ 'action' => 'nummer', 'message' => "1_$kaese" ] + $form );
 $p = zeile( "SELECT * FROM produktpreise WHERE produkt_id = $kaese AND zeitende IS NULL" );

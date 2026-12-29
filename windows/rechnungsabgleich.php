@@ -180,9 +180,8 @@ if( $ausgeborgt ) {
       open_td( 'number', '', $p['bestellnummer'] );
       if( $editable ) {
         open_td( '', '', fc_action( array( 'update' => 1, 'text' => "wieder {$p['artikelnummer']} bestellen" )
-        , array( 'action' => 'nummer', 'message' => "{$p['bestell_id']}_{$p['produkt_id']}" ) ) );
-        if( ! $p['im_katalog'] )
-          open_div( 'small', '', 'steht zurzeit nicht im Katalog' );
+        , array( 'action' => 'nummer', 'message' => "{$p['bestell_id']}_{$p['produkt_id']}" ) )
+          . ( $p['im_katalog'] ? '' : " <span class='small'>steht zurzeit nicht im Katalog</span>" ) );
       }
   }
   close_table();
