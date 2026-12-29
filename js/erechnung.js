@@ -550,7 +550,7 @@ var ERechnung = (function() {
       neu('Rundung', s.rundung);
     if (s.zahlbetrag !== s.brutto)
       neu('Zahlbetrag', s.zahlbetrag, 'summe');
-    const tabelle = el('table', 'list', el('caption', 'left', 'Beträge in ' + r.waehrung));
+    const tabelle = el('table', 'list', el('caption', '', 'Beträge in ' + r.waehrung));
     tabelle.appendChild(t);
     return tabelle;
   }
@@ -610,7 +610,7 @@ var ERechnung = (function() {
       a.appendChild(positionenAnzeigen(r));
     else
       a.appendChild(el('div', 'warn', 'Die Datei enthält keine einzelnen Positionen.'));
-    a.appendChild(el('div', 'parteien', [summenAnzeigen(r), zahlungAnzeigen(r)]));
+    a.appendChild(el('div', 'parteien abschluss', [zahlungAnzeigen(r), summenAnzeigen(r)]));
 
     if (r.weitere.length) {
       a.appendChild(el('h3', '', 'Weitere Angaben in der Datei'));
