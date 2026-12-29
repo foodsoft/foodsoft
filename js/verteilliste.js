@@ -98,7 +98,7 @@ var verteilliste = {
     }, true );
     document.addEventListener( 'keydown', function( ev ) {
       var p = self.produkt_von( ev.target );
-      if( ! p )
+      if( ! p || self.taste( p, ev ) )
         return;
       if( ev.key === 'Enter' ) {
         ev.preventDefault();
@@ -231,6 +231,31 @@ var verteilliste = {
     feld.title = auffaellig ? 'weit neben der bisherigen Menge ' + this.erwartet[ feld.name ] : '';
   },
 
+  // Eine Taste je Ausgleich, in jedem Feld und auf den Knoepfen des Produkts: Buchstabe oder Ziffernblock.
+  // liefert true, wenn die Taste hier eine Bedeutung hat
+  taste: function( p, ev ) {
+    if( ev.ctrlKey || ev.altKey || ev.metaKey )
+      return false;
+    var knopf = { g: p.glatt_knopf, '/': p.glatt_knopf, m: p.muell_knopf, '*': p.muell_knopf, escape: p.verwerfen_knopf }[ ev.key.toLowerCase() ];
+    if( ! knopf )
+      return false;
+    ev.preventDefault();
+    if( ev.repeat )
+      return true;
+    // erst die Eingabe im aktuellen Feld uebernehmen
+    if( ev.target === p.basar_feld ) {
+      if( knopf !== p.verwerfen_knopf )
+        this.basar_eingabe( p );
+    } else if( ev.target.name && ev.target.value !== ev.target.defaultValue ) {
+      ev.target.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+    }
+    if( knopf === p.verwerfen_knopf && ev.target === p.basar_feld )
+      this.basar_verwerfen( p ); // auch wenn die Eingabe noch nicht uebernommen ist
+    else if( knopf.style.display !== 'none' )
+      knopf.click();
+    return true;
+  },
+
   schritt: function( feld, richtung ) {
     var alt = parseFloat( feld.value.replace( ',', '.' ) ) || 0;
     feld.value = String( Math.round( ( alt + richtung * ( parseFloat( feld.step ) || 1 ) ) * 1000 ) / 1000 );
@@ -254,7 +279,7 @@ var verteilliste = {
     anzeige.parentNode.insertBefore( feld, anzeige );
     feld.addEventListener( 'change', function() { self.basar_eingabe( p ); } );
     feld.addEventListener( 'keydown', function( ev ) {
-      if( ev.key !== 'Enter' )
+      if( self.taste( p, ev ) || ev.key !== 'Enter' )
         return;
       ev.preventDefault();
       if( ! ev.repeat ) {
@@ -287,18 +312,25 @@ var verteilliste = {
       this.merken( p, false );
   },
 
+  basar_verwerfen: function( p ) {
+    p.basar_ziel = null;
+    this.zeigen( p );
+    p.basar_feld.focus();
+    p.basar_feld.select();
+  },
+
   // weicht die eingetragene Basarmenge noch vom rechnerischen Ergebnis ab?
   basar_offen: function( p ) {
     return p.basar_ziel !== null;
   },
 
-  // Enter heisst immer nur "geprueft" und bucht nichts; mit Tab geht es vom Basarfeld zu den Knoepfen
+  // Enter heisst immer nur "geprueft" und bucht nichts; ausgeglichen wird mit einer eigenen Taste, siehe taste()
   basar_nachfragen: function( p ) {
     p.kopf.scrollIntoView( { block: 'start' } );
     p.basar_feld.focus();
     p.basar_feld.select();
     p.meldung.className = 'warn';
-    p.meldung.textContent = 'Noch nicht gespeichert: Bitte erst die Abweichung beim Basar ausgleichen.';
+    p.meldung.textContent = 'Noch nicht gespeichert: Bitte erst die Abweichung beim Basar ausgleichen (G, M oder Esc).';
   },
 
   kontrolle_bauen: function( p ) {
@@ -315,16 +347,15 @@ var verteilliste = {
     };
     p.text = document.createElement( 'span' );
     zelle.appendChild( p.text );
-    p.glatt_knopf = knopf( 'Glattziehen', 'alle Gruppen anteilig anpassen, bis die Summe stimmt', function() {
+    p.glatt_knopf = knopf( 'Glattziehen (G)', 'alle Gruppen anteilig anpassen, bis die Summe stimmt. Taste G oder /', function() {
       self.glattziehen( p );
     } );
     p.muell_knopf = knopf( '', '', function() { self.auf_muell( p ); } );
-    p.verwerfen_knopf = knopf( 'Basarmenge verwerfen', 'wieder die rechnerische Menge einsetzen', function() {
-      p.basar_ziel = null;
-      self.zeigen( p );
-      p.basar_feld.focus();
+    p.verwerfen_knopf = knopf( 'Basarmenge verwerfen (Esc)', 'wieder die rechnerische Menge einsetzen', function() {
+      self.basar_verwerfen( p );
     } );
     p.fertig_knopf = knopf( 'Geprüft (Enter)', 'Produkt speichern und weiter zum nächsten', function() { self.fertig( p ); } );
+    zelle.addEventListener( 'keydown', function( ev ) { self.taste( p, ev ); } );
     p.meldung = document.createElement( 'div' );
     zelle.appendChild( p.meldung );
   },
@@ -370,10 +401,10 @@ var verteilliste = {
     var offen = Math.abs( p.rest ) >= 0.0005; // bei NaN falsch
     p.glatt_knopf.style.display = offen && summe > 0 ? '' : 'none';
     p.muell_knopf.style.display = offen ? '' : 'none';
-    p.muell_knopf.textContent = p.rest > 0 ? 'Rest auf Müll' : 'Als negativer Müll';
+    p.muell_knopf.textContent = p.rest > 0 ? 'Rest auf Müll (M)' : 'Als negativer Müll (M)';
     p.muell_knopf.title = p.rest > 0
-      ? 'verdorben oder zu wenig da: die ganze FC trägt den Rest'
-      : 'großzügige Lieferung: Gruppen zahlen ihre Menge, der Überschuss kommt der ganzen FC zugute';
+      ? 'verdorben oder zu wenig da: die ganze FC trägt den Rest. Taste M oder *'
+      : 'großzügige Lieferung: Gruppen zahlen ihre Menge, der Überschuss kommt der ganzen FC zugute. Taste M oder *';
     this.felder( p ).forEach( this.faerben, this );
   },
 
