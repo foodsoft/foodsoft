@@ -1220,13 +1220,23 @@ function fieldset_edit_transaction( $id, $tag, $editable ) {
 //
 // Erwartet per POST, was auf der Rechnung steht. Die zweite Funktion speichert mit sql_lieferung_aufnehmen().
 
+// Einheit als Zahl und Auswahl, wie im Preisformular. Unbekanntes von der Rechnung muss ausgewaehlt werden.
+function einheit_auswahl( $einheit, $multname, $einheitname, $title ) {
+  $k = kanonische_einheit( $einheit, false );
+  return "<input type='text' class='number' size='5' name='$multname' value='" . ( $k ? (float) $k[0] : 1 ) . "' title='$title'>
+    <select name='$einheitname' title='$title'>"
+    . ( $k ? '' : "<option value='' selected>(unbekannt: $einheit)</option>" ) . optionen_einheiten( $k ? $k[1] : '' ) . '</select>';
+}
+
 function lieferung_aufnehmen_parameter( $bestell_id_set ) {
-  global $ziel, $nummer, $name, $menge, $liefereinheit, $preis, $mwst;
+  global $ziel, $nummer, $name, $menge, $liefereinheit, $liefermult, $preis, $mwst;
   need_http_var( 'ziel', '/^\d+_\d+$/' );    // <bestell_id>_<ersetztes Produkt oder 0>
   need_http_var( 'nummer', 'H' );
   need_http_var( 'name', 'H' );
   need_http_var( 'menge', 'f' );             // in L-Einheiten
-  need_http_var( 'liefereinheit', 'H' );
+  need_http_var( 'liefereinheit', 'H' );     // vom Rechnungsabgleich mit Masszahl ("1000 g"), aus dem Formular getrennt
+  if( get_http_var( 'liefermult', 'f' ) )
+    $liefereinheit = "$liefermult $liefereinheit";
   need_http_var( 'preis', 'f' );             // netto je L-Einheit
   need_http_var( 'mwst', 'f' );
   list( $bestell_id, $original_id ) = explode( '_', $ziel );
@@ -1319,12 +1329,12 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
       open_tr();
         open_td( 'label', '', 'Geliefert:' );
         open_td( '', '', "<input type='text' class='number' size='8' name='menge' value='" . (float) $menge . "'> ×
-          <input type='text' size='8' name='liefereinheit' value='$liefereinheit' title='Liefereinheit'>
+          " . einheit_auswahl( $liefereinheit, 'liefermult', 'liefereinheit', 'Liefereinheit' ) . "
           zu <input type='text' class='number' size='8' name='preis' value='" . (float) $preis . "'> € netto,
           MwSt <input type='text' class='number' size='4' name='mwst' value='" . (float) $mwst . "'> %" );
       open_tr();
         open_td( 'label', '', 'Verteilen in:' );
-        open_td( '', '', "<input type='text' size='8' name='verteileinheit' value='$verteileinheit' title='Verteileinheit'>, davon <input type='text' class='number' size='6' name='lv_faktor' value='" . round( $lv_faktor, 6 ) . "'> je Liefereinheit
+        open_td( '', '', einheit_auswahl( $verteileinheit, 'verteilmult', 'verteileinheit', 'Verteileinheit' ) . ", davon <input type='text' class='number' size='6' name='lv_faktor' value='" . round( $lv_faktor, 6 ) . "'> je Liefereinheit
           <span class='small'>(wird bei Gewicht und Volumen berechnet)</span>" );
       open_tr();
         open_td( 'label', '', 'Gebinde beim Bestellen:' );
@@ -1370,9 +1380,11 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
 
 function action_lieferung_aufnehmen( $bestell_id_set ) {
   global $ziel, $nummer, $name, $menge, $liefereinheit, $preis, $mwst
-       , $verteileinheit, $lv_faktor, $gebindegroesse, $pfand, $produktgruppen_id, $umziehen;
+       , $verteileinheit, $verteilmult, $lv_faktor, $gebindegroesse, $pfand, $produktgruppen_id, $umziehen;
   list( $bestell_id, $original_id, $anummer, $produkt, $katalog ) = lieferung_aufnehmen_parameter( $bestell_id_set );
   need_http_var( 'verteileinheit', 'H' );
+  need_http_var( 'verteilmult', 'f' );
+  $verteileinheit = "$verteilmult $verteileinheit";
   need_http_var( 'lv_faktor', 'f' );
   need_http_var( 'gebindegroesse', 'u' );
   need_http_var( 'pfand', 'f' );
