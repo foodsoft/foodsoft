@@ -306,6 +306,7 @@ if( $vorfuellen ) {
   }
   $js_optionen = json_encode( array(
     'form_id' => $pfand_form_id
+  , 'abrechnung_id' => (int) $abrechnung_id
   , 'verpackungen' => $js_verpackungen
   , 'lieferungen' => array_values( array_unique( $lieferungen ) )
   , 'adressen' => array(
