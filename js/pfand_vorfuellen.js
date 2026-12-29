@@ -19,6 +19,9 @@
 // Laeuft vollstaendig im Browser, die Datei wird nicht uebertragen; gespeichert wird erst mit dem Knopf im Formular.
 // Verwendet von windows/pfandverpackungen.php. Gelesen wird die Rechnung in js/terra_worker.js.
 //
+// Beim Speichern merkt sich der Browser-Tab die gelesenen Pfandposten (nicht das PDF) bis zum naechsten Laden der Seite und
+// zeigt dann einmal, ob die gespeicherten Mengen zur Rechnung passen.
+//
 // Prototype 1.7 ersetzt Array.from(), reduce(), filter() u. a. durch eigene Fassungen: Array.from() und reduce() hier nicht
 // benutzen, und bei filter() usw. nur die ersten beiden Parameter (Wert, Index).
 
@@ -169,7 +172,7 @@ var PfandVorfuellen = (function() {
     } ) );
   }
 
-  // o: { auswahl (Dateifeld), ausgabe (Element), form_id, verpackungen, lieferungen: [ 'JJJJ-MM-TT' ], adressen }
+  // o: { auswahl (Dateifeld), ausgabe (Element), form_id, abrechnung_id, verpackungen, lieferungen: [ 'JJJJ-MM-TT' ], adressen }
   function starten( o ) {
     const form = document.getElementById( 'form_' + o.form_id );
     let rechnungen = {};   // schon gelesene Rechnungen nach Rechnungsnummer
@@ -178,7 +181,10 @@ var PfandVorfuellen = (function() {
     let neueNamen = {};    // von Hand geaenderte Bezeichnungen neuer Verpackungen
     let namenUebernehmen = true;
     let neue = [];         // anzulegende Verpackungen
+    let nurPruefen = false;  // nach dem Speichern: vergleichen, aber nichts eintragen
     let kontrolle = null;
+
+    const merkname = 'pfand_rechnungen_' + o.abrechnung_id;
 
     const feld = ( art, id ) => form.elements[ 'anzahl_' + art + '_' + id ];
     const anzahl = f => parseInt( f.value, 10 ) || 0;
@@ -241,6 +247,7 @@ var PfandVorfuellen = (function() {
       p.moeglich.forEach( v => { option( v.id, v.name ); } );
       s.addEventListener( 'change', function() {
         wahl[p.key] = s.value;
+        nurPruefen = false;
         on_change( o.form_id );
         eintragen();
       } );
@@ -297,6 +304,11 @@ var PfandVorfuellen = (function() {
         vorhanden[v.id] = vonHier( v ) ? { voll: 0, leer: 0 } : { voll: anzahl( feld( 'voll', v.id ) ), leer: anzahl( feld( 'leer', v.id ) ) };
       } );
       const z = zuordnen( positionen, o.verpackungen, wahl, vorhanden );
+      if( nurPruefen )
+        z.offen.forEach( function( p ) {
+          if( p.wahl === 'neu' )
+            p.wahl = '';
+        } );
       neue = z.offen.filter( p => p.wahl === 'neu' );
       const konflikte = [], zusaetzlich = [];
       let eingetragen = 0;
@@ -318,7 +330,7 @@ var PfandVorfuellen = (function() {
         const neu = [ m.voll, m.leer ];
         if( alt[0] === neu[0] && alt[1] === neu[1] )
           return;
-        if( alt[0] || alt[1] ) {
+        if( alt[0] || alt[1] || nurPruefen ) {
           konflikte.push( { zellen: [ v.name, alt[0], neu[0], alt[1], neu[1] ] } );
           return;
         }
@@ -337,9 +349,9 @@ var PfandVorfuellen = (function() {
       } );
       o.ausgabe.appendChild( knoten( 'div', '', eingetragen
         ? eingetragen + ( eingetragen === 1 ? ' Eintrag' : ' Einträge' ) + ' vorausgefüllt und gelb markiert. Bitte prüfen und dann speichern.'
-        : z.offen.length || konflikte.length ? 'Nichts Neues einzutragen.'
+        : z.offen.length || konflikte.length ? ( nurPruefen ? 'Vergleich der gespeicherten Mengen mit der Rechnung:' : 'Nichts Neues einzutragen.' )
         : 'Alle Pfandposten der Rechnung sind schon eingetragen.' ) );
-      const umbenannt = namenZeigen( z.namen );
+      const umbenannt = nurPruefen ? 0 : namenZeigen( z.namen );
       if( eingetragen || umbenannt || neue.length )
         on_change( o.form_id );
       // nur erwaehnen, was anders gebucht ist als auf der Rechnung:
@@ -354,7 +366,8 @@ var PfandVorfuellen = (function() {
                                         , p.voll, p.leer, p.grund, auswahlfeld( p ) ] } ) ) ) );
       }
       if( konflikte.length ) {
-        o.ausgabe.appendChild( knoten( 'h4', '', 'Schon andere Mengen eingetragen, nicht geändert' ) );
+        o.ausgabe.appendChild( knoten( 'h4', '', nurPruefen ? 'Gespeicherte Mengen weichen von der Rechnung ab'
+                                                                   : 'Schon andere Mengen eingetragen, nicht geändert' ) );
         o.ausgabe.appendChild( tabelle( [ 'Bezeichnung', 'geliefert', 'laut Rechnung', 'gutgeschrieben', 'laut Rechnung' ], konflikte ) );
       }
       if( zusaetzlich.length ) {
@@ -367,6 +380,7 @@ var PfandVorfuellen = (function() {
 
     async function dateienLesen( dateien ) {
       const meldungen = [];
+      nurPruefen = false;
       o.auswahl.disabled = true;
       o.ausgabe.textContent = 'Rechnung wird gelesen ...';
       for( let i = 0; i < dateien.length; ++i ) {
@@ -415,11 +429,37 @@ var PfandVorfuellen = (function() {
       neueNamen = {};
       namenUebernehmen = true;
       neue = [];
+      nurPruefen = false;
       kontrolle = null;
       namenZeigen( {} );
       o.ausgabe.textContent = '';
       form.querySelectorAll( '.vorgefuellt' ).forEach( f => { f.classList.remove( 'vorgefuellt' ); } );
     } );
+
+    // submit_form() loest kein submit-Ereignis aus, sondern ruft nur onsubmit auf:
+    const vorher = form.onsubmit;
+    form.onsubmit = function( ereignis ) {
+      try {
+        if( Object.keys( rechnungen ).length )
+          sessionStorage.setItem( merkname, JSON.stringify( rechnungen ) );
+      } catch( e ) {
+        // ohne Speicher im Browser entfaellt nur die Kontrolle nach dem Speichern
+      }
+      return vorher ? vorher.call( form, ereignis ) : true;
+    };
+    try {
+      const gemerkt = sessionStorage.getItem( merkname );
+      sessionStorage.removeItem( merkname );
+      if( gemerkt ) {
+        rechnungen = JSON.parse( gemerkt );
+        nurPruefen = true;
+        eintragen();
+      }
+    } catch( e ) {
+      rechnungen = {};
+      nurPruefen = false;
+      o.ausgabe.textContent = '';
+    }
   }
 
   return { starten: starten, zuordnen: zuordnen };
