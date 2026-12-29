@@ -68,6 +68,16 @@ gleich('zugeordnete Mengen', z.mengen, { 1: { voll: 1, leer: 0 }, 2: { voll: 3, 
 gleich('anderer Wert bleibt offen', z.offen.map(p => [p.nummer, p.wert, /Wert oder MwSt/.test(p.grund)]), [['999470', 3.5, true]]);
 gleich('zwei Rechnungen werden addiert', zuordnen(r.positionen.concat(r.positionen), verpackungen).mengen[2], { voll: 6, leer: 4 });
 const doppelt = zuordnen(r.positionen, verpackungen.concat({ id: 4, name: '999010 Dublette', wert: 2.4, mwst: 7 }));
-gleich('Dublette wird nicht geraten', [doppelt.mengen[1], /mehrere/.test(doppelt.offen[0].grund)], [undefined, true]);
-gleich('unbekannte Nummer', /Nummer steht bei keinem/.test(zuordnen(r.positionen, []).offen[0].grund), true);
+gleich('Dublette wird nicht geraten', [doppelt.mengen[1], /mehrfach/.test(doppelt.offen[0].grund)], [undefined, true]);
+gleich('unbekannte Nummer', /Nummer unbekannt/.test(zuordnen(r.positionen, []).offen[0].grund), true);
+gleich('Unbekanntes wird als neu vorgeschlagen', zuordnen(r.positionen, []).offen.map(p => p.wahl), ['neu', 'neu', 'neu']);
+gleich('bei anderem Wert kein Vorschlag', z.offen[0].wahl, '');
+const gewaehlt = zuordnen(r.positionen, verpackungen, { '999470|3.5|19': '3' });
+gleich('Auswahl wird gebucht', gewaehlt.mengen[3], { voll: 1, leer: 0 });
+gleich('Bezeichnungen aus der Rechnung', gewaehlt.namen, { 1: '999010 Milch-Kiste 6er voll', 2: '999470 EuroPool-Kiste', 3: '999470 EuroPool-Kiste' });
+const ifco = { id: 5, name: '999480 IFCO leer', wert: 3.5, mwst: 19 };
+const p480 = { nummer: '999480', name: 'IFCO', wert: 3.5, mwst: 19, voll: 4, leer: 2 };
+const falsch = zuordnen(r.positionen.concat(p480), [ifco], { '999470|3.5|19': '5' });
+gleich('Auswahl wird zur eigenen Menge addiert', falsch.mengen[5], { voll: 5, leer: 2 });
+gleich('fremde Nummer benennt nicht um, „leer“ bleibt', falsch.namen[5], '999480 IFCO leer');
 process.exit(fehler ? 1 : 0);
