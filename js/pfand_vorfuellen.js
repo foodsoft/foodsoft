@@ -337,13 +337,15 @@ var PfandVorfuellen = (function() {
       } );
       o.ausgabe.appendChild( knoten( 'div', '', eingetragen
         ? eingetragen + ( eingetragen === 1 ? ' Eintrag' : ' Einträge' ) + ' vorausgefüllt und gelb markiert. Bitte prüfen und dann speichern.'
-        : 'Nichts Neues einzutragen.' ) );
+        : z.offen.length || konflikte.length ? 'Nichts Neues einzutragen.'
+        : 'Alle Pfandposten der Rechnung sind schon eingetragen.' ) );
       const umbenannt = namenZeigen( z.namen );
       if( eingetragen || umbenannt || neue.length )
         on_change( o.form_id );
-      z.erledigt.forEach( function( p ) {
-        o.ausgabe.appendChild( knoten( 'div', '', 'Schon eingetragen: ' + p.nummer + ' ' + p.name + ' zu ' + euro( p.wert ) + ' € (geliefert ' + p.voll
-          + ', gutgeschrieben ' + p.leer + ') bei „' + p.ziel.name + '“.' ) );
+      // nur erwaehnen, was anders gebucht ist als auf der Rechnung:
+      z.erledigt.filter( p => nummerAusName( p.ziel.name ) !== p.nummer ).forEach( function( p ) {
+        o.ausgabe.appendChild( knoten( 'div', '', 'Unter anderer Bezeichnung eingetragen: ' + p.nummer + ' ' + p.name + ' zu ' + euro( p.wert )
+          + ' € (geliefert ' + p.voll + ', gutgeschrieben ' + p.leer + ') bei „' + p.ziel.name + '“.' ) );
       } );
       if( z.offen.length ) {
         o.ausgabe.appendChild( knoten( 'h4', '', 'Nicht von selbst zuzuordnen, bitte wählen' ) );
