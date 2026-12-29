@@ -88,8 +88,13 @@ if( $action == 'delete' ) {
   need_http_var('produkt_id','u');
   sql_delete_produkt( $produkt_id );
 }
-if( $action == 'nummer_zurueck' || $action == 'nummer_setzen' )
+if( $action == 'nummer_zurueck' || $action == 'nummer_setzen' ) {
+  // darueber steht die lange Liste der Lieferanten, deshalb nach der Aktion wieder hierher (Meldung und Liste) springen:
+  open_div( '', "id='ausgeborgt'" );
+  close_div();
+  $js_on_exit[] = "Event.observe( window, 'load', function() { $('ausgeborgt').scrollIntoView(); } );";
   action_ausgeborgte_produkte( $action, $lieferanten_id );
+}
 
 $ausgeborgt = array();
 foreach( sql_ausgeborgte_produkte( array( 'lieferanten_id' => $lieferanten_id ) ) as $p )
