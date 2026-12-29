@@ -2902,7 +2902,7 @@ function catalogue_acronym_view( $editable ) {
     /* ?><textarea name='changes' id='changes' rows=10 cols=80></textarea> <?php */
   close_form();
 
-  ?><script type='text/javascript' src='<?php echo $foodsoftdir; ?>/js/Acronyms.js' language='javascript'></script><?php
+  ?><script type='text/javascript' src='<?php echo $foodsoftdir . '/' . mit_version( "js/Acronyms.js" ); ?>' language='javascript'></script><?php
   open_javascript();
   ?>
 
