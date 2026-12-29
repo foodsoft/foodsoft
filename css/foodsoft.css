@@ -1144,3 +1144,57 @@ div.thanks_icon::after {
   animation-duration: 500ms;
   animation-iteration-count: infinite;
 }
+
+/* Verteilliste: Stand, Summenkontrolle, auffaellige Mengen (js/verteilliste.js) */
+
+.verteil_stand {
+  position:fixed;
+  bottom:0px;
+  left:0px;
+  right:0px;
+  z-index:10;
+  background-color:#ffffff;
+  padding:0.5ex 1ex;
+  border-top:thin solid #808080;
+}
+/* Platz fuer den Hinweis "noch nicht gespeichert", der oben ueber der Liste liegt */
+th[id^='produkt_'] {
+  scroll-margin-top:7em;
+}
+.verteil_stand .warn, .verteil_kontrolle .warn {
+  padding:0.5ex;
+}
+.verteil_nicht_geliefert td {
+  color:#606060;
+  background-color:#eeeeee;
+}
+th.verteil_geprueft {
+  background-color:#ccffcc !important;
+}
+th.verteil_geprueft > div::before {
+  content:'\2713';
+  float:right;
+  font-size:1.5em;
+  margin-right:1ex;
+}
+.verteil_kontrolle td {
+  padding:0.5ex;
+}
+.verteil_kontrolle button {
+  margin-left:1ex;
+}
+.verteil_zuviel {
+  color:#c00000;
+  font-weight:bold;
+}
+input.verteil_auffaellig {
+  background-color:#ffe080;
+}
+input.verteil_unlesbar {
+  background-color:#f0a0a0;
+}
+@media print {
+  .verteil_stand, .verteil_kontrolle {
+    display:none;
+  }
+}

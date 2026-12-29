@@ -1946,10 +1946,22 @@ function distribution_tabellenkopf( $status, Distribution_Druck $druck = Distrib
   close_tr();
 }
 
+// Verteilliste: bestelltes Produkt, von dem nichts geliefert und nichts zugeteilt ist
+//
+function distribution_nicht_geliefert( $bestell_id, $produkt ) {
+  open_tr( 'verteil_nicht_geliefert' );
+    open_td( '', "colspan='8'" );
+      echo $produkt['produkt_name'] . ': nichts geliefert, nichts zugeteilt ';
+      echo fc_link( 'self', array( 'class' => 'href', 'text' => 'Mengen eintragen...', 'bestell_id' => $bestell_id
+                                 , 'produkt_id' => $produkt['produkt_id'] ) );
+    close_td();
+  close_tr();
+}
+
 function distribution_produktdaten( $status, $bestell_id, $produkt_id, Distribution_Druck $druck = Distribution_Druck::Nein ) {
   $produkt = sql_produkt( array( 'bestell_id' => $bestell_id, 'produkt_id' => $produkt_id ) );
   open_tr();
-    open_th( '', ($status < STATUS_LIEFERANT ? "colspan='3'" : ($status >= STATUS_VERTEILT && $druck === Distribution_Druck::Nein ? "colspan='8'" : "colspan='6'"))
+    open_th( '', "id='produkt_{$bestell_id}_{$produkt_id}' " . ($status < STATUS_LIEFERANT ? "colspan='3'" : ($status >= STATUS_VERTEILT && $druck === Distribution_Druck::Nein ? "colspan='8'" : "colspan='6'"))
       . ($druck === Distribution_Druck::Menge ? ' rowspan="2"' : ''));
       if( $druck !== Distribution_Druck::Nein ) {
         open_div('', 'style="position:relative; margin:1ex; border:3px solid; border-radius:5px; float:left; width:10mm; height:10mm;"');
@@ -2054,7 +2066,8 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
   close_tr();
 
   // Zeile einer Gruppe. $vorlage: unsichtbare Zeile, aus der neue_gruppe() (js/foodsoft.js) die Zeile fuer eine neue Gruppe macht
-  $gruppenzeile = function( $gruppen_id, $name, $festmenge, $toleranzmenge, $verteilmenge, $basarmenge, $vorlage = false )
+  // $nur_basar: steht nicht auf dem Zettel und wird deshalb mit Tab uebersprungen
+  $gruppenzeile = function( $gruppen_id, $name, $festmenge, $toleranzmenge, $verteilmenge, $basarmenge, $vorlage = false, $nur_basar = false )
     use( $status, $bestell_id, $produkt_id, $editable, $mit_basarspalte, $verteilmult, $verteileinheit, $endpreis, $magicCalculator, $magic_style, $druck ) {
     global $js_on_exit;
     open_tr( '', $vorlage ? "id='neue_gruppe_{$bestell_id}_{$produkt_id}' style='display:none;'" : '' );
@@ -2062,7 +2075,7 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
       open_td( 'mult', '', mult_view($festmenge) . " (".mult_view($toleranzmenge) .")" );
       open_td( 'unit', '', $verteileinheit );
       if( $status >= STATUS_LIEFERANT ) {
-        open_td( 'mult', '', mult_view( $verteilmenge, ( $editable ? "menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}" : false ), true, true, '', $verteilmult ) );
+        open_td( 'mult', '', mult_view( $verteilmenge, ( $editable ? "menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}" : false ), true, true, $nur_basar ? 'tabindex="-1"' : '', $verteilmult ) );
         open_td( 'unit', '', $verteileinheit );
         if ($mit_basarspalte) {
           open_td( 'mult', '', mult_view( $basarmenge, ( $editable ? "basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}" : false ), true, true, 'tabindex="-1"', $verteilmult ) );
@@ -2095,6 +2108,7 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
   $basar_verteilmenge = sql_basar_verteilmenge( $bestell_id, $produkt_id ) * $verteilmult;
   $basar_restmenge = $basar_verteilmenge;
   $muellmenge = 0;
+  $basarkaeufer = array();
 
   foreach( sql_gruppen( array( 'bestell_id' => $bestell_id, 'produkt_id' => $produkt_id ) ) as $gruppe ) {
     $gruppen_id = $gruppe['id'];
@@ -2130,7 +2144,11 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
     $basar_restmenge -= $basarmenge;
     $ausgangswerte["menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = mult2string( $verteilmenge );
     $ausgangswerte["basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = mult2string( $basarmenge );
-    $gruppenzeile( $gruppen_id, "{$gruppe['gruppennummer']} {$gruppe['name']}", $festmenge, $toleranzmenge, $verteilmenge, $basarmenge );
+    $zeile = array( $gruppen_id, "{$gruppe['gruppennummer']} {$gruppe['name']}", $festmenge, $toleranzmenge, $verteilmenge, $basarmenge );
+    if( $festmenge < 0.005 && $toleranzmenge < 0.005 && abs( $verteilmenge ) < 0.005 )
+      $basarkaeufer[] = $zeile;
+    else
+      $gruppenzeile( ...$zeile );
   }
 
   if( $editable and $mit_basarspalte ) {
@@ -2139,6 +2157,14 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
       open_td( '', "colspan='8'", alink( "javascript:neue_gruppe( $bestell_id, $produkt_id, $form_id );", 'href', 'Gruppe hinzufügen...' )
         . "<input type='hidden' name='neue_gruppen_{$bestell_id}_{$produkt_id}' id='neue_gruppen_{$bestell_id}_{$produkt_id}' value='' disabled>" );
     close_tr();
+  }
+  // Gruppen, die nur im Basar gekauft haben, stehen nicht auf dem Zettel: getrennt darunter
+  if( $basarkaeufer ) {
+    open_tr();
+      open_td( 'small', "colspan='8'", 'weder bestellt noch zugeteilt (Basarkäufe):' );
+    close_tr();
+    foreach( $basarkaeufer as $zeile )
+      $gruppenzeile( ...array_merge( $zeile, array( false, true ) ) );
   }
 
   if( $status >= STATUS_LIEFERANT ) {
@@ -2206,6 +2232,21 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
       }
     }
   close_tr();
+
+  if( $editable ) {
+    // Summenkontrolle und Knoepfe, gefuellt von js/verteilliste.js
+    open_tr( 'verteil_kontrolle' );
+      open_td( '', "colspan='8' id='kontrolle_{$bestell_id}_{$produkt_id}'", '' );
+    close_tr();
+    $js_on_exit[] = 'verteilliste.produkt( ' . json_encode( array(
+        'id' => (int) $produkt_id
+      , 'name' => html_entity_decode( $produkt['name'], ENT_QUOTES, 'UTF-8' )
+      , 'einheit' => $verteileinheit
+      , 'muell_id' => (int) $muell_id
+      , 'basar_id' => (int) $basar_id
+      , 'form_id' => $form_id
+      ), JSON_HEX_TAG ) . ' );';
+  }
 }
 
 function abrechnung_overview( $abrechnung_id, $bestell_id_current = 0 ) {

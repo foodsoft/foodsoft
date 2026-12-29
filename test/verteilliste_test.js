@@ -1,0 +1,57 @@
+// foodsoft: Order system for Food-Coops
+// Copyright (C) 2026  Tilman Vogel <tilman.vogel@web.de>
+
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+// verteilliste_test.js --- prueft Deutung und Summenkontrolle aus js/verteilliste.js in Node
+
+const fs = require('fs');
+const path = require('path');
+const quelle = fs.readFileSync(path.join(__dirname, '../js/verteilliste.js'), 'utf8');
+const { deuten, auffaellig, rest } = new Function(quelle
+  + '\nreturn { deuten: verteilmenge_deuten, auffaellig: verteilmenge_auffaellig, rest: verteilrest_text };')();
+
+let fehler = 0;
+function gleich(was, ist, soll) {
+  const ok = JSON.stringify(ist) === JSON.stringify(soll);
+  console.log((ok ? 'ok      ' : 'FEHLER  ') + was + ': ' + JSON.stringify(ist) + (ok ? '' : ' statt ' + JSON.stringify(soll)));
+  if (!ok) ++fehler;
+}
+const menge = (...a) => { const e = deuten(...a); return e && e.menge; };
+
+gleich('kg mit Komma', deuten('1,97', 'g', 2000), { menge: 1970, umgerechnet: true });
+gleich('kg wie auf der Waage', menge('2,000', 'g', 2000), 2000);
+gleich('kg mit Punkt', menge('0.47', 'g', 500), 470);
+gleich('Gramm bleiben', deuten('1970', 'g', 2000), { menge: 1970, umgerechnet: false });
+gleich('krumme Gramm bleiben', menge('99,9', 'g', 99.99), 99.9);
+gleich('kg ohne bekannte Menge', menge('1,5', 'g', 0), 1500);
+gleich('krumme Gramm ohne bekannte Menge', menge('333,3', 'g', undefined), 333.3);
+gleich('negativer Müll', menge('-0,25', 'g', 0), -250);
+gleich('Stück nicht umrechnen', menge('0,5', 'ST', 1), 0.5);
+gleich('nichts', menge('0,0', 'g', 500), 0);
+gleich('leer', deuten('', 'g', 500), null);
+gleich('keine Zahl', deuten('12x', 'g', 500), null);
+gleich('zwei Kommas', deuten('1,2,3', 'g', 500), null);
+
+gleich('Ziffer vergessen', auffaellig(250, 2500), true);
+gleich('Wiegedifferenz', auffaellig(2480, 2500), false);
+gleich('nichts bekommen', auffaellig(0, 2500), false);
+gleich('nichts erwartet', auffaellig(500, 0), false);
+
+gleich('Summe stimmt', rest(0.0001, 1000, 0, 'g'), 'Summe stimmt.');
+gleich('Rest', rest(230, 10000, 0, 'g'), '230 g (2.3 %) übrig, bleibt im Basar.');
+gleich('zu viel', rest(-230, 10000, 0, 'g'), '230 g (2.3 %) mehr verteilt als geliefert.');
+gleich('Basarkauf', rest(-1, 4, 2, 'ST'), '1 ST (25.0 %) mehr verteilt als geliefert. Darin 2 ST schon im Basar gekauft.');
+gleich('ohne Lieferung', rest(-1, 0, 0, 'ST'), '1 ST mehr verteilt als geliefert.');
+process.exit(fehler ? 1 : 0);
