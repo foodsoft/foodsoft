@@ -551,6 +551,45 @@ function neue_gruppe( bestell_id, produkt_id, form_id ) {
   auswahl.focus();
 }
 
+// Ersatzlieferung (formular_lieferung_aufnehmen() in code/forms.php): Verteilung an Einheit und Haken anpassen, Rest ausrechnen.
+// Selbst eingetragene Mengen bleiben stehen.
+function ersatz_verteilung( form_id ) {
+  var form = $( 'form_' + form_id );
+  var tabelle = $( 'ersatz_verteilung' );
+  var felder = $A( tabelle.getElementsByTagName( 'input' ) );
+  felder.each( function( e, i ) {
+    e.onkeydown = function( event ) {  // Eingabetaste: naechstes Feld statt Abschicken
+      if( event.keyCode != Event.KEY_RETURN )
+        return;
+      event.preventDefault();
+      ( felder[ i + 1 ] || felder[ 0 ] ).select();
+    };
+  } );
+  function anpassen() {
+    var einheit = form.elements.verteileinheit.value;
+    var passt = form.elements.umziehen.checked && einheit == tabelle.getAttribute( 'data-einheit' );
+    var rest = parseFloat( form.elements.menge.value ) * ( einheit == form.elements.liefereinheit.value
+      ? parseFloat( form.elements.liefermult.value )
+      : parseFloat( form.elements.lv_faktor.value ) * parseFloat( form.elements.verteilmult.value ) );
+    felder.each( function( e ) {
+      if( ! e.selbst_eingetragen )
+        e.value = passt ? e.getAttribute( 'data-original' ) : '0';
+      rest -= parseFloat( e.value ) || 0;
+    } );
+    $$( '#ersatz_verteilung .ersatz_einheit' ).each( function( e ) { e.textContent = einheit; } );
+    $( 'ersatz_rest' ).textContent = isNaN( rest ) ? '?' : String( Math.round( rest * 1000 ) / 1000 );
+    $( 'ersatz_rest' ).className = rest < -0.0005 ? 'warn' : '';
+  }
+  // erst nach preisberechnung_vorwaerts(), das die Felder noch aendert:
+  form.addEventListener( 'change', function() { setTimeout( anpassen, 0 ); } );
+  tabelle.addEventListener( 'input', function( event ) {
+    event.target.selbst_eingetragen = ( event.target.value.strip() != '' );  // geleert: beim Verlassen wieder der Vorschlag
+    if( event.target.selbst_eingetragen )
+      anpassen();
+  } );
+  anpassen();
+}
+
 function bound(min, x, max) {
   x = x < min ? min : x;
   x = x > max ? max : x;
