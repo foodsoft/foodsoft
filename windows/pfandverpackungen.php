@@ -136,8 +136,28 @@ if( $action == 'movedown' ) {
 // Pfandzettel anzeigen:
 //
 
+// Terra-Rechnung (PDF) im Browser lesen und das Formular vorausfuellen; gespeichert wird wie sonst von Hand:
+//
+$vorfuellen = ( $abrechnung_id && $editable && ( stripos( $lieferant_name, 'terra' ) !== false )
+                && ( sql_bestellung_status( $abrechnung_id ) < STATUS_ABGERECHNET ) );
+if( $vorfuellen ) {
+  ?>
+    <style type='text/css'>
+      input.vorgefuellt { background-color:#ffffa0; }
+      #pfand_ausgabe > * { margin:0.5em 0; }
+    </style>
+    <div>
+      <label>Pfand aus Terra-Rechnung vorausfüllen (PDF):
+        <input type='file' id='pfand_rechnung' accept='.pdf,application/pdf' multiple></label>
+      <div class='small'>Die Datei wird nur in deinem Browser gelesen, nicht hochgeladen oder gespeichert.</div>
+    </div>
+    <div id='pfand_ausgabe'></div>
+  <?php
+  medskip();
+}
+
 if( $abrechnung_id && $editable )
-  open_form( '', 'action=save' );
+  $pfand_form_id = open_form( '', 'action=save' );
 
 open_table('list greywhite');
   open_th( '', '', 'Bezeichnung' );
@@ -162,7 +182,8 @@ $summe_leer_anzahl = 0;
 $summe_leer_netto = 0;
 $summe_leer_brutto = 0;
 
-foreach( sql_lieferantenpfand( $lieferanten_id, $abrechnung_id ) as $row ) {
+$verpackungen = sql_lieferantenpfand( $lieferanten_id, $abrechnung_id );
+foreach( $verpackungen as $row ) {
   $verpackung_id = $row['verpackung_id'];
   open_tr();
     open_td( '', '', $row['name'] );
@@ -241,6 +262,40 @@ close_table();
 if( $abrechnung_id && $editable ) {
   floating_submission_button();
   close_form();
+}
+
+if( $vorfuellen ) {
+  $js_verpackungen = array();
+  foreach( $verpackungen as $row ) {
+    $js_verpackungen[] = array(
+      'id' => (int) $row['verpackung_id']
+    , 'name' => html_entity_decode( $row['name'], ENT_QUOTES, 'UTF-8' )
+    , 'wert' => (float) $row['wert']
+    , 'mwst' => (float) $row['mwst']
+    );
+  }
+  $lieferungen = array();
+  foreach( $bestell_id_set as $id ) {
+    $lieferungen[] = substr( sql_bestellung( $id )['lieferung'], 0, 10 );
+  }
+  $js_optionen = json_encode( array(
+    'form_id' => $pfand_form_id
+  , 'verpackungen' => $js_verpackungen
+  , 'lieferungen' => array_values( array_unique( $lieferungen ) )
+  , 'adressen' => array(
+      'worker' => $foodsoftdir . '/' . mit_version( 'js/terra_worker.js' )
+    , 'terra' => $foodsoftdir . '/' . mit_version( 'js/terra.js' )
+    , 'pdf' => $foodsoftdir . '/' . mit_version( 'js/lib/pdfjs/pdf.min.js' )
+    , 'pdfworker' => $foodsoftdir . '/' . mit_version( 'js/lib/pdfjs/pdf.worker.min.js' )
+    )
+  ), JSON_HEX_TAG | JSON_UNESCAPED_UNICODE );
+  ?> <script type='text/javascript' src='<?php echo $foodsoftdir . '/' . mit_version( 'js/pfand_vorfuellen.js' ); ?>'></script> <?php
+  open_javascript( "
+    var pfand_optionen = $js_optionen;
+    pfand_optionen.auswahl = document.getElementById( 'pfand_rechnung' );
+    pfand_optionen.ausgabe = document.getElementById( 'pfand_ausgabe' );
+    PfandVorfuellen.starten( pfand_optionen );
+  " );
 }
 
 ?>
