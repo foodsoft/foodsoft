@@ -68,37 +68,8 @@ switch( $action ) {
   case 'combine':
     nur_fuer_dienst(4);
     need_http_var( 'message', '/\d+,\d+/' );
-    $sets = explode( ',', $message );
-    $abrechnung_id = $sets[0];
-    $set2 = sql_abrechnung_set( $sets[1] );
-    $lieferanten_id = sql_bestellung_lieferant_id( $abrechnung_id );
-    foreach( $set2 as $combined_id ) {
-      need( $lieferanten_id == sql_bestellung_lieferant_id( $combined_id ), "Nur Bestellungen bei demselben Lieferanten koennen zusammengefasst werden!" );
-      sql_update( 'gesamtbestellungen', $combined_id, array( 'abrechnung_id' => $abrechnung_id ) );
-    }
-    $set = sql_abrechnung_set( $abrechnung_id );
-    $extra_soll = 0;
-    $extra_text = '';
-    $anzahl_voll = array();
-    $anzahl_leer = array();
-    foreach( $set as $b_id ) {
-      $extra_soll += sql_select_single_field( "SELECT extra_soll FROM gesamtbestellungen WHERE id = $b_id", 'extra_soll' );
-      $extra_text .= ( sql_select_single_field( "SELECT extra_text FROM gesamtbestellungen WHERE id = $b_id", 'extra_text' ) . ' ' );
-      foreach( sql_lieferantenpfand( $lieferanten_id, $b_id ) as $pfandrow ) {
-        $verpackung_id = $pfandrow['verpackung_id'];
-        $anzahl_voll[$verpackung_id] = adefault( $anzahl_voll, $verpackung_id, 0 ) + $pfandrow['pfand_voll_anzahl'];
-        $anzahl_leer[$verpackung_id] = adefault( $anzahl_leer, $verpackung_id, 0 ) + $pfandrow['pfand_leer_anzahl'];
-      }
-      if( $b_id == $abrechnung_id )
-        continue;
-      doSql( "DELETE FROM lieferantenpfand WHERE bestell_id = $b_id" );
-      sql_update( 'gesamtbestellungen', $b_id, array( 'extra_soll' => 0, 'extra_text' => '' ) );
-    }
-    sql_update( 'gesamtbestellungen', $abrechnung_id, array( 'extra_soll' => $extra_soll, 'extra_text' => $extra_text ) );
-    foreach( $anzahl_voll as $verpackung_id => $voll ) {
-      sql_pfandzuordnung_lieferant( $abrechnung_id, $verpackung_id, $voll, $anzahl_leer[$verpackung_id] );
-    }
-
+    list( $abrechnung_id, $andere_id ) = explode( ',', $message );
+    sql_abrechnungen_zusammenfassen( $abrechnung_id, $andere_id );
     break;
 
   case 'split':

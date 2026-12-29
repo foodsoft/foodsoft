@@ -1927,6 +1927,74 @@ function sql_abrechnung_set( $abrechnung_id ) {
   return $r;
 }
 
+// sql_abrechnungen_zusammenfassen: alle Bestellungen der Abrechnung $andere_id gehoeren danach zu $abrechnung_id.
+// Pfand und Extra-Posten stehen nur bei der fuehrenden Bestellung und werden dort addiert.
+// $wieder_oeffnen: abgerechnete Bestellungen der anderen Abrechnung vorher auf "verteilt" zuruecksetzen
+//
+function sql_abrechnungen_zusammenfassen( $abrechnung_id, $andere_id, $wieder_oeffnen = false ) {
+  nur_fuer_dienst(4);
+  fail_if_readonly();
+  $abrechnung_id = (int) $abrechnung_id;
+  $andere_id = (int) $andere_id;
+  $andere = sql_abrechnung_set( $andere_id );
+  need( $abrechnung_id != $andere_id && $andere && sql_abrechnung_set( $abrechnung_id ), 'Abrechnung nicht gefunden' );
+  $lieferanten_id = sql_bestellung_lieferant_id( $abrechnung_id );
+  foreach( array_merge( sql_abrechnung_set( $abrechnung_id ), $andere ) as $b_id ) {
+    need( $lieferanten_id == sql_bestellung_lieferant_id( $b_id ), "Nur Bestellungen bei demselben Lieferanten koennen zusammengefasst werden!" );
+    $status = sql_bestellung_status( $b_id );
+    need( $status == STATUS_VERTEILT || ( $wieder_oeffnen && $status == STATUS_ABGERECHNET && in_array( $b_id, $andere ) )
+        , 'Nur verteilte, noch nicht abgerechnete Bestellungen können zusammengefasst werden!' );
+  }
+
+  foreach( $andere as $b_id ) {
+    sql_change_bestellung_status( $b_id, STATUS_VERTEILT );
+    sql_update( 'gesamtbestellungen', $b_id, array( 'abrechnung_id' => $abrechnung_id ) );
+  }
+  $extra_soll = 0;
+  $extra_text = '';
+  $anzahl_voll = array();
+  $anzahl_leer = array();
+  foreach( sql_abrechnung_set( $abrechnung_id ) as $b_id ) {
+    $extra_soll += sql_select_single_field( "SELECT extra_soll FROM gesamtbestellungen WHERE id = $b_id", 'extra_soll' );
+    $extra_text .= ( sql_select_single_field( "SELECT extra_text FROM gesamtbestellungen WHERE id = $b_id", 'extra_text' ) . ' ' );
+    foreach( sql_lieferantenpfand( $lieferanten_id, $b_id ) as $pfandrow ) {
+      $verpackung_id = $pfandrow['verpackung_id'];
+      $anzahl_voll[$verpackung_id] = adefault( $anzahl_voll, $verpackung_id, 0 ) + $pfandrow['pfand_voll_anzahl'];
+      $anzahl_leer[$verpackung_id] = adefault( $anzahl_leer, $verpackung_id, 0 ) + $pfandrow['pfand_leer_anzahl'];
+    }
+    if( $b_id == $abrechnung_id )
+      continue;
+    doSql( "DELETE FROM lieferantenpfand WHERE bestell_id = $b_id" );
+    sql_update( 'gesamtbestellungen', $b_id, array( 'extra_soll' => 0, 'extra_text' => '' ) );
+  }
+  sql_update( 'gesamtbestellungen', $abrechnung_id, array( 'extra_soll' => $extra_soll, 'extra_text' => trim( $extra_text ) ) );
+  foreach( $anzahl_voll as $verpackung_id => $voll ) {
+    sql_pfandzuordnung_lieferant( $abrechnung_id, $verpackung_id, $voll, $anzahl_leer[$verpackung_id] );
+  }
+  logger( "Abrechnung $andere_id mit $abrechnung_id zusammengefasst" );
+}
+
+// sql_benachbarte_abrechnungen: andere Abrechnungen desselben Lieferanten, geliefert bis zu $tage davor oder danach, verteilt oder
+// abgerechnet (nicht archiviert). Rueckgabe: abrechnung_id => Bestellungen, nach Lieferdatum
+//
+function sql_benachbarte_abrechnungen( $abrechnung_id, $tage ) {
+  $r = array();
+  foreach( mysql2array( doSql( "
+    SELECT andere.id, andere.abrechnung_id, andere.name, andere.lieferung, andere.rechnungsstatus, andere.rechnungsnummer
+    FROM gesamtbestellungen AS andere
+    WHERE andere.abrechnung_id NOT IN ( 0, $abrechnung_id )
+      AND andere.lieferanten_id = ( SELECT lieferanten_id FROM gesamtbestellungen WHERE id = $abrechnung_id )
+      AND andere.lieferung >= ( SELECT MIN( lieferung ) FROM gesamtbestellungen WHERE abrechnung_id = $abrechnung_id ) - INTERVAL $tage DAY
+      AND andere.lieferung <= ( SELECT MAX( lieferung ) FROM gesamtbestellungen WHERE abrechnung_id = $abrechnung_id ) + INTERVAL $tage DAY
+    ORDER BY andere.lieferung, andere.id
+  " ) ) as $b )
+    $r[ $b['abrechnung_id'] ][] = $b;
+  return array_filter( $r, function( $bestellungen ) {
+    $status = array_unique( array_column( $bestellungen, 'rechnungsstatus' ) );
+    return count( $status ) == 1 && in_array( reset( $status ), array( STATUS_VERTEILT, STATUS_ABGERECHNET ) );
+  } );
+}
+
 function sql_bestellung_status($bestell_id){
   return sql_select_single_field( "SELECT rechnungsstatus FROM gesamtbestellungen WHERE id=$bestell_id", 'rechnungsstatus' );
 }
