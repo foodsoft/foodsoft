@@ -189,7 +189,7 @@ function fc_window_defaults( $name ) {
       $parameters['text'] = 'Abrechnung';
       $parameters['title'] = 'zur &Uuml;bersichtsseite Abrechnung...';
       $parameters['class'] = 'record';
-      $options = array_merge( $large_window_options, array( 'width' => 860, 'height' => 720 ) );
+      $options = array_merge( $large_window_options, array( 'width' => 860, 'height' => 800 ) );
       break;
     case 'bestellschein':
     case 'lieferschein':
