@@ -42,12 +42,17 @@ register_shutdown_function( 'wiederherstellen' );
 function vorschlag( $ware ) {
   return http( FENSTER, $ware + [ 'action' => 'aufnehmen_formular' ] + formular( http( FENSTER ), 'ziel' ) );
 }
+function gewaehlt( $html, $name ) {
+  return preg_match( "/<select name='$name'(?:(?!<\/select>).)*?<option value='([^']*)'\s+selected/s", $html, $m ) ? $m[1] : null;
+}
 function aufnehmen( $ware, $aenderungen = [] ) {
   $html = vorschlag( $ware );
   $form = formular( $html, 'lv_faktor' );
   $form['ziel'] = $ware['ziel'];
   if( preg_match( "/<select name='produktgruppen_id'>.*?value='(\d+)'\s+selected/s", $html, $m ) )
     $form['produktgruppen_id'] = $m[1];
+  $form['liefereinheit'] = gewaehlt( $html, 'liefereinheit' );
+  $form['verteileinheit'] = gewaehlt( $html, 'verteileinheit' );
   $form = array_merge( $form, $aenderungen );
   return http( FENSTER, array_filter( $form, fn( $x ) => $x !== null ) );
 }
@@ -83,7 +88,7 @@ $ware = [ 'ziel' => '1_1', 'nummer' => '5001', 'name' => 'Möhren "bunt"', 'meng
 echo "-- Vorschlag\n";
 $html = vorschlag( $ware );
 $form = formular( $html, 'lv_faktor' );
-text_gleich( 'Verteileinheit wie beim Original', $form['verteileinheit'], '500 g' );
+text_gleich( 'Verteileinheit wie beim Original', $form['verteilmult'] . ' ' . gewaehlt( $html, 'verteileinheit' ), '500 g' );
 gleich( 'L/V-Faktor', $form['lv_faktor'], 2 );
 gleich( 'Gebinde aus dem Katalog, in Verteileinheiten', $form['gebindegroesse'], 10 );
 pruefe( 'Preisvergleich mit Warnung', str_contains( $html, '+39 %' ) && str_contains( $html, 'abgesprochen' ) );
@@ -91,7 +96,7 @@ pruefe( 'Zuteilungen werden angezeigt', str_contains( $html, '2 Gruppe 2: 2000 g
 pruefe( 'nur das Formular schreibt nichts', neueste() === 3 );
 
 echo "-- Ersatz mit umrechenbarer Einheit, andere Packung\n";
-$html = aufnehmen( $ware, [ 'verteileinheit' => '250 g', 'lv_faktor' => 1 ] );
+$html = aufnehmen( $ware, [ 'verteilmult' => 250, 'lv_faktor' => 1 ] );
 $neu = neueste();
 $p = zeile( "SELECT * FROM produkte WHERE id = $neu" );
 text_gleich( 'neues Produkt', "{$p['artikelnummer']} {$p['name']} {$p['lieferanten_id']} {$p['produktgruppen_id']}", '5001 Möhren &quot;bunt&quot; 1 1' );
@@ -136,7 +141,10 @@ gleich( 'Original behält Menge', liefermenge( 3 ), 10 );
 echo "-- Kein Ersatz, und falsche Eingaben schreiben nichts\n";
 $ware = [ 'ziel' => '1_0', 'nummer' => '', 'name' => 'Überraschung', 'menge' => '2', 'liefereinheit' => '1 ST', 'preis' => '1', 'mwst' => '7' ];
 aufnehmen( $ware, [ 'produktgruppen_id' => 0 ] );
-aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'verteileinheit' => '100 g' ] );
+aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'verteilmult' => 100, 'verteileinheit' => 'g' ] );
+$html = vorschlag( [ 'liefereinheit' => '1 XBX' ] + $ware );
+pruefe( 'unbekannte Einheit: nichts vorausgewählt', gewaehlt( $html, 'liefereinheit' ) === '' && str_contains( $html, 'unbekannt: 1 XBX' ) );
+aufnehmen( [ 'liefereinheit' => '1 XBX' ] + $ware, [ 'produktgruppen_id' => 1 ] );
 aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'preis' => 0 ] );
 aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'ziel' => '777_0' ] );
 aufnehmen( $ware, [ 'produktgruppen_id' => 1, 'ziel' => '1_777' ] );
