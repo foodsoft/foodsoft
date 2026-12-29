@@ -125,10 +125,9 @@ if( $abrechnung_id and ( $action == 'save' ) ) {
     }
   }
   foreach( $neue as list( $nummer, $name, $wert, $mwst, $voll, $leer ) ) {
-    $id = sql_insert( 'pfandverpackungen', array(
+    $id = sql_insert_pfandverpackung( array(
       'artikelnummer' => $nummer, 'name' => $name, 'wert' => $wert, 'mwst' => $mwst, 'lieferanten_id' => $lieferanten_id
     ) );
-    sql_update( 'pfandverpackungen', $id, array( 'sort_id' => $id ) );
     logger( "Pfandverpackung $id angelegt: $nummer $name" );
     sql_pfandzuordnung_lieferant( $abrechnung_id, $id, $voll, $leer );
   }
@@ -138,11 +137,6 @@ if( $action == 'save' ) {
   if( get_http_var( 'reihenfolge', '/^\d+(,\d+)*$/' ) )
     sql_pfandverpackungen_reihenfolge( $lieferanten_id, explode( ',', $reihenfolge ) );
 }
-
-//   if( $action == 'delete' and $editable ) {
-//     need_http_var('pfandverpackung_id','u');
-//     sql_delete_pfandverpackung( $pfandverpackung_id );
-//   }
 
 /////////////////////////////
 // Pfandzettel anzeigen:
@@ -183,9 +177,19 @@ $verpackungen = sql_lieferantenpfand( $lieferanten_id, $abrechnung_id );
 // Pos. ist der Platz in der eigenen Reihenfolge, angezeigt wird zunächst nach Artikelnummer (Einträge ohne Nummer danach).
 $verborgen = 0;
 $pos = 0;
+// Summen je Artikelnummer ueber alle Preise: Kisten werden zum alten Wert geliefert und zum neuen gutgeschrieben.
+$artikel = array();
+$summenspalten = array( 'pfand_voll_anzahl', 'pfand_voll_netto_soll', 'pfand_voll_brutto_soll'
+                      , 'pfand_leer_anzahl', 'pfand_leer_netto_soll', 'pfand_leer_brutto_soll' );
 foreach( $verpackungen as & $row ) {
   // Anzahlen kommen als Text, "0.0" waere wahr:
   $row['verborgen'] = ( ! $row['aktiv'] and $row['pfand_voll_anzahl'] == 0 and $row['pfand_leer_anzahl'] == 0 );
+  if( ( $nummer = $row['artikelnummer'] ) !== '' ) {
+    isset( $artikel[$nummer] ) or $artikel[$nummer] = array( 'preise' => 0 ) + array_fill_keys( $summenspalten, 0 );
+    foreach( $summenspalten as $s )
+      $artikel[$nummer][$s] += $row[$s];
+    $artikel[$nummer]['preise'] += ( $row['verborgen'] ? 0 : 1 );
+  }
   $row['pos'] = ( $row['verborgen'] ? '' : ++$pos );
   $verborgen += ( $row['verborgen'] ? 1 : 0 );
 }
@@ -266,6 +270,29 @@ foreach( $verpackungen as $row ) {
   $summe_leer_anzahl += $row['pfand_leer_anzahl'];
   $summe_leer_netto += $row['pfand_leer_netto_soll'];
   $summe_leer_brutto += $row['pfand_leer_brutto_soll'];
+}
+
+// Artikel mit mehreren Preisen: Summenzeile, js/pfand_tabelle.js setzt sie unter die Preise des Artikels
+//
+if( ! $abrechnung_id ) {
+  foreach( $artikel as $nummer => $row ) {
+    if( $row['preise'] < 2 )
+      continue;
+    open_tr( 'pfand_artikel', "data-nummer='$nummer' style='display:none;'" );
+      open_td();
+      open_td( 'italic', '', $nummer );
+      open_td( 'italic', "colspan='3'", 'Artikelsummen:' );
+      open_td( 'italic number', '', int_view( $row['pfand_voll_anzahl'] ) );
+      open_td( 'italic number', '', price_view( $row['pfand_voll_netto_soll'] ) );
+      open_td( 'italic number', '', price_view( $row['pfand_voll_brutto_soll'] ) );
+      open_td( 'italic number', '', int_view( $row['pfand_leer_anzahl'] ) );
+      open_td( 'italic number', '', price_view( $row['pfand_leer_netto_soll'] ) );
+      open_td( 'italic number', '', price_view( $row['pfand_leer_brutto_soll'] ) );
+      open_td( 'italic number', '', int_view( $row['pfand_voll_anzahl'] - $row['pfand_leer_anzahl'] ) );
+      open_td( 'italic number', '', price_view( $row['pfand_voll_netto_soll'] + $row['pfand_leer_netto_soll'] ) );
+      open_td( 'italic number', '', price_view( $row['pfand_voll_brutto_soll'] + $row['pfand_leer_brutto_soll'] ) );
+      if( $editable ) open_td();
+  }
 }
 
 // zwischensummen nach MWSt-Saetzen ausgeben (erleichtert Abgleich mit Terra-Rechnungen):

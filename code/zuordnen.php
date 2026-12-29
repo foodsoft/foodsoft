@@ -4146,6 +4146,38 @@ function sql_pfandverpackungen_verwendung( $lieferanten_id ) {
   " ) );
 }
 
+// neue Pfandverpackung ans Ende der Liste:
+//
+function sql_insert_pfandverpackung( $values ) {
+  $id = sql_insert( 'pfandverpackungen', $values );
+  if( $id )
+    sql_update( 'pfandverpackungen', $id, array( 'sort_id' => $id ) );
+  return $id;
+}
+
+// Anzahl der abgerechneten Bestellungen, in denen die Verpackung vorkommt. Wert und MwSt dürfen dann nicht mehr geändert werden,
+// denn die Beträge alter Abrechnungen werden immer daraus berechnet.
+//
+function sql_pfandverpackung_abgerechnet( $verpackung_id ) {
+  return sql_select_single_field( "
+    SELECT COUNT(*) AS anzahl FROM lieferantenpfand
+    JOIN gesamtbestellungen ON gesamtbestellungen.id = lieferantenpfand.bestell_id
+    WHERE lieferantenpfand.verpackung_id = $verpackung_id AND gesamtbestellungen.rechnungsstatus >= ". STATUS_ABGERECHNET
+  , 'anzahl' );
+}
+
+function sql_pfandverpackung_loeschbar( $verpackung_id ) {
+  return ! sql_select_single_field( "SELECT COUNT(*) AS anzahl FROM lieferantenpfand WHERE verpackung_id = $verpackung_id", 'anzahl' );
+}
+
+function sql_delete_pfandverpackung( $verpackung_id ) {
+  $row = sql_select_single_row( "SELECT * FROM pfandverpackungen WHERE id = $verpackung_id" );
+  need( sql_pfandverpackung_loeschbar( $verpackung_id ), 'Die Verpackung wird noch verwendet und kann nicht gelöscht werden!' );
+  fail_if_readonly();
+  doSql( "DELETE FROM pfandverpackungen WHERE id = $verpackung_id" );
+  logger( "Pfandverpackung $verpackung_id gelöscht: {$row['artikelnummer']} {$row['name']}, {$row['wert']}, MwSt {$row['mwst']}" );
+}
+
 // Eigene Reihenfolge der Pfandverpackungen: zuerst $ids, dann alle nicht genannten in bisheriger Reihenfolge
 //
 function sql_pfandverpackungen_reihenfolge( $lieferanten_id, $ids ) {
@@ -4842,6 +4874,7 @@ $foodsoft_get_vars = array(
 , 'state' => 'u'
 , 'transaktion_id' => 'u'
 , 'verpackung_id' => 'u'
+, 'vorgaenger_id' => 'u'
 , 'window' => 'W'
 , 'window_id' => 'w'
 );

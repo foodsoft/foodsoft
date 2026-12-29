@@ -19,6 +19,9 @@
 // Sortiert wird nur die Anzeige, eingetippte Mengen bleiben stehen. Die eigene Reihenfolge (Spalte "Pos.") wird erst mit dem
 // Formular gespeichert, im Feld "reihenfolge" als Liste der IDs. Verwendet von windows/pfandverpackungen.php.
 //
+// Nach Artikelnummer sortiert stehen alle Preise mit derselben Nummer zusammen, darunter seine Summenzeile (tr.pfand_artikel); sonst
+// ist die Summenzeile ausgeblendet.
+//
 // Zeilen: tr.pfand_zeile mit data-id, data-pos (leer: ausgeblendet), data-nummer, data-name, data-wert
 // Kopf: th mit data-sortierung = pos, nummer, name oder wert
 
@@ -42,19 +45,26 @@ var PfandTabelle = (function() {
     if( ! zeilen.length )
       return;
     const koepfe = [].slice.call( o.tabelle.querySelectorAll( 'th[data-sortierung]' ) );
-    const danach = zeilen[ zeilen.length - 1 ].nextSibling;  // Summenzeilen bleiben unten
+    const summen = [].slice.call( o.tabelle.querySelectorAll( 'tr.pfand_artikel' ) );
+    const danach = ( summen.length ? summen : zeilen ).slice( -1 )[0].nextSibling;  // die Gesamtsummen bleiben unten
     const anfang = zeilen.map( z => z.dataset.pos );
     let sortierung = 'nummer';
 
     function zeigen() {
       const eltern = zeilen[0].parentNode;
       let n = 0;
-      zeilen.slice().sort( ordnung[sortierung] ).forEach( function( z ) {
+      const liste = zeilen.slice().sort( ordnung[sortierung] );
+      liste.forEach( function( z ) {
         eltern.insertBefore( z, danach );
         if( ! z.classList.contains( 'pfand_verborgen' ) )
           ++n;
         z.classList.toggle( 'odd', n % 2 === 1 );
         z.classList.toggle( 'even', n % 2 === 0 );
+      } );
+      summen.forEach( function( s ) {
+        const preise = liste.filter( z => z.dataset.nummer === s.dataset.nummer );
+        s.style.display = sortierung === 'nummer' ? '' : 'none';
+        eltern.insertBefore( s, sortierung === 'nummer' ? preise[ preise.length - 1 ].nextSibling : danach );
       } );
       koepfe.forEach( function( k ) {
         k.querySelector( 'span' ).textContent = k.dataset.sortierung === sortierung ? ' ▲' : '';
