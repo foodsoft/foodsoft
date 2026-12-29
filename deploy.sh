@@ -137,6 +137,7 @@ chmod 644 test/hilfen.php
 chmod 644 test/pfand_dubletten_test.php
 chmod 644 test/pfand_preise_test.php
 chmod 644 test/pfand_test.js
+chmod 644 test/preisformular_test.php
 chmod 644 test/rechnungsabgleich_test.js
 chmod 644 test/testdaten.php
 chmod 755 test/umgebung.sh

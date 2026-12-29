@@ -42,6 +42,7 @@ case "${1:-}" in
     docker compose exec -T -w /var/www/html/foodsoft web php test/pfand_dubletten_test.php
     docker compose exec -T -w /var/www/html/foodsoft web php test/gruppenpfand_test.php
     docker compose exec -T -w /var/www/html/foodsoft web php test/pfand_preise_test.php
+    docker compose exec -T -w /var/www/html/foodsoft web php test/preisformular_test.php
     if command -v node >/dev/null; then
       node zauberstab_test.js
       node erechnung_test.js
