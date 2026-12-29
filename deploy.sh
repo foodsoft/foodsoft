@@ -98,6 +98,7 @@ chmod 644 js/terra.js
 chmod 644 js/terra_lesen.js
 chmod 644 js/terra_worker.js
 chmod 644 js/tooltip.js
+chmod 644 js/verteilliste.js
 chmod 644 leitvariable.php
 chmod 644 links_und_parameter
 chmod 755 setup.php
@@ -126,6 +127,7 @@ chmod 644 test/rechnungsuebernahme_test.php
 chmod 644 test/sammelrechnung_test.php
 chmod 644 test/testdaten.php
 chmod 755 test/umgebung.sh
+chmod 644 test/verteilliste_test.js
 chmod 644 test/verteilliste_test.php
 chmod 644 test/zauberstab_test.js
 chmod 644 windows/abrechnung.php

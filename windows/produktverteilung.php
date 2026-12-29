@@ -37,6 +37,23 @@ get_http_var( 'ro', 'u', 0, true );
 if( $ro or $readonly )
   $editable = false;
 
+// ein einzelnes Produkt speichern, ohne die Seite neu zu laden (js/verteilliste.js, Aufruf ueber download=produktverteilung)
+//
+get_http_var( 'action', 'w', '' );
+if( $action === 'produkt_speichern' ) {
+  header( 'Content-Type: application/json' );
+  need( $editable, 'Die Verteilung kann nicht mehr geändert werden.' );
+  need_http_var( 'nur_produkt_id', 'U' );
+  $ergebnis = update_distribution( $bestell_id, $nur_produkt_id );
+  echo json_encode( [
+    'success' => true
+  , 'werte' => (object) $ergebnis['werte']
+  , 'konflikte' => array_map( function( $k ) { return html_entity_decode( $k, ENT_QUOTES, 'UTF-8' ); }, $ergebnis['konflikte'] )
+  , 'next_itan' => get_itan()
+  ] );
+  exit();
+}
+
 setWikiHelpTopic( "foodsoft:verteilung" );
 
 if( $status < STATUS_LIEFERANT ) {
@@ -53,11 +70,14 @@ bestellung_overview( $bestell_id );
 
 // aktionen verarbeiten; hier: liefer/verteilmengen aendern:
 //
-get_http_var( 'action', 'w', '' );
 $editable or $action = '';
 switch( $action ) {
   case 'update_distribution':
-    update_distribution( $bestell_id, $produkt_id );
+    $konflikte = update_distribution( $bestell_id, $produkt_id )['konflikte'];
+    if( $konflikte ) {
+      div_msg( 'warn', 'Nicht gespeichert, weil jemand anderes die Menge inzwischen geändert hat. Bitte prüfen:<ul><li>'
+                       . implode( '</li><li>', $konflikte ) . '</li></ul>' );
+    }
     break;
 }
 
@@ -65,8 +85,11 @@ switch( $action ) {
 // geaendert wurde: sonst wuerden Basarkaeufe und Aenderungen anderer rueckgaengig gemacht, die nach dem Oeffnen der
 // Liste dazugekommen sind.
 //
+// rueckgabe: 'konflikte': Meldungen zu nicht gespeicherten Mengen; 'werte': jetzt gueltiger Wert je geaendertem Feld
+//
 function update_distribution( $bestell_id, $produkt_id ) {
   $konflikte = [];
+  $werte = [];
 
   foreach( sql_bestellung_produkte( [
       'bestell_id' => $bestell_id
@@ -103,8 +126,12 @@ function update_distribution( $bestell_id, $produkt_id ) {
 
     if( $a = $aenderung( "liefermenge_{$bestell_id}_{$produkt_id}" ) ) {
       [ $alt, $neu ] = $a;
-      if( ! $konflikt( 'Liefermenge', $alt, $neu, (float) sprintf( '%d', $produkt['liefermenge'] * $verteilmult ) ) )
+      $liefermenge = $produkt['liefermenge'];
+      if( ! $konflikt( 'Liefermenge', $alt, $neu, (float) sprintf( '%d', $liefermenge * $verteilmult ) ) ) {
         sql_change_liefermenge( $bestell_id, $produkt_id, $neu / $verteilmult );
+        $liefermenge = round( $neu / $verteilmult, 3 );
+      }
+      $werte["liefermenge_{$bestell_id}_{$produkt_id}"] = sprintf( '%d', $liefermenge * $verteilmult );
     }
 
     $gruppen = sql_gruppen( array( 'bestell_id' => $bestell_id, 'produkt_id' => $produkt_id ) );
@@ -136,22 +163,24 @@ function update_distribution( $bestell_id, $produkt_id ) {
         $ist_muell = ( $gruppen_id == sql_muell_id() );
         $aktuell = $mengen ? $mengen[ $ist_muell ? 'muellmenge' : 'verteilmenge' ] * $verteilmult : 0;
         $was = $ist_muell ? 'Müll' : 'Gruppe ' . $gruppen_id % 1000;
-        if( ! $konflikt( $was, $alt, $neu, (float) mult2string( $aktuell ) ) )
+        if( ! $konflikt( $was, $alt, $neu, (float) mult2string( $aktuell ) ) ) {
           sql_change_verteilmenge( $bestell_id, $produkt_id, $gruppen_id, $neu / $verteilmult );
+          // die Datenbank rundet auf drei Nachkommastellen einer V-Einheit:
+          $aktuell = round( $neu / $verteilmult, 3 ) * $verteilmult;
+        }
+        $werte["menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = mult2string( $aktuell );
       }
 
       if( $a = $aenderung( "basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}" ) ) {
         [ $alt, $neu ] = $a;
         // Alte Basarbuchungen bleiben erhalten, buche Differenz zur Anzeige:
         sql_basar2group( $gruppen_id, $produkt_id, $bestell_id, ( $neu - $alt ) / $verteilmult );
+        $werte["basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = mult2string( $neu );
       }
     }
   }
 
-  if( $konflikte ) {
-    div_msg( 'warn', 'Nicht gespeichert, weil jemand anderes die Menge inzwischen geändert hat. Bitte prüfen:<ul><li>'
-                     . implode( '</li><li>', $konflikte ) . '</li></ul>' );
-  }
+  return [ 'konflikte' => $konflikte, 'werte' => $werte ];
 }
 
 medskip();
@@ -175,6 +204,11 @@ if( $editable ) {
       $auswahl[] = array( (int) $gruppe['id'], html_entity_decode( "{$gruppe['gruppennummer']} {$gruppe['name']}", ENT_QUOTES, 'UTF-8' ) );
   }
   open_javascript( 'var verteilliste_gruppen = ' . json_encode( $auswahl, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE ) . ';' );
+  open_tag( 'script', '', "type='text/javascript' src='$foodsoftdir/" . mit_version( 'js/verteilliste.js' ) . "'" );
+  close_tag( 'script' );
+  $url = preg_replace( '/&amp;/', '&', fc_link( 'self', [ 'download' => 'produktverteilung', 'context' => 'action' ] ) );
+  open_javascript( 'verteilliste.start( ' . json_encode( [ 'url' => $url, 'bestell_id' => (int) $bestell_id ], JSON_HEX_TAG ) . ' );' );
+  open_div( 'verteil_stand', "id='verteil_stand'", '' );
   open_form( [ 'attr' => "autocomplete='off' onsubmit='nur_geaenderte_senden( this );'" ], 'action=update_distribution' );
   floating_submission_button();
 }
@@ -182,16 +216,23 @@ if( $editable ) {
 open_table('list');
   distribution_tabellenkopf($status);
 
+  // Reihenfolge haengt nicht von den Mengen ab, sonst wandern Produkte beim Uebertragen gegenueber dem Ausdruck
+  $einzelprodukt_id = $produkt_id;
   foreach( sql_bestellung_produkte( [
       'bestell_id' => $bestell_id
-    , 'produkt_id' => $produkt_id] )
+    , 'produkt_id' => $einzelprodukt_id]
+    , 'produktgruppen.name, produkte.name' )
     as $produkt ) {
     if( $status < STATUS_LIEFERANT) {
       if ( $produkt['gesamtbestellmenge'] < 0.001 )
         continue;
     } else {
-      if( ( $produkt['liefermenge'] < 0.001 ) and ( $produkt['verteilmenge'] < 0.001 ) )
+      if( ( $produkt['liefermenge'] < 0.001 ) and ( $produkt['verteilmenge'] < 0.001 ) and ! ( $editable and $einzelprodukt_id ) ) {
+        // beim Uebertragen vom Zettel bleibt der Platz sichtbar, falls dort noch eine Menge stand
+        if( $editable and $produkt['gesamtbestellmenge'] >= 0.001 )
+          distribution_nicht_geliefert( $bestell_id, $produkt );
         continue;
+      }
     }
 
     $produkt_id = $produkt['produkt_id'];
@@ -203,7 +244,10 @@ open_table('list');
   }
 close_table();
 
-if( $editable )
+if( $editable ) {
   close_form();
+  bigskip();  // unten liegt der Stand ueber der Seite
+  bigskip();
+}
 
 ?>
