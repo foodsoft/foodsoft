@@ -404,15 +404,15 @@ var ERechnung = (function() {
   }
 
   function betrag(x) {
-    return x === null ? '' : x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return x === null ? '' : x.toLocaleString('en-US', { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   function zahl(x) {
-    return x === null ? '' : x.toLocaleString('de-DE', { maximumFractionDigits: 6 });
+    return x === null ? '' : x.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 6 });
   }
 
   function preis(x) {
-    return x === null ? '' : x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+    return x === null ? '' : x.toLocaleString('en-US', { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 6 });
   }
 
   // HTML-Element bauen. Texte werden immer als Text eingesetzt, nie als HTML: Der Inhalt kommt von aussen.
