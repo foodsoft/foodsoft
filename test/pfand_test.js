@@ -80,4 +80,9 @@ const p480 = { nummer: '999480', name: 'IFCO', wert: 3.5, mwst: 19, voll: 4, lee
 const falsch = zuordnen(r.positionen.concat(p480), [ifco], { '999470|3.5|19': '5' });
 gleich('Auswahl wird zur eigenen Menge addiert', falsch.mengen[5], { voll: 5, leer: 2 });
 gleich('fremde Nummer benennt nicht um, „leer“ bleibt', falsch.namen[5], '999480 IFCO leer');
+const zwei = verpackungen.concat({ id: 4, name: '999010 Dublette', wert: 2.4, mwst: 7 }, ifco);
+const erneut = zuordnen(r.positionen.concat(p480), zwei, {}, { 4: { voll: 1, leer: 0 }, 5: { voll: 5, leer: 2 } });
+gleich('schon Gebuchtes löst offene Positionen auf', [erneut.erledigt.map(p => p.ziel.id), erneut.offen.length], [[4, 5], 0]);
+const andereMenge = zuordnen(r.positionen.concat(p480), zwei, {}, { 4: { voll: 2, leer: 0 }, 5: { voll: 4, leer: 2 } });
+gleich('andere Menge löst nichts auf', [andereMenge.erledigt.length, andereMenge.offen.length], [0, 2]);
 process.exit(fehler ? 1 : 0);

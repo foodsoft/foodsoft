@@ -46,11 +46,14 @@ var PfandVorfuellen = (function() {
   // Positionen mehrerer Rechnungen zusammenzaehlen und den Verpackungen zuordnen.
   // positionen: [ { nummer, name, wert, mwst, voll, leer } ], verpackungen: [ { id, name, wert, mwst } ]
   // wahl: { key: 'neu' oder id } fuer Positionen, die sich nicht von selbst zuordnen lassen
+  // vorhanden: { id: { voll, leer } } schon eingetragene Mengen; erklaeren sie eine offene Position genau, gilt sie als zugeordnet
   // Ergebnis: mengen: { id: { voll, leer } }, namen: { id: Bezeichnung laut Rechnung }
+  //           erledigt: [ position mit ziel ], durch vorhandene Mengen erklaert
   //           offen: [ position mit key, grund, moeglich (Verpackungen mit gleichem Wert), wahl ]
-  function zuordnen( positionen, verpackungen, wahl ) {
-    const summen = {}, mengen = {}, namen = {}, offen = [];
+  function zuordnen( positionen, verpackungen, wahl, vorhanden ) {
+    const summen = {}, mengen = {}, namen = {}, offen = [], erledigt = [], unklar = [];
     wahl = wahl || {};
+    vorhanden = vorhanden || {};
     positionen.forEach( function( p ) {
       const key = [ p.nummer, p.wert, p.mwst ].join( '|' );
       if( ! summen[key] )
@@ -66,6 +69,12 @@ var PfandVorfuellen = (function() {
       if( nr === null || nr === p.nummer )
         namen[v.id] = rechnungsname( p, v.name );
     }
+    // Steht bei v genau das, was dort schon zugeordnet ist, plus diese Position?
+    function schonGebucht( p, v ) {
+      const alt = vorhanden[v.id], m = mengen[v.id] || { voll: 0, leer: 0 };
+      return alt && alt.voll === m.voll + p.voll && alt.leer === m.leer + p.leer;
+    }
+    // erst alles Eindeutige, denn davon haengt ab, was von den vorhandenen Mengen uebrig bleibt
     Object.keys( summen ).sort().forEach( function( key ) {
       const p = summen[key];
       const bekannt = verpackungen.filter( v => nummerAusName( v.name ) === p.nummer );
@@ -76,11 +85,25 @@ var PfandVorfuellen = (function() {
         buchen( p, passend[0] );
         return;
       }
+      unklar.push( { p: p, bekannt: bekannt, wertgleich: wertgleich, passend: passend, ganz: ganz } );
+    } );
+    unklar.forEach( function( u ) {
+      const p = u.p, key = p.key, bekannt = u.bekannt, wertgleich = u.wertgleich, passend = u.passend, ganz = u.ganz;
       // zur Auswahl: gleiche Nummer, dann ohne Nummer, dann andere
       const ohneNummer = wertgleich.filter( v => nummerAusName( v.name ) === null && ! /^\s*DUBLETTE/i.test( v.name ) );
       const andere = wertgleich.filter( v => nummerAusName( v.name ) !== null && nummerAusName( v.name ) !== p.nummer );
       p.moeglich = ganz ? passend.concat( ohneNummer, andere ) : [];
       p.neuMoeglich = ganz && ! passend.length;
+      if( ! ( key in wahl ) ) {
+        const gleicheNummer = passend.filter( v => schonGebucht( p, v ) );
+        const gebucht = gleicheNummer.length ? gleicheNummer : p.moeglich.filter( v => schonGebucht( p, v ) );
+        if( gebucht.length === 1 ) {
+          p.ziel = gebucht[0];
+          buchen( p, p.ziel );
+          erledigt.push( p );
+          return;
+        }
+      }
       if( ! ganz )
         p.grund = 'keine ganze Anzahl';
       else if( passend.length )
@@ -97,7 +120,7 @@ var PfandVorfuellen = (function() {
         buchen( p, ziel[0] );
       offen.push( p );
     } );
-    return { mengen: mengen, namen: namen, offen: offen };
+    return { mengen: mengen, namen: namen, offen: offen, erledigt: erledigt };
   }
 
   function knoten( name, klasse, inhalt ) {
@@ -267,18 +290,22 @@ var PfandVorfuellen = (function() {
       const nummern = Object.keys( rechnungen );
       let positionen = [];
       nummern.forEach( nr => { positionen = positionen.concat( rechnungen[nr].positionen ); } );
-      const z = zuordnen( positionen, o.verpackungen, wahl );
+      // was von einer vorher gelesenen Rechnung stammt und nicht geaendert wurde, darf ersetzt werden:
+      const vonHier = v => [ 'voll', 'leer' ].every( art => vorgefuellt[ feld( art, v.id ).name ] === feld( art, v.id ).value );
+      const vorhanden = {};
+      o.verpackungen.forEach( function( v ) {
+        vorhanden[v.id] = vonHier( v ) ? { voll: 0, leer: 0 } : { voll: anzahl( feld( 'voll', v.id ) ), leer: anzahl( feld( 'leer', v.id ) ) };
+      } );
+      const z = zuordnen( positionen, o.verpackungen, wahl, vorhanden );
       neue = z.offen.filter( p => p.wahl === 'neu' );
       const konflikte = [], zusaetzlich = [];
       let eingetragen = 0;
       o.verpackungen.forEach( function( v ) {
         const felder = [ feld( 'voll', v.id ), feld( 'leer', v.id ) ];
-        // was von einer vorher gelesenen Rechnung stammt und nicht geaendert wurde, darf ersetzt werden:
-        const vonHier = felder.every( f => vorgefuellt[f.name] === f.value );
-        const alt = vonHier ? [ 0, 0 ] : felder.map( f => anzahl( f ) );
+        const alt = [ vorhanden[v.id].voll, vorhanden[v.id].leer ];
         const m = z.mengen[v.id];
         if( ! m ) {
-          if( vonHier )
+          if( vonHier( v ) )
             felder.forEach( function( f ) {  // Auswahl wurde zurueckgenommen
               f.value = f.defaultValue;
               f.classList.remove( 'vorgefuellt' );
@@ -314,6 +341,10 @@ var PfandVorfuellen = (function() {
       const umbenannt = namenZeigen( z.namen );
       if( eingetragen || umbenannt || neue.length )
         on_change( o.form_id );
+      z.erledigt.forEach( function( p ) {
+        o.ausgabe.appendChild( knoten( 'div', '', 'Schon eingetragen: ' + p.nummer + ' ' + p.name + ' zu ' + euro( p.wert ) + ' € (geliefert ' + p.voll
+          + ', gutgeschrieben ' + p.leer + ') bei „' + p.ziel.name + '“.' ) );
+      } );
       if( z.offen.length ) {
         o.ausgabe.appendChild( knoten( 'h4', '', 'Nicht von selbst zuzuordnen, bitte wählen' ) );
         o.ausgabe.appendChild( tabelle( [ 'Bezeichnung', 'Wert', 'MwSt', 'geliefert', 'gutgeschrieben', 'Grund', 'Zuordnung' ]
