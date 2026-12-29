@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-// rechnungsabgleich.js --- Rechnung des Lieferanten mit den Liefermengen und Preisen der Foodsoft vergleichen, nur lesend
+// rechnungsabgleich.js --- Rechnung des Lieferanten mit den Liefermengen und Preisen der Foodsoft vergleichen, auf Knopfdruck Werte uebernehmen
 //
 // Laeuft vollstaendig im Browser, die Datei wird nicht uebertragen. Verwendet von windows/rechnungsabgleich.php.
 // Liest E-Rechnungen (js/erechnung.js) und Terra-Rechnungen als PDF (js/terra_lesen.js). Der Browser-Tab merkt sich die
@@ -56,8 +56,8 @@ var Rechnungsabgleich = (function() {
 
   // Rechnungspositionen den Produkten zuordnen und vergleichen.
   // positionen: [ { nummer, name, menge, einheit, preis, summe, mwst, bemerkung, lieferschein } ]
-  // produkte: je Bestellung und Produkt { id, bestell_id, nummer, bestellnummer, name, menge (in Liefereinheiten), preis (netto je
-  //   Liefereinheit), mwst, einheit ('g', 'ml', 'ST', ...), mass (z. B. 500 bei 500 g), anzeige ('500 g'), lv_faktor }
+  // produkte: je Bestellung und Produkt { id, bestell_id, nummer, bestellnummer, name, menge und verteilt (in Liefereinheiten),
+  //   preis (netto je Liefereinheit), mwst, einheit ('g', 'ml', 'ST', ...), mass (z. B. 500 bei 500 g), anzeige ('500 g'), lv_faktor }
   // Ergebnis: { zeilen, netto: [ foodsoft, rechnung ], brutto: [ foodsoft, rechnung ], anzahl, zugeordnet }
   function vergleichen( positionen, produkte ) {
     const gruppen = new Map(), nachBestellnummer = {}, nachName = {};
@@ -135,6 +135,8 @@ var Rechnungsabgleich = (function() {
     , menge: [ null, null ], preis: [ [], [] ], netto: [ 0, 0 ]
     , abweichend: { menge: false, preis: false, mwst: false }
     , gruende: [], bemerkungen: []
+    , aktionen: []      // zum Uebernehmen: { art, bestell_id, produkt_id, wert, alt, text }, nur wenn eindeutig
+    , fehlt: false      // geliefert, aber nicht berechnet: entweder doch nicht gekommen oder vom Lieferanten vergessen
     , preisFalsch: []   // Bestellungen, deren Preis nicht auf der Rechnung steht
     };
     const preisDazu = ( liste, x ) => { if( ! liste.some( y => Math.abs( x - y ) < 0.00005 ) ) liste.push( x ); };
@@ -158,6 +160,8 @@ var Rechnungsabgleich = (function() {
     } );
     z.differenz = z.netto[1] - z.netto[0];
 
+    const aktion = ( art, p, wert, alt, text ) => z.aktionen.push(
+      { art: art, bestell_id: p.bestell_id, produkt_id: p.id, wert: wert, alt: alt, text: text } );
     const berechnet = g.positionen.some( p => p.menge );
     if( ! erstes ) {
       if( berechnet )
@@ -165,9 +169,13 @@ var Rechnungsabgleich = (function() {
       // weder bestellt noch geliefert: nichts zu tun
     } else if( ! position ) {
       z.gruende.push( 'nicht auf der Rechnung' );
+      z.fehlt = true;
     } else if( ! berechnet ) {
-      if( geliefert.length )
+      if( geliefert.length ) {
         z.gruende.push( 'nicht geliefert' );
+        if( geliefert.length === 1 )
+          aktion( 'null', erstes, 0, erstes.menge, 'auf 0 setzen' );
+      }
     } else {
       // Wiegeware: die Foodsoft rundet auf 3 Stellen in Verteileinheiten
       z.abweichend.menge = Math.abs( z.menge[0] - z.menge[1] ) > 0.0025;
@@ -178,7 +186,16 @@ var Rechnungsabgleich = (function() {
         const faktor = p.einheit === erstes.einheit ? p.mass / erstes.mass : 1;
         if( fehlt( [ p.preis / faktor ], z.preis[1] ) )
           z.preisFalsch.push( p.bestell_id );
+        else
+          return;
+        if( ! fremd && z.preis[1].length === 1 && z.preis[1][0] > 0 ) {
+          const wert = runde( z.preis[1][0] * faktor, 4 );
+          aktion( 'preis', p, wert, p.preis, 'Preis ' + preisText( wert ) + ' übernehmen' );
+        }
       } );
+      // sind mehrere Bestellungen zusammengefasst, ist sonst unklar, welche Menge falsch ist:
+      if( z.abweichend.menge && ! fremd && z.menge[1] > 0 && ( geliefert.length === 1 || g.produkte.length === 1 ) )
+        aktion( 'menge', erstes, runde( z.menge[1], 6 ), erstes.menge, 'Menge ' + zahl( z.menge[1] ) + ' übernehmen' );
       if( fremd && ( z.abweichend.menge || z.abweichend.preis ) )
         z.gruende.push( 'andere Einheit: Rechnung in ' + einheitText( position.einheit ) + ', Foodsoft in ' + erstes.anzeige
                         + ( Math.abs( z.differenz ) < 0.015 ? ', gleicher Betrag' : '' ) );
@@ -201,6 +218,30 @@ var Rechnungsabgleich = (function() {
     }
     z.gleich = ! z.gruende.length;
     return z;
+  }
+
+  // Nachricht an den Lieferanten zu den ausgewaehlten Zeilen
+  function rueckfrage( rechnungen, zeilen ) {
+    const menge = ( x, z ) => /^1 /.test( z.einheit ) ? zahl( x ) + z.einheit.slice( 1 ) : zahl( x ) + ( /^\d/.test( z.einheit ) ? ' × ' : ' ' ) + z.einheit;
+    return 'Hallo,\n\nbeim Prüfen der Rechnung ' + rechnungen + ' sind uns Abweichungen aufgefallen:\n\n'
+      + zeilen.map( function( z ) {
+        const teile = [];
+        if( z.fehlt )
+          teile.push( menge( z.menge[0], z ) + ' erhalten, aber nicht berechnet' );
+        else if( ! z.produkte.length )
+          teile.push( menge( z.menge[1], z ) + ' berechnet, von uns aber nicht bestellt' );
+        else {
+          if( Math.abs( z.menge[0] - z.menge[1] ) > 0.0025 )
+            teile.push( menge( z.menge[0], z ) + ' erhalten, ' + menge( z.menge[1], z ) + ' berechnet' );
+          if( z.abweichend.preis )
+            teile.push( 'Preis je ' + z.einheit + ' ' + z.preis[1].map( preisText ).join( ' / ' ) + ' €, erwartet '
+                        + z.preis[0].map( preisText ).join( ' / ' ) + ' €' );
+          if( z.abweichend.mwst || ! teile.length )
+            teile.push( z.gruende.join( '; ' ) );
+        }
+        return '- ' + ( z.rechnungsname || z.name ) + ': ' + teile.join( '; ' );
+      } ).join( '\n' )
+      + '\n\nKönnt ihr das bitte prüfen und uns bei Bedarf eine korrigierte Rechnung schicken?\n\nViele Grüße\n';
   }
 
   const schein = p => ( p.rechnung || '' ) + '|' + p.lieferschein;
@@ -289,10 +330,14 @@ var Rechnungsabgleich = (function() {
     let rechnungen = {};      // nach Rechnungsnummer
     let ausgewaehlt = null;   // Lieferscheine, null: Vorauswahl
     let alleZeigen = false;
+    let nachfragen = {};      // Zeile -> ja/nein, sonst: ja bei nicht berechneten Produkten
+    const zeilenname = z => z.nummer + '|' + z.name;
+    const wirdGefragt = z => ! z.gleich && ( zeilenname( z ) in nachfragen ? nachfragen[ zeilenname( z ) ] : z.fehlt );
 
     function merken() {
       try {
-        sessionStorage.setItem( merkname, JSON.stringify( { rechnungen: rechnungen, ausgewaehlt: ausgewaehlt, alleZeigen: alleZeigen } ) );
+        sessionStorage.setItem( merkname, JSON.stringify( { rechnungen: rechnungen, ausgewaehlt: ausgewaehlt, alleZeigen: alleZeigen
+        , nachfragen: nachfragen } ) );
       } catch( e ) { /* dann eben beim naechsten Mal neu auswaehlen */ }
     }
 
@@ -337,11 +382,36 @@ var Rechnungsabgleich = (function() {
       return td;
     }
 
+    function uebernehmen( a ) {
+      const unsicher = Object.keys( rechnungen ).some( nr => rechnungen[nr].hinweise.length );
+      if( a.art === 'null' && ! confirm( 'Nicht geliefert: Liefermenge und alle Zuteilungen an Gruppen auf 0 setzen?' ) )
+        return;
+      if( unsicher && ! confirm( 'Die Rechnung geht beim Nachrechnen nicht auf, vielleicht wurde sie falsch gelesen. Trotzdem übernehmen?' ) )
+        return;
+      const f = document.getElementById( 'form_' + o.form_id );
+      [ 'art', 'bestell_id', 'produkt_id', 'wert', 'alt' ].forEach( name => { f.elements[name].value = a[name]; } );
+      submit_form( o.form_id );
+    }
+
+    function rueckfrageZeigen( v ) {
+      const zeilen = v.zeilen.filter( wirdGefragt );
+      if( ! zeilen.length )
+        return;
+      const text = knoten( 'textarea' );
+      text.rows = zeilen.length + 9;
+      text.value = rueckfrage( Object.keys( rechnungen ).map( nr => nr + ' vom ' + rechnungen[nr].datum ).join( ' und ' ), zeilen );
+      const kopieren = knopf( 'Text kopieren', function() {
+        text.select();
+        document.execCommand( 'copy' );
+      } );
+      o.ausgabe.appendChild( knoten( 'div', '', [ 'Rückfrage an den Lieferanten, zu den angekreuzten Zeilen:', kopieren, text ] ) );
+    }
+
     function tabelle( v, zusatz ) {
       const abweichungen = v.zeilen.filter( z => ! z.gleich );
       const t = knoten( 'table', 'list', reihe( 'th', [
         [ 'Art.-Nr.' ], [ 'Produkt' ], [ 'Menge Foodsoft' ], [ 'Menge Rechnung' ], [ 'Einheit' ], [ 'Preis Foodsoft' ]
-      , [ 'Preis Rechnung' ], [ 'Differenz netto' ], [ 'Abweichung' ]
+      , [ 'Preis Rechnung' ], [ 'Differenz netto' ], [ 'Abweichung' ], [ 'Nachfragen' ]
       ] ) );
       let summe = 0;
       ( alleZeigen ? v.zeilen : abweichungen ).forEach( function( z ) {
@@ -360,11 +430,23 @@ var Rechnungsabgleich = (function() {
         const grund = tr.appendChild( knoten( 'td', '', z.gruende.join( '; ' ) ) );
         if( ! z.gleich )
           z.bemerkungen.forEach( b => { grund.appendChild( knoten( 'div', 'small', 'Rechnung: ' + b ) ); } );
+        if( o.form_id )
+          z.aktionen.forEach( function( a ) {
+            const bestellung = z.produkte.length > 1 ? o.bestellungen[ a.bestell_id ] + ': ' : '';
+            grund.appendChild( knopf( bestellung + a.text, () => uebernehmen( a ) ) );
+          } );
+        if( z.fehlt )
+          grund.appendChild( knoten( 'div', 'small', 'Doch nicht gekommen? Dann im Lieferschein auf 0 setzen, sonst nachfragen.' ) );
+        tr.appendChild( knoten( 'td', 'center', z.gleich ? '' : haken( '', wirdGefragt( z ), function( an ) {
+          nachfragen[ zeilenname( z ) ] = an;
+          merken();
+          zeigen();
+        } ) ) );
         t.appendChild( tr );
       } );
       abweichungen.forEach( z => { summe += z.differenz; } );
       const fuss = function( text, wert ) {
-        const tr = reihe( 'td', [ [ text, 'right', 7 ], [ mitZeichen( wert ), 'number' ], [ '' ] ] );
+        const tr = reihe( 'td', [ [ text, 'right', 7 ], [ mitZeichen( wert ), 'number' ], [ '', '', 2 ] ] );
         tr.className = 'summe';
         t.appendChild( tr );
       };
@@ -396,10 +478,11 @@ var Rechnungsabgleich = (function() {
       const abweichungen = v.zeilen.filter( z => ! z.gleich ).length;
 
       const kopf = o.ausgabe.appendChild( knoten( 'div', '', nummern.map( nr => 'Rechnung ' + nr + ' vom ' + rechnungen[nr].datum ).join( ', ' ) + ' ' ) );
-      kopf.appendChild( knopf( 'Neu vergleichen', () => location.reload() ) ).title = 'nach Korrekturen in der Foodsoft';
+      kopf.appendChild( knopf( 'Neu vergleichen', () => { location.href = location.href; } ) ).title = 'nach Korrekturen in der Foodsoft';
       kopf.appendChild( knopf( 'Rechnung entfernen', function() {
         rechnungen = {};
         ausgewaehlt = null;
+        nachfragen = {};
         merken();
         zeigen();
       } ) );
@@ -451,6 +534,13 @@ var Rechnungsabgleich = (function() {
       } ) );
       if( abweichungen || alleZeigen || zusatz )
         o.ausgabe.appendChild( tabelle( v, zusatz ) );
+      rueckfrageZeigen( v );
+
+      const zuviel = o.produkte.filter( p => ( p.verteilt - p.menge ) * p.lv_faktor > 0.01 );
+      if( zuviel.length )
+        o.ausgabe.appendChild( knoten( 'div', 'warn', [ 'Mehr verteilt als geliefert, bitte in der Verteilliste prüfen:'
+        , knoten( 'ul', '', zuviel.map( p => knoten( 'li', '', p.name + ': verteilt ' + zahl( p.verteilt ) + ', geliefert '
+                                                     + zahl( p.menge ) + ' × ' + p.anzeige ) ) ) ] ) );
     }
 
     async function lesen( datei ) {
@@ -490,13 +580,14 @@ var Rechnungsabgleich = (function() {
         rechnungen = alt.rechnungen;
         ausgewaehlt = alt.ausgewaehlt;
         alleZeigen = alt.alleZeigen;
+        nachfragen = alt.nachfragen || {};
       }
     } catch( e ) { /* unlesbar: von vorn */ }
     zeigen();
   }
 
   return { starten: starten, vergleichen: vergleichen, passendeLieferscheine: passendeLieferscheine
-         , ausERechnung: ausERechnung, ausTerra: ausTerra };
+         , rueckfrage: rueckfrage, ausERechnung: ausERechnung, ausTerra: ausTerra };
 })();
 
 if( typeof module !== 'undefined' )

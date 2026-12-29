@@ -17,7 +17,7 @@
 // rechnungsabgleich_test.js --- prueft js/rechnungsabgleich.js und Terra.waren() in Node, mit erfundenen Rechnungen
 
 const Terra = require('../js/terra.js');
-const { vergleichen, passendeLieferscheine, ausTerra, ausERechnung } = require('../js/rechnungsabgleich.js');
+const { vergleichen, passendeLieferscheine, rueckfrage, ausTerra, ausERechnung } = require('../js/rechnungsabgleich.js');
 
 let fehler = 0;
 function gleich(was, ist, soll) {
@@ -96,6 +96,21 @@ gleich('zwei Bestellungen: nur die mit falschem Preis', [verschieden.gruende, ve
 const zwei = [position('1', 'A', 2, 'EA', 1, { lieferschein: 'L1' }), position('1', 'A', 3, 'EA', 1, { lieferschein: 'L2' })];
 gleich('passender Lieferschein', passendeLieferscheine(zwei, [produkt('1', 'A', 3, 1)]), ['|L2']);
 gleich('beide Lieferscheine', passendeLieferscheine(zwei, [produkt('1', 'A', 5, 1)]), ['|L1', '|L2']);
+
+const aktionen = (po, pr) => vergleichen([].concat(po), [].concat(pr)).zeilen[0].aktionen.map(a => [a.art, a.bestell_id, a.wert, a.alt]);
+gleich('Übernahme: Preis und Menge, umgerechnet auf 500 g'
+  , aktionen(position('1', 'A', 1.5, 'KG', 4), produkt('1', 'A', 2, 1.5, { einheit: 'g', mass: 500, anzeige: '500 g' })), [['preis', 1, 2, 1.5], ['menge', 1, 3, 2]]);
+gleich('Übernahme: nicht geliefert', aktionen(position('1', 'A', 0, 'EA', 4), produkt('1', 'A', 2, 4)), [['null', 1, 0, 2]]);
+gleich('nicht berechnet: keine Übernahme', vergleichen([], [produkt('1', 'A', 2, 4)]).zeilen.map(z => [z.fehlt, z.aktionen]), [[true, []]]);
+gleich('andere Einheit: keine Übernahme', aktionen(position('1', 'A', 2, 'KG', 10), produkt('1', 'A', 4, 4)), []);
+gleich('zwei Preise auf der Rechnung: keine Übernahme'
+  , aktionen([position('1', 'A', 1, 'EA', 1), position('1', 'A', 1, 'EA', 2)], produkt('1', 'A', 2, 3)), []);
+gleich('zwei Bestellungen: Preis nur für die falsche, Menge gar nicht', aktionen(position('1', 'A', 7, 'EA', 2.62)
+  , [produkt('1', 'A', 2, 2.62, { bestell_id: 12 }), produkt('1', 'A', 4, 2.66, { bestell_id: 16 })]), [['preis', 16, 2.62, 2.66]]);
+gleich('Rückfrage', rueckfrage('R1', vergleichen([position('1', 'Kohl', 5.5, 'KG', 2.45)]
+  , [produkt('1', 'Spitzkohl', 6, 2.1, kg), produkt('2', 'Wirsing', 1, 2.89, kg)]).zeilen).split('\n').filter(x => x.startsWith('-')), [
+  '- Kohl: 6 kg erhalten, 5.5 kg berechnet; Preis je 1 kg 2.45 €, erwartet 2.10 €', '- Wirsing: 1 kg erhalten, aber nicht berechnet'
+]);
 
 const rechnung = {
   art: 'Rechnung', nummer: 'R1', datum: '02.01.2026', zuschlaege: [{ istZuschlag: false, betrag: 1.5 }]
