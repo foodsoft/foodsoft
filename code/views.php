@@ -2147,6 +2147,7 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
       , 'einheit' => $verteileinheit
       , 'muell_id' => (int) $muell_id
       , 'basar_id' => (int) $basar_id
+      , 'basar_bestellt' => round( $basar_festmenge, 3 )
       , 'form_id' => $form_id
       ), JSON_HEX_TAG ) . ' );';
   }

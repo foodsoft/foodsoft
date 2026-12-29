@@ -218,6 +218,11 @@ open_table('list');
 
   // Reihenfolge haengt nicht von den Mengen ab, sonst wandern Produkte beim Uebertragen gegenueber dem Ausdruck
   $einzelprodukt_id = $produkt_id;
+  $einmal_zugeteilt = array();
+  if( $editable ) {
+    foreach( sql_bestellzuordnungen( array( 'bestell_id' => $bestell_id, 'art' => BESTELLZUORDNUNG_ART_ZUTEILUNGEN ) ) as $zuteilung )
+      $einmal_zugeteilt[ $zuteilung['produkt_id'] ] = true;
+  }
   foreach( sql_bestellung_produkte( [
       'bestell_id' => $bestell_id
     , 'produkt_id' => $einzelprodukt_id]
@@ -228,8 +233,8 @@ open_table('list');
         continue;
     } else {
       if( ( $produkt['liefermenge'] < 0.001 ) and ( $produkt['verteilmenge'] < 0.001 ) and ! ( $editable and $einzelprodukt_id ) ) {
-        // beim Uebertragen vom Zettel bleibt der Platz sichtbar, falls dort noch eine Menge stand
-        if( $editable and $produkt['gesamtbestellmenge'] >= 0.001 )
+        // stand das Produkt mit einer Menge auf dem Zettel, bleibt beim Uebertragen sein Platz sichtbar
+        if( isset( $einmal_zugeteilt[ $produkt['produkt_id'] ] ) )
           distribution_nicht_geliefert( $bestell_id, $produkt );
         continue;
       }

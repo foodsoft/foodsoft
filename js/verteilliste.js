@@ -41,15 +41,25 @@ function verteilmenge_auffaellig( menge, erwartet ) {
   return erwartet > 0 && menge != 0 && ( menge < erwartet * 0.5 || menge > erwartet * 1.5 );
 }
 
-// Text zur Summenkontrolle; rest: Liefermenge minus Zuteilungen, Muell und Basarkaeufe
-function verteilrest_text( rest, liefermenge, basarkaeufe, einheit ) {
+// Wie viel vom Rest hat der Basar selbst bestellt? Das ist kein Ueberschuss und wird nicht verteilt oder weggeworfen.
+function verteilrest_basar( rest, basar_bestellt, basarkaeufe ) {
+  return Math.min( Math.max( 0, basar_bestellt - basarkaeufe ), Math.max( 0, rest ) );
+}
+
+// Text zur Summenkontrolle; rest: Liefermenge minus Zuteilungen, Muell und Basarkaeufe; fuer_basar: siehe oben
+function verteilrest_text( rest, liefermenge, basarkaeufe, einheit, fuer_basar ) {
   var zahl = function( x ) { return String( Math.round( x * 1000 ) / 1000 ); };
+  var davor = '';
+  if( fuer_basar > 0 ) {
+    davor = zahl( fuer_basar ) + ' ' + einheit + ' für den Basar (hat bestellt). ';
+    rest -= fuer_basar;
+  }
   if( Math.abs( rest ) < 0.0005 )
-    return 'Summe stimmt.';
+    return davor + 'Summe stimmt.';
   var prozent = liefermenge > 0 ? ' (' + ( Math.abs( rest ) / liefermenge * 100 ).toFixed( 1 ) + ' %)' : '';
   var menge = zahl( Math.abs( rest ) ) + ' ' + einheit + prozent;
   if( rest > 0 )
-    return menge + ' übrig, bleibt im Basar.';
+    return davor + menge + ' übrig, bleibt im Basar.';
   return menge + ' mehr verteilt als geliefert' + ( basarkaeufe > 0
     ? '. Darin ' + zahl( basarkaeufe ) + ' ' + einheit + ' schon im Basar gekauft.' : '.' );
 }
@@ -251,11 +261,13 @@ var verteilliste = {
     var r = p.rechner;
     var rest = Math.round( r.mBazaarRestValue * 1000 ) / 1000;
     var summe = this.summe( r.mGroupValues );
-    p.rest = rest;
+    var kaeufe = this.basarkaeufe( p );
+    p.fuer_basar = isNaN( rest ) ? 0 : verteilrest_basar( rest, p.basar_bestellt, kaeufe );
+    p.rest = rest - p.fuer_basar;
     p.text.textContent = ( p.hinweis ? p.hinweis + ' ' : '' )
-      + ( isNaN( rest ) ? 'Eine Menge ist leer oder keine Zahl.' : verteilrest_text( rest, r.mTotal, this.basarkaeufe( p ), p.einheit ) );
+      + ( isNaN( rest ) ? 'Eine Menge ist leer oder keine Zahl.' : verteilrest_text( rest, r.mTotal, kaeufe, p.einheit, p.fuer_basar ) );
     p.text.className = rest < 0 ? 'verteil_zuviel' : '';
-    var offen = Math.abs( rest ) >= 0.0005; // bei NaN falsch
+    var offen = Math.abs( p.rest ) >= 0.0005; // bei NaN falsch
     p.glatt_knopf.style.display = offen && summe > 0 ? '' : 'none';
     p.muell_knopf.style.display = offen ? '' : 'none';
     p.muell_knopf.textContent = rest > 0 ? 'Rest auf Müll' : 'Als negativer Müll';
@@ -267,9 +279,10 @@ var verteilliste = {
 
   // Vorschlag des Zauberstabs; uebernommen wird er erst mit dessen Knopf "OK"
   glattziehen: function( p ) {
+    var ziel = Math.round( ( this.basarkaeufe( p ) + p.fuer_basar ) * 1000 ) / 1000;
     p.rechner.initUi();
-    // was schon im Basar gekauft wurde, muss dort auch bleiben:
-    document.getElementById( 'magic_' + p.schluessel + '_' + p.basar_id ).value = String( this.basarkaeufe( p ) );
+    // im Basar bleibt, was dort schon gekauft wurde und was er selbst bestellt hat:
+    document.getElementById( 'magic_' + p.schluessel + '_' + p.basar_id ).value = String( ziel );
     p.rechner.updateUi();
     document.getElementById( 'magic_' + p.schluessel + '_apply' ).getElementsByTagName( 'a' )[0].focus();
   },
