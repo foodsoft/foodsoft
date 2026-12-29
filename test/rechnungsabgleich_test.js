@@ -89,6 +89,10 @@ gleich('zwei Zeilen, zwei Bestellungen zusammengezählt'
 gleich('ohne Artikelnummer über den Namen', eine(position('7', 'Rote  Bete', 2, 'EA', 1), produkt('', 'Rote Bete', 2, 1)), ['']);
 gleich('ohne Artikelnummer über die Bestellnummer', eine(position('7', 'X', 2, 'EA', 1), produkt('', 'Y', 2, 1, { bestellnummer: '7' })), ['']);
 
+const verschieden = vergleichen([position('1', 'A', 2, 'EA', 2.62), position('1', 'A', 4, 'EA', 2.62)]
+  , [produkt('1', 'A', 2, 2.62, { bestell_id: 12 }), produkt('1', 'A', 4, 2.66, { bestell_id: 16 })]).zeilen[0];
+gleich('zwei Bestellungen: nur die mit falschem Preis', [verschieden.gruende, verschieden.preisFalsch], [['Preis'], [16]]);
+
 const zwei = [position('1', 'A', 2, 'EA', 1, { lieferschein: 'L1' }), position('1', 'A', 3, 'EA', 1, { lieferschein: 'L2' })];
 gleich('passender Lieferschein', passendeLieferscheine(zwei, [produkt('1', 'A', 3, 1)]), ['|L2']);
 gleich('beide Lieferscheine', passendeLieferscheine(zwei, [produkt('1', 'A', 5, 1)]), ['|L1', '|L2']);
