@@ -101,7 +101,9 @@ const aktionen = (po, pr) => vergleichen([].concat(po), [].concat(pr)).zeilen[0]
 gleich('Übernahme: Preis und Menge, umgerechnet auf 500 g'
   , aktionen(position('1', 'A', 1.5, 'KG', 4), produkt('1', 'A', 2, 1.5, { einheit: 'g', mass: 500, anzeige: '500 g' })), [['preis', 1, 2, 1.5], ['menge', 1, 3, 2]]);
 gleich('Übernahme: nicht geliefert', aktionen(position('1', 'A', 0, 'EA', 4), produkt('1', 'A', 2, 4)), [['null', 1, 0, 2]]);
-gleich('nicht berechnet: keine Übernahme', vergleichen([], [produkt('1', 'A', 2, 4)]).zeilen.map(z => [z.fehlt, z.aktionen]), [[true, []]]);
+gleich('nicht berechnet: auf 0 nur mit Rückfrage', vergleichen([], [produkt('1', 'A', 2, 4)]).zeilen.map(z => [z.fehlt, z.aktionen.length, z.aktionen[0].art, !!z.aktionen[0].frage]), [[true, 1, 'null', true]]);
+gleich('nicht berechnet, zwei Bestellungen: je ein Knopf, nur wo geliefert', vergleichen([], [produkt('1', 'A', 2, 4), produkt('1', 'A', 3, 4, { bestell_id: 2 }), produkt('1', 'A', 0, 4, { bestell_id: 3 })])
+  .zeilen[0].aktionen.map(a => [a.bestell_id, a.alt]), [[1, 2], [2, 3]]);
 gleich('andere Einheit: keine Übernahme', aktionen(position('1', 'A', 2, 'KG', 10), produkt('1', 'A', 4, 4)), []);
 gleich('zwei Preise auf der Rechnung: keine Übernahme'
   , aktionen([position('1', 'A', 1, 'EA', 1), position('1', 'A', 1, 'EA', 2)], produkt('1', 'A', 2, 3)), []);

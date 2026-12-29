@@ -175,7 +175,8 @@ if( $ausgeborgt ) {
         open_th( '', '', 'nach dieser Lieferung' );
   foreach( $ausgeborgt as $p ) {
     open_tr();
-      open_td( '', '', fc_link( 'produktpreise', array( 'produkt_id' => $p['produkt_id'], 'text' => $p['name'], 'class' => 'href' ) ) );
+      open_td( '', '', fc_link( 'produktpreise', array(
+        'produkt_id' => $p['produkt_id'], 'bestell_id' => $p['bestell_id'], 'text' => $p['name'], 'class' => 'href' ) ) );
       open_td( 'number', '', $p['artikelnummer'] );
       open_td( 'number', '', $p['bestellnummer'] );
       if( $editable ) {

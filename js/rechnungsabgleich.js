@@ -186,11 +186,15 @@ var Rechnungsabgleich = (function() {
     } else if( ! position ) {
       z.gruende.push( 'nicht auf der Rechnung' );
       z.fehlt = true;
+      geliefert.forEach( function( p ) {
+        aktion( 'null', p, 0, p.menge, 'doch nicht gekommen, auf 0 setzen' );
+        z.aktionen[ z.aktionen.length - 1 ].frage = p.name + ' steht nicht auf der Rechnung. Lieferanten vergessen auch mal etwas.\n\n'
+          + 'Ist es wirklich nicht gekommen? Dann Liefermenge und alle Zuteilungen an Gruppen auf 0 setzen.';
+      } );
     } else if( ! berechnet ) {
       if( geliefert.length ) {
         z.gruende.push( 'nicht geliefert' );
-        if( geliefert.length === 1 )
-          aktion( 'null', erstes, 0, erstes.menge, 'auf 0 setzen' );
+        geliefert.forEach( p => { aktion( 'null', p, 0, p.menge, 'auf 0 setzen' ); } );
       }
     } else {
       // Wiegeware: die Foodsoft rundet auf 3 Stellen in Verteileinheiten
@@ -414,7 +418,7 @@ var Rechnungsabgleich = (function() {
 
     function uebernehmen( a ) {
       const unsicher = Object.keys( rechnungen ).some( nr => rechnungen[nr].hinweise.length );
-      if( a.art === 'null' && ! confirm( 'Nicht geliefert: Liefermenge und alle Zuteilungen an Gruppen auf 0 setzen?' ) )
+      if( a.art === 'null' && ! a.frage && ! confirm( 'Nicht geliefert: Liefermenge und alle Zuteilungen an Gruppen auf 0 setzen?' ) )
         return;
       if( a.frage && ! confirm( a.frage ) )
         return;
@@ -477,10 +481,9 @@ var Rechnungsabgleich = (function() {
             grund.appendChild( knopf( bestellung + a.text, () => uebernehmen( a ) ) );
           } );
         if( o.form_id && z.aufnehmen )
-          grund.appendChild( knopf( z.aufnehmen.ziel ? 'Als Ersatz übernehmen...' : 'Aufnehmen oder als Ersatz übernehmen...'
-                                  , () => aufnehmen( z.aufnehmen ) ) );
+          grund.appendChild( knopf( 'In Lieferschein übernehmen...', () => aufnehmen( z.aufnehmen ) ) );
         if( z.fehlt )
-          grund.appendChild( knoten( 'div', 'small', 'Doch nicht gekommen? Dann im Lieferschein auf 0 setzen, sonst nachfragen.' ) );
+          grund.appendChild( knoten( 'div', 'small', 'Ist es gekommen, bitte beim Lieferanten nachfragen.' ) );
         tr.appendChild( knoten( 'td', 'center', z.gleich ? '' : haken( '', wirdGefragt( z ), function( an ) {
           nachfragen[ zeilenname( z ) ] = an;
           merken();
