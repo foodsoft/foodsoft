@@ -83,6 +83,7 @@ gleich( 'Muell', menge( 1, 13, 30 ), -0.5 );
 echo "-- Gruppe ohne Bestellung eintragen\n";
 $db->query( 'DELETE FROM gruppenbestellungen WHERE bestellgruppen_id = 5' );
 $html = http( LISTE );
+pruefe( 'Produktlink nennt die Bestellung', (bool) preg_match( '/window=produktpreise[^"\']*bestell_id=1/', $html ) );
 pruefe( 'Gruppe 5 steht zur Auswahl', str_contains( $html, '[5,"5 Gruppe 5"]' ) );
 pruefe( 'Basar und Bad Bank nicht', ! str_contains( $html, '[99,' ) && ! str_contains( $html, '[13,' ) );
 $form = formular( $html, 'menge_1_1_1' );

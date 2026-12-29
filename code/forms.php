@@ -1320,6 +1320,9 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
   }
   if( ! $gebindegroesse && $katalog && $katalog['gebinde'] > 0 && kanonische_einheit( $katalog['liefereinheit'], false ) == $l )
     $gebindegroesse = $katalog['gebinde'] * $lv_faktor;
+  // Der Katalog kennt das Pfand; an der Einheit (FL, GL) allein laesst es sich nicht erkennen:
+  if( ! $produkt && $katalog && abs( $lv_faktor - 1 ) < 0.001 && kanonische_einheit( $katalog['liefereinheit'], false ) == $l )
+    $pfand = $katalog['pfand'];
   $gebindegroesse = max( 1, round( $gebindegroesse ? $gebindegroesse : $lv_faktor ) );
   $vorschlag = array( 'lieferpreis' => $lieferpreis, 'mwst' => $mwst, 'pfand' => $pfand, 'gebindegroesse' => $gebindegroesse, 'lv_faktor' => $lv_faktor
   , 'liefereinheit' => $l ? $liefereinheit : '1 ST', 'verteileinheit' => $l ? $verteileinheit : '1 ST' );
@@ -1327,9 +1330,9 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
     $vorschlag['unbekannte_einheit'] = $liefereinheit;
   $vorschlag = preisdatenSetzen( $vorschlag );
 
-  $form_id = open_form( '', 'action=aufnehmen' );  // lokal: close_form() setzt die globale Variable zurueck
+  $form_id = open_form( array( 'attr' => "onsubmit='return lieferung_aufnehmen_pruefen( this );'" ), 'action=aufnehmen' );  // lokal: close_form() setzt die globale Variable zurueck
   hidden_input( 'nummer', $nummer );
-  open_fieldset( 'small_form', '', $original ? 'Als Ersatz übernehmen' : 'In die Bestellung aufnehmen' );
+  open_fieldset( 'small_form', '', 'In Lieferschein übernehmen' );
     open_table( 'small_form' );
       open_td( 'label', '', 'Ware laut Rechnung:' );
       if( $produkt ) {
@@ -1337,13 +1340,15 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
         open_td( '', '', "$nummer {$produkt['name']} <span class='small'>(Produkt gibt es schon)</span>" );
       } else {
         open_td( '', '', "$nummer <input type='text' name='name' size='50' value='$name'> <span class='small'>(wird neu angelegt)</span>" );
-        open_tr();
-        open_td( 'label', '', 'Produktgruppe:' );
-        open_td( '', '', "<select name='produktgruppen_id'>" . optionen_produktgruppen( $produktgruppen_id ) . '</select>' );
       }
       open_tr();
         open_td( 'label', '', 'Ersatz für:' );
         open_td( '', '', "<select name='ziel' onchange=\"this.form.elements['action'].value = 'aufnehmen_formular'; submit_form( $form_id );\">$auswahl</select>" );
+      if( ! $produkt ) {
+        open_tr();
+        open_td( 'label', '', 'Produktgruppe:' );
+        open_td( '', '', "<select name='produktgruppen_id'>" . optionen_produktgruppen( $produktgruppen_id ) . '</select>' );
+      }
       open_tr();
         open_td( 'label', '', 'Geliefert:' );
         open_td( '', '', "<input type='text' class='number' size='8' name='menge' value='" . (float) $menge . "'> *
@@ -1379,7 +1384,8 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
       open_tr();
         open_td( 'right', "colspan='2'" );
           echo fc_link( 'self', 'class=button,text=Abbrechen' );
-          submission_button( 'Übernehmen' );
+          // nicht submission_button(): submit_form() beachtet das Ergebnis der Pruefung nicht
+          open_span( 'qquad', '', "<a class='button' href=\"javascript:if( $('form_$form_id').onsubmit() ) $('form_$form_id').submit();\">Übernehmen</a>" );
     close_table();
     open_div( 'kommentar bottom', "id='preisform_hinweise' style='height:1em;padding:1em;'", ' ' );
   close_fieldset();

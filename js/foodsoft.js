@@ -551,6 +551,16 @@ function neue_gruppe( bestell_id, produkt_id, form_id ) {
   auswahl.focus();
 }
 
+// Formular "In Lieferschein uebernehmen": bricht das Abschicken ab, solange die Produktgruppe fehlt, sonst waeren alle Eingaben weg
+function lieferung_aufnehmen_pruefen( form ) {
+  var gruppe = form.elements.produktgruppen_id;
+  if( form.elements.action.value != 'aufnehmen' || ! gruppe || gruppe.value != '0' )
+    return true;
+  alert( 'Bitte noch eine Produktgruppe wählen.' );
+  gruppe.focus();
+  return false;
+}
+
 // Ersatzlieferung (formular_lieferung_aufnehmen() in code/forms.php): Verteilung an Einheit und Haken anpassen, Rest ausrechnen.
 // Selbst eingetragene Mengen bleiben stehen.
 function ersatz_verteilung( form_id ) {

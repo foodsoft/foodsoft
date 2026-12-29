@@ -1959,7 +1959,7 @@ function distribution_produktdaten( $status, $bestell_id, $produkt_id, Distribut
       open_div();
         open_div( '', "style='font-size:1.2em; margin:5px;'" );
           echo fc_link( 'produktpreise', array(
-          'text' => $produkt['name'], 'class' => 'href', 'produkt_id' => $produkt_id ) );
+          'text' => $produkt['name'], 'class' => 'href', 'produkt_id' => $produkt_id, 'bestell_id' => $bestell_id ) );
         close_div();
         if ( $produkt['notiz'] ) {
           open_div('small');

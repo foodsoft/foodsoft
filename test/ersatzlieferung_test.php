@@ -96,6 +96,10 @@ pruefe( 'Preisvergleich mit Warnung', str_contains( $html, '+39 %' ) && str_cont
 gleich( 'Verteilung vorbelegt, in g', $form['neu_2_30'], 2000 );
 gleich( '... auch Basarkäufe', $form['neu_4_31'], 500 );
 pruefe( 'JavaScript kennt das Formular', preg_match( "/preisform = '(form_\d+)'/", $html, $m ) && str_contains( $html, "id='{$m[1]}'" ) );
+$db->query( "INSERT INTO lieferantenkatalog (lieferanten_id, artikelnummer, bestellnummer, name, liefereinheit, gebinde, mwst, preis, pfand, gueltig)
+             VALUES (1, 5010, 5010, 'Saft', '1 FL', 6, 19, 2, 0.25, 1)" );
+$html = vorschlag( [ 'ziel' => '1_0', 'nummer' => '5010', 'name' => 'Saft', 'menge' => 6, 'liefereinheit' => '1 FL', 'lieferpreis' => 2, 'mwst' => 19 ] );
+gleich( 'Pfand aus dem Katalog', formular( $html, 'lv_faktor' )['pfand'], 0.25 );
 pruefe( 'nur das Formular schreibt nichts', neueste() === 3 );
 
 echo "-- Ersatz mit umrechenbarer Einheit, andere Packung\n";
