@@ -319,7 +319,7 @@ function fc_window_defaults( $name ) {
         $parameters['text'] = 'Produktverteilung';
         $parameters['title'] = 'Details zur Verteilung des Produkts...';
         $options = array_merge(
-          $large_window_options, array( 'toolbar' => 'no', 'location' => 'no', 'width' => '840', 'menubar' => 'no','height' => '640' ) );
+          $large_window_options, array( 'toolbar' => 'no', 'location' => 'no', 'width' => '1200', 'menubar' => 'no','height' => '640' ) );
       } else {
         $parameters = NULL;
       }
