@@ -33,24 +33,20 @@ var PfandVorfuellen = (function() {
   const deutsch = datum => datum.split( '-' ).reverse().join( '.' );
   const prozent = x => String( x ) + ' %';
 
-  // Bisher steht die Artikelnummer nur am Anfang des Namens:
-  function nummerAusName( name ) {
-    const m = name.match( /^\s*(\d{5,6})\s/ );
-    return m ? m[1] : null;
-  }
+  const bezeichnung = v => ( v.nummer ? v.nummer + ' ' : '' ) + v.name;
 
-  // Bezeichnung laut Rechnung mit Nummer. Terra kuerzt lange Namen; fehlt dadurch "voll" oder "leer", aus dem alten uebernehmen:
+  // Bezeichnung laut Rechnung. Terra kuerzt lange Namen; fehlt dadurch "voll" oder "leer", aus dem alten uebernehmen:
   function rechnungsname( p, alt ) {
     const wort = /(^|\s)(voll|leer)(?=\s|$)/i;
     const m = ( alt || '' ).match( wort );
-    return p.nummer + ' ' + p.name + ( m && ! wort.test( p.name ) ? ' ' + m[2] : '' );
+    return p.name + ( m && ! wort.test( p.name ) ? ' ' + m[2] : '' );
   }
 
   // Positionen mehrerer Rechnungen zusammenzaehlen und den Verpackungen zuordnen.
-  // positionen: [ { nummer, name, wert, mwst, voll, leer } ], verpackungen: [ { id, name, wert, mwst, aktiv } ]
+  // positionen: [ { nummer, name, wert, mwst, voll, leer } ], verpackungen: [ { id, nummer (oder ''), name, wert, mwst, aktiv } ]
   // wahl: { key: 'neu' oder id } fuer Positionen, die sich nicht von selbst zuordnen lassen
   // vorhanden: { id: { voll, leer } } schon eingetragene Mengen; erklaeren sie eine offene Position genau, gilt sie als zugeordnet
-  // Ergebnis: mengen: { id: { voll, leer } }, namen: { id: Bezeichnung laut Rechnung }
+  // Ergebnis: mengen: { id: { voll, leer } }, namen: { id: { nummer, name } } laut Rechnung
   //           erledigt: [ position mit ziel ], durch vorhandene Mengen erklaert
   //           offen: [ position mit key, grund, moeglich (Verpackungen mit gleichem Wert), wahl ]
   function zuordnen( positionen, verpackungen, wahl, vorhanden ) {
@@ -59,9 +55,9 @@ var PfandVorfuellen = (function() {
     vorhanden = vorhanden || {};
     // Deaktivierte nur, wenn dort schon Mengen stehen oder es zur selben Nummer keinen aktiven Eintrag gibt (statt neu anzulegen):
     verpackungen = verpackungen.filter( function( v ) {
-      const m = vorhanden[v.id], nr = nummerAusName( v.name );
+      const m = vorhanden[v.id];
       return v.aktiv !== false || ( m && ( m.voll || m.leer ) )
-             || ( nr !== null && ! verpackungen.some( w => w.aktiv !== false && nummerAusName( w.name ) === nr
+             || ( v.nummer && ! verpackungen.some( w => w.aktiv !== false && w.nummer === v.nummer
                                                            && gleich( w.wert, v.wert ) && gleich( w.mwst, v.mwst ) ) );
     } );
     positionen.forEach( function( p ) {
@@ -75,9 +71,8 @@ var PfandVorfuellen = (function() {
       const m = mengen[v.id] || ( mengen[v.id] = { voll: 0, leer: 0 } );
       m.voll += p.voll;
       m.leer += p.leer;
-      const nr = nummerAusName( v.name );
-      if( nr === null || nr === p.nummer )
-        namen[v.id] = rechnungsname( p, v.name );
+      if( ! v.nummer || v.nummer === p.nummer )
+        namen[v.id] = { nummer: p.nummer, name: rechnungsname( p, v.name ) };
     }
     // Steht bei v genau das, was dort schon zugeordnet ist, plus diese Position?
     function schonGebucht( p, v ) {
@@ -87,9 +82,9 @@ var PfandVorfuellen = (function() {
     // erst alles Eindeutige, denn davon haengt ab, was von den vorhandenen Mengen uebrig bleibt
     Object.keys( summen ).sort().forEach( function( key ) {
       const p = summen[key];
-      const bekannt = verpackungen.filter( v => nummerAusName( v.name ) === p.nummer );
+      const bekannt = verpackungen.filter( v => v.nummer === p.nummer );
       const wertgleich = verpackungen.filter( v => gleich( v.wert, p.wert ) && gleich( v.mwst, p.mwst ) );
-      const passend = wertgleich.filter( v => nummerAusName( v.name ) === p.nummer );
+      const passend = wertgleich.filter( v => v.nummer === p.nummer );
       const ganz = Number.isInteger( p.voll ) && Number.isInteger( p.leer );
       if( passend.length === 1 && ganz ) {
         buchen( p, passend[0] );
@@ -100,8 +95,8 @@ var PfandVorfuellen = (function() {
     unklar.forEach( function( u ) {
       const p = u.p, key = p.key, bekannt = u.bekannt, wertgleich = u.wertgleich, passend = u.passend, ganz = u.ganz;
       // zur Auswahl: gleiche Nummer, dann ohne Nummer, dann andere
-      const ohneNummer = wertgleich.filter( v => nummerAusName( v.name ) === null && ! /^\s*DUBLETTE/i.test( v.name ) );
-      const andere = wertgleich.filter( v => nummerAusName( v.name ) !== null && nummerAusName( v.name ) !== p.nummer );
+      const ohneNummer = wertgleich.filter( v => ! v.nummer && ! /^\s*DUBLETTE/i.test( v.name ) );
+      const andere = wertgleich.filter( v => v.nummer && v.nummer !== p.nummer );
       p.moeglich = ganz ? passend.concat( ohneNummer, andere ) : [];
       p.neuMoeglich = ganz && ! passend.length;
       if( ! ( key in wahl ) ) {
@@ -253,7 +248,7 @@ var PfandVorfuellen = (function() {
       option( '', '-- bitte wählen oder von Hand eintragen --' );
       if( p.neuMoeglich )
         option( 'neu', 'neu anlegen' );
-      p.moeglich.forEach( v => { option( v.id, v.name ); } );
+      p.moeglich.forEach( v => { option( v.id, bezeichnung( v ) ); } );
       s.addEventListener( 'change', function() {
         wahl[p.key] = s.value;
         nurPruefen = false;
@@ -265,11 +260,11 @@ var PfandVorfuellen = (function() {
 
     // bei neuen Verpackungen: Bezeichnung zum Aendern, dazu alle Angaben fuer den Server
     function neueVerpackung( p ) {
-      const span = document.createElement( 'span' );
+      const span = knoten( 'span', '', p.nummer + ' ' );
       const name = span.appendChild( eingabe( 'text', 'neu_name[]', p.key in neueNamen ? neueNamen[p.key] : rechnungsname( p ) ) );
       name.size = 45;
       name.addEventListener( 'input', function() { neueNamen[p.key] = name.value; } );
-      [ 'wert', 'mwst', 'voll', 'leer' ].forEach( function( k ) {
+      [ 'nummer', 'wert', 'mwst', 'voll', 'leer' ].forEach( function( k ) {
         span.appendChild( eingabe( 'hidden', 'neu_' + k + '[]', p[k] ) );
       } );
       return span;
@@ -326,9 +321,10 @@ var PfandVorfuellen = (function() {
     }
 
     function namenZeigen( namen ) {
-      const anders = o.verpackungen.filter( v => namen[v.id] && namen[v.id] !== v.name );
+      const anders = o.verpackungen.filter( v => namen[v.id] && ( namen[v.id].name !== v.name || namen[v.id].nummer !== v.nummer ) );
       o.verpackungen.forEach( function( v ) {
         document.getElementById( 'pfand_name_' + v.id ).textContent = v.name;
+        document.getElementById( 'pfand_nummer_' + v.id ).textContent = v.nummer;
       } );
       if( ! anders.length )
         return 0;
@@ -340,14 +336,20 @@ var PfandVorfuellen = (function() {
         namenUebernehmen = haken.checked;
         eintragen();
       } );
-      label.appendChild( document.createTextNode( ' Bezeichnungen aus der Rechnung übernehmen (' + anders.length + ' weichen ab)' ) );
+      label.appendChild( document.createTextNode( ' Bezeichnungen und fehlende Artikelnummern aus der Rechnung übernehmen (' + anders.length + ' weichen ab)' ) );
       if( ! namenUebernehmen )
         return 0;
       anders.forEach( function( v ) {
-        const zelle = document.getElementById( 'pfand_name_' + v.id );
-        zelle.textContent = namen[v.id];
-        zelle.appendChild( knoten( 'div', 'small', 'bisher: ' + v.name ) );
-        o.ausgabe.appendChild( eingabe( 'hidden', 'name_' + v.id, namen[v.id] ) );
+        const neu = namen[v.id], zelle = document.getElementById( 'pfand_name_' + v.id );
+        if( neu.name !== v.name ) {
+          zelle.textContent = neu.name;
+          zelle.appendChild( knoten( 'div', 'small', 'bisher: ' + v.name ) );
+          o.ausgabe.appendChild( eingabe( 'hidden', 'name_' + v.id, neu.name ) );
+        }
+        if( neu.nummer !== v.nummer ) {
+          document.getElementById( 'pfand_nummer_' + v.id ).textContent = neu.nummer;
+          o.ausgabe.appendChild( eingabe( 'hidden', 'nummer_' + v.id, neu.nummer ) );
+        }
       } );
       return anders.length;
     }
@@ -386,9 +388,9 @@ var PfandVorfuellen = (function() {
             } );
           if( alt[0] || alt[1] ) {
             delete bereinigt[v.id];
-            zusaetzlich.push( { id: v.id, zellen: [ v.name, alt[0], alt[1], knopf( 'auf 0 setzen', () => bereinigen( v.id ) ) ] } );
+            zusaetzlich.push( { id: v.id, zellen: [ bezeichnung( v ), alt[0], alt[1], knopf( 'auf 0 setzen', () => bereinigen( v.id ) ) ] } );
           } else if( bereinigt[v.id] ) {
-            zusaetzlich.push( { zellen: [ v.name ].concat( bereinigt[v.id].map( n => n ? n + ' → 0' : 0 )
+            zusaetzlich.push( { zellen: [ bezeichnung( v ) ].concat( bereinigt[v.id].map( n => n ? n + ' → 0' : 0 )
                                                     , [ knopf( 'rückgängig', () => bereinigenZuruecknehmen( v.id ) ) ] ) } );
           }
           return;
@@ -403,14 +405,14 @@ var PfandVorfuellen = (function() {
             uebernommen[v.id] = vorher;
           }
           const zeige = i => vorher[i] === neu[i] ? neu[i] : vorher[i] + ' → ' + neu[i];
-          konflikte.push( { zellen: [ v.name, zeige( 0 ), neu[0], zeige( 1 ), neu[1]
+          konflikte.push( { zellen: [ bezeichnung( v ), zeige( 0 ), neu[0], zeige( 1 ), neu[1]
                                     , knopf( 'rückgängig', () => uebernehmenZuruecknehmen( v.id ) ) ] } );
           return;
         }
         if( alt[0] === neu[0] && alt[1] === neu[1] )
           return;
         if( alt[0] || alt[1] || nurPruefen ) {
-          konflikte.push( { id: v.id, neu: neu, zellen: [ v.name, alt[0], neu[0], alt[1], neu[1]
+          konflikte.push( { id: v.id, neu: neu, zellen: [ bezeichnung( v ), alt[0], neu[0], alt[1], neu[1]
                                                         , knopf( 'Menge der Rechnung übernehmen', () => uebernehmen( v.id, neu ) ) ] } );
           return;
         }
@@ -435,9 +437,9 @@ var PfandVorfuellen = (function() {
       if( eingetragen || umbenannt || neue.length )
         on_change( o.form_id );
       // nur erwaehnen, was anders gebucht ist als auf der Rechnung:
-      z.erledigt.filter( p => nummerAusName( p.ziel.name ) !== p.nummer ).forEach( function( p ) {
+      z.erledigt.filter( p => p.ziel.nummer !== p.nummer ).forEach( function( p ) {
         o.ausgabe.appendChild( knoten( 'div', '', 'Unter anderer Bezeichnung eingetragen: ' + p.nummer + ' ' + p.name + ' zu ' + euro( p.wert )
-          + ' € (geliefert ' + p.voll + ', gutgeschrieben ' + p.leer + ') bei „' + p.ziel.name + '“.' ) );
+          + ' € (geliefert ' + p.voll + ', gutgeschrieben ' + p.leer + ') bei „' + bezeichnung( p.ziel ) + '“.' ) );
       } );
       if( z.offen.length ) {
         o.ausgabe.appendChild( knoten( 'h4', '', 'Nicht von selbst zuzuordnen, bitte wählen' ) );

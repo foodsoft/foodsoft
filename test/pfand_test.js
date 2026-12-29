@@ -59,28 +59,30 @@ gleich('Pfand passt zur Steuertabelle', r.pruefung.map(p => p.ok), [true, true])
 gleich('fehlende Zeile fällt auf', Terra.auswerten(beispiel.replace(/^999010.*\n/m, '')).pruefung.map(p => p.ok), [true, false]);
 
 const verpackungen = [
-  { id: 1, name: '999010 Milch-Kiste', wert: 2.4, mwst: 7 }
-, { id: 2, name: '999470 EuroPool-Kiste', wert: 3.86, mwst: 19 }
-, { id: 3, name: 'EuroPool ohne Nummer', wert: 3.5, mwst: 19 }
+  { id: 1, nummer: '999010', name: 'Milch-Kiste', wert: 2.4, mwst: 7 }
+, { id: 2, nummer: '999470', name: 'EuroPool-Kiste', wert: 3.86, mwst: 19 }
+, { id: 3, nummer: '', name: 'EuroPool ohne Nummer', wert: 3.5, mwst: 19 }
 ];
 const z = zuordnen(r.positionen, verpackungen);
 gleich('zugeordnete Mengen', z.mengen, { 1: { voll: 1, leer: 0 }, 2: { voll: 3, leer: 2 } });
 gleich('anderer Wert bleibt offen', z.offen.map(p => [p.nummer, p.wert, /Wert oder MwSt/.test(p.grund)]), [['999470', 3.5, true]]);
 gleich('zwei Rechnungen werden addiert', zuordnen(r.positionen.concat(r.positionen), verpackungen).mengen[2], { voll: 6, leer: 4 });
-const doppelt = zuordnen(r.positionen, verpackungen.concat({ id: 4, name: '999010 Dublette', wert: 2.4, mwst: 7 }));
+const doppelt = zuordnen(r.positionen, verpackungen.concat({ id: 4, nummer: '999010', name: 'Dublette', wert: 2.4, mwst: 7 }));
 gleich('Dublette wird nicht geraten', [doppelt.mengen[1], /mehrfach/.test(doppelt.offen[0].grund)], [undefined, true]);
 gleich('unbekannte Nummer', /Nummer unbekannt/.test(zuordnen(r.positionen, []).offen[0].grund), true);
 gleich('Unbekanntes wird als neu vorgeschlagen', zuordnen(r.positionen, []).offen.map(p => p.wahl), ['neu', 'neu', 'neu']);
 gleich('bei anderem Wert kein Vorschlag', z.offen[0].wahl, '');
 const gewaehlt = zuordnen(r.positionen, verpackungen, { '999470|3.5|19': '3' });
 gleich('Auswahl wird gebucht', gewaehlt.mengen[3], { voll: 1, leer: 0 });
-gleich('Bezeichnungen aus der Rechnung', gewaehlt.namen, { 1: '999010 Milch-Kiste 6er voll', 2: '999470 EuroPool-Kiste', 3: '999470 EuroPool-Kiste' });
-const ifco = { id: 5, name: '999480 IFCO leer', wert: 3.5, mwst: 19 };
+gleich('Bezeichnungen aus der Rechnung', gewaehlt.namen, {
+  1: { nummer: '999010', name: 'Milch-Kiste 6er voll' }, 2: { nummer: '999470', name: 'EuroPool-Kiste' }, 3: { nummer: '999470', name: 'EuroPool-Kiste' }
+});
+const ifco = { id: 5, nummer: '999480', name: 'IFCO leer', wert: 3.5, mwst: 19 };
 const p480 = { nummer: '999480', name: 'IFCO', wert: 3.5, mwst: 19, voll: 4, leer: 2 };
 const falsch = zuordnen(r.positionen.concat(p480), [ifco], { '999470|3.5|19': '5' });
 gleich('Auswahl wird zur eigenen Menge addiert', falsch.mengen[5], { voll: 5, leer: 2 });
-gleich('fremde Nummer benennt nicht um, „leer“ bleibt', falsch.namen[5], '999480 IFCO leer');
-const zwei = verpackungen.concat({ id: 4, name: '999010 Dublette', wert: 2.4, mwst: 7 }, ifco);
+gleich('fremde Nummer benennt nicht um, „leer“ bleibt', falsch.namen[5], { nummer: '999480', name: 'IFCO leer' });
+const zwei = verpackungen.concat({ id: 4, nummer: '999010', name: 'Dublette', wert: 2.4, mwst: 7 }, ifco);
 const erneut = zuordnen(r.positionen.concat(p480), zwei, {}, { 4: { voll: 1, leer: 0 }, 5: { voll: 5, leer: 2 } });
 gleich('schon Gebuchtes löst offene Positionen auf', [erneut.erledigt.map(p => p.ziel.id), erneut.offen.length], [[4, 5], 0]);
 const andereMenge = zuordnen(r.positionen.concat(p480), zwei, {}, { 4: { voll: 2, leer: 0 }, 5: { voll: 4, leer: 2 } });

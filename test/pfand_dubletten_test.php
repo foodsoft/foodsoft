@@ -16,7 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-// pfand_dubletten_test.php --- prueft das Zusammenfuehren doppelter Pfandverpackungen und das Ausblenden im Pfandzettel
+// pfand_dubletten_test.php --- prueft das Zusammenfuehren doppelter Pfandverpackungen, Ausblenden und Reihenfolge im Pfandzettel
 //
 // Aufruf ueber test/umgebung.sh test. Braucht die erfundenen Daten (test/umgebung.sh daten).
 
@@ -44,8 +44,8 @@ foreach( [ 901 => [ 40, '2026-01-09' ], 902 => [ 40, '2026-01-02' ] ] as $id => 
   $db->query( "INSERT INTO gesamtbestellungen (id, name, lieferanten_id, abrechnung_id, rechnungsstatus, bestellstart, bestellende, lieferung)
                VALUES ($id, 'Pfandtest', 1, $id, $status, '$datum', '$datum', '$datum')" );
 $db->query( 'UPDATE gesamtbestellungen SET abrechnung_id = 1 WHERE id = 1' );
-$db->query( "INSERT INTO pfandverpackungen (id, lieferanten_id, name, wert, mwst, sort_id) VALUES
-  (1, 1, '998408 alt', 2.4, 19, 1), (2, 1, '998408 neu', 2.4, 19, 2), (3, 1, '998300 andere Kiste', 2.4, 19, 3), (4, 1, '998408 teurer', 3, 19, 4)" );
+$db->query( "INSERT INTO pfandverpackungen (id, lieferanten_id, artikelnummer, name, wert, mwst, sort_id) VALUES
+  (1, 1, '998408', 'alt', 2.4, 19, 1), (2, 1, '998408', 'neu', 2.4, 19, 2), (3, 1, '', 'andere Kiste', 2.4, 19, 3), (4, 1, '998408', 'teurer', 3, 19, 4)" );
 $db->query( 'INSERT INTO lieferantenpfand (verpackung_id, bestell_id, anzahl_voll, anzahl_leer) VALUES
   (1, 901, 2, 1), (1, 902, 5, 0), (2, 901, 3, 4), (2, 1, 1, 0), (3, 901, 7, 7), (4, 901, 1, 1)' );
 $vorher = mengen();
@@ -57,7 +57,7 @@ preg_match_all( "/<input type='(radio|checkbox)' name='([^']*)' value='(\d+)'[^>
 foreach( $treffer as $t )
   $auswahl[] = "$t[2]=$t[3]";
 gleicher_text( 'zuletzt benutzter Eintrag soll bleiben, obwohl der andere gleich oft vorkommt', implode( ' ', $auswahl ), 'alt_2_4000_19_00[]=1 ziel_2_4000_19_00=2' );
-pruefe( 'anderer Wert wird nicht angeboten', ! str_contains( $html, '998408 teurer' ) );
+pruefe( 'anderer Wert wird nicht angeboten', ! str_contains( $html, 'teurer' ) );
 
 echo "-- Ungueltige Auswahl aendert nichts\n";
 function absenden( $ziel, $alt ) {
@@ -81,7 +81,7 @@ pruefe( 'alte Buchungen im Logbuch', wert( "SELECT COUNT(*) FROM logbook WHERE n
 
 echo "-- Pfandzettel\n";
 $html = http( ZETTEL );
-pruefe( 'deaktivierter Eintrag ist ausgeblendet', (bool) preg_match( "/<tr[^>]*pfand_verborgen[^>]*>\s*<td[^>]*pfand_name_1'/", $html ) );
+pruefe( 'deaktivierter Eintrag ist ausgeblendet', (bool) preg_match( "/<tr[^>]*pfand_verborgen[^>]*data-id='1'/", $html ) );
 gleicher_text( 'sonst keiner', (string) preg_match_all( '/<tr[^>]*pfand_verborgen/', $html ), '1' );
 $form = formular( $html, 'anzahl_voll_2' );
 $form['anzahl_voll_1'] = 2;
@@ -98,6 +98,29 @@ $form = formular( http( $stamm ), 'wert' );
 unset( $form['aktiv'] );
 http( $stamm, $form );
 gleicher_text( 'deaktiviert', wert( 'SELECT aktiv FROM pfandverpackungen WHERE id = 1' ), '0' );
+
+echo "-- Sortierung, Reihenfolge und Artikelnummer\n";
+function reihenfolge() {
+  return wert( 'SELECT GROUP_CONCAT( id ORDER BY sort_id ) FROM pfandverpackungen' );
+}
+function zeilen( $html ) {
+  preg_match_all( "/<tr[^>]*pfand_zeile[^>]*data-id='(\\d+)' data-pos='(\\d*)'/", $html, $m, PREG_SET_ORDER );
+  return implode( ' ', array_map( fn( $z ) => "$z[1]:$z[2]", $m ) );
+}
+$lieferant = URL . '?window=pfandverpackungen&window_id=pfandzettel&lieferanten_id=1';
+gleicher_text( 'nach Artikelnummer, ohne Nummer zuletzt', zeilen( http( $lieferant ) ), '1:1 2:2 4:4 3:3' );
+http( $lieferant, [ 'reihenfolge' => '4,2' ] + formular( http( $lieferant ), 'reihenfolge' ) );
+gleicher_text( 'genannte zuerst, übrige wie bisher', reihenfolge(), '4,2,1,3' );
+http( $lieferant, [ 'reihenfolge' => '3,999' ] + formular( http( $lieferant ), 'reihenfolge' ) );
+gleicher_text( 'fremde Verpackung abgelehnt', reihenfolge(), '4,2,1,3' );
+$vorher = mengen();
+http( ZETTEL, [ 'reihenfolge' => '3,4,2,1' ] + formular( http( ZETTEL ), 'anzahl_voll_2' ) );
+gleicher_text( 'im Pfandzettel mitgespeichert', reihenfolge(), '3,4,2,1' );
+gleicher_text( 'Mengen dabei unverändert', mengen(), $vorher );
+http( ZETTEL, formular( http( ZETTEL ), 'anzahl_voll_2' ) );
+gleicher_text( 'ohne Verschieben bleibt die Reihenfolge', reihenfolge(), '3,4,2,1' );
+http( ZETTEL, [ 'nummer_3' => '998300', 'nummer_4' => '111111' ] + formular( http( ZETTEL ), 'anzahl_voll_2' ) );
+gleicher_text( 'nur fehlende Nummer wird ergänzt', wert( 'SELECT GROUP_CONCAT( artikelnummer ORDER BY id ) FROM pfandverpackungen' ), '998408,998408,998300,998408' );
 
 aufraeumen();
 echo $fehler ? "\n$fehler Fehler\n" : "\nalles in Ordnung\n";

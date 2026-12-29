@@ -95,14 +95,15 @@ if( $abrechnung_id and ( $action == 'save' ) ) {
   $neue = array();
   if( get_http_var( 'neu_name[]', 'H' ) ) {
     need( sql_bestellung_status( $abrechnung_id ) < STATUS_ABGERECHNET, 'Pfandzuordnung nicht mehr möglich: Bestellung ist abgerechnet!' );
+    need_http_var( 'neu_nummer[]', 'H' );
     need_http_var( 'neu_wert[]', 'f' );
     need_http_var( 'neu_mwst[]', 'f' );
     need_http_var( 'neu_voll[]', 'u' );
     need_http_var( 'neu_leer[]', 'u' );
     foreach( $neu_name as $i => $name ) {
       need( trim( $name ) !== '', 'Die neue Verpackung muss eine Bezeichnung haben!' );
-      need( isset( $neu_wert[$i], $neu_mwst[$i], $neu_voll[$i], $neu_leer[$i] ), 'Angaben zur neuen Verpackung unvollständig' );
-      $neue[] = array( trim( $name ), $neu_wert[$i], $neu_mwst[$i], $neu_voll[$i], $neu_leer[$i] );
+      need( isset( $neu_nummer[$i], $neu_wert[$i], $neu_mwst[$i], $neu_voll[$i], $neu_leer[$i] ), 'Angaben zur neuen Verpackung unvollständig' );
+      $neue[] = array( trim( $neu_nummer[$i] ), trim( $name ), $neu_wert[$i], $neu_mwst[$i], $neu_voll[$i], $neu_leer[$i] );
     }
   }
   foreach( sql_lieferantenpfand( $lieferanten_id, $abrechnung_id ) as $row ) {
@@ -111,57 +112,27 @@ if( $abrechnung_id and ( $action == 'save' ) ) {
       sql_update( 'pfandverpackungen', $id, array( 'name' => trim( ${"name_$id"} ) ) );
       logger( "Pfandverpackung $id umbenannt: {$row['name']} -> " . ${"name_$id"} );
     }
+    if( get_http_var( "nummer_$id", 'H' ) and trim( ${"nummer_$id"} ) !== '' and $row['artikelnummer'] === '' ) {
+      sql_update( 'pfandverpackungen', $id, array( 'artikelnummer' => trim( ${"nummer_$id"} ) ) );
+      logger( "Pfandverpackung $id ({$row['name']}): Artikelnummer " . ${"nummer_$id"} . ' eingetragen' );
+    }
     if( get_http_var( "anzahl_voll_$id", 'u' ) and get_http_var( "anzahl_leer_$id", 'u' ) ) {
       sql_pfandzuordnung_lieferant( $abrechnung_id, $id, ${"anzahl_voll_$id"}, ${"anzahl_leer_$id"} );
     }
   }
-  foreach( $neue as list( $name, $wert, $mwst, $voll, $leer ) ) {
+  foreach( $neue as list( $nummer, $name, $wert, $mwst, $voll, $leer ) ) {
     $id = sql_insert( 'pfandverpackungen', array(
-      'name' => $name, 'wert' => $wert, 'mwst' => $mwst, 'lieferanten_id' => $lieferanten_id
+      'artikelnummer' => $nummer, 'name' => $name, 'wert' => $wert, 'mwst' => $mwst, 'lieferanten_id' => $lieferanten_id
     ) );
     sql_update( 'pfandverpackungen', $id, array( 'sort_id' => $id ) );
-    logger( "Pfandverpackung $id angelegt: $name" );
+    logger( "Pfandverpackung $id angelegt: $nummer $name" );
     sql_pfandzuordnung_lieferant( $abrechnung_id, $id, $voll, $leer );
   }
 }
-// beim Verschieben deaktivierte Eintraege ueberspringen, denn die sind meist nicht zu sehen:
-if( $action == 'moveup' ) {
-  need_http_var( 'verpackung_id', 'u' );
-  $prev = false;
-  foreach( sql_lieferantenpfand( $lieferanten_id ) as $row ) {
-    if( ! $row['aktiv'] and $row['verpackung_id'] != $verpackung_id )
-      continue;
-    if( $row['verpackung_id'] == $verpackung_id ) {
-      if( ! $prev )
-        break;
-      $h = $prev['sort_id'];
-      sql_update( 'pfandverpackungen', $prev['verpackung_id'], array( 'sort_id' => -1 ) );
-      sql_update( 'pfandverpackungen', $row['verpackung_id'], array( 'sort_id' => $h ) );
-      sql_update( 'pfandverpackungen', $prev['verpackung_id'], array( 'sort_id' => $row['sort_id'] ) );
-      break;
-    }
-    $prev = $row;
-  }
-}
-if( $action == 'movedown' ) {
-  need_http_var( 'verpackung_id', 'u' );
-  $verpackungen = array();
-  foreach( sql_lieferantenpfand( $lieferanten_id ) as $row ) {
-    if( $row['aktiv'] or $row['verpackung_id'] == $verpackung_id )
-      $verpackungen[] = $row;
-  }
-  for( $row = current( $verpackungen ); $row; $row = next( $verpackungen ) ) {
-    if( $row['verpackung_id'] == $verpackung_id ) {
-      $next = next( $verpackungen );
-      if( ! $next )
-        break;
-      $h = $row['sort_id'];
-      sql_update( 'pfandverpackungen', $next['verpackung_id'], array( 'sort_id' => -1 ) );
-      sql_update( 'pfandverpackungen', $row['verpackung_id'], array( 'sort_id' => $next['sort_id'] ) );
-      sql_update( 'pfandverpackungen', $next['verpackung_id'], array( 'sort_id' => $h ) );
-      break;
-    }
-  }
+if( $action == 'save' ) {
+  // eigene Reihenfolge, nur wenn etwas verschoben wurde; neue Verpackungen kommen ans Ende:
+  if( get_http_var( 'reihenfolge', '/^\d+(,\d+)*$/' ) )
+    sql_pfandverpackungen_reihenfolge( $lieferanten_id, explode( ',', $reihenfolge ) );
 }
 
 //   if( $action == 'delete' and $editable ) {
@@ -193,19 +164,32 @@ if( $vorfuellen ) {
   medskip();
 }
 
-if( $abrechnung_id && $editable )
+$pfand_form_id = 0;
+// Bei abgerechneten Bestellungen nimmt das Formular nichts mehr an; verschieben geht dann in der Ansicht des Lieferanten.
+$verschiebbar = ( $editable && ( ! $abrechnung_id || sql_bestellung_status( $abrechnung_id ) < STATUS_ABGERECHNET ) );
+if( $editable ) {
   $pfand_form_id = open_form( '', 'action=save' );
+  if( $verschiebbar )
+    hidden_input( 'reihenfolge', '', "id='pfand_reihenfolge'" );
+}
 
 $verpackungen = sql_lieferantenpfand( $lieferanten_id, $abrechnung_id );
 
 // Deaktivierte ohne Mengen stehen in der Tabelle, sind aber ausgeblendet:
+// Pos. ist der Platz in der eigenen Reihenfolge, angezeigt wird zunächst nach Artikelnummer (Einträge ohne Nummer danach).
 $verborgen = 0;
+$pos = 0;
 foreach( $verpackungen as & $row ) {
   // Anzahlen kommen als Text, "0.0" waere wahr:
   $row['verborgen'] = ( ! $row['aktiv'] and $row['pfand_voll_anzahl'] == 0 and $row['pfand_leer_anzahl'] == 0 );
+  $row['pos'] = ( $row['verborgen'] ? '' : ++$pos );
   $verborgen += ( $row['verborgen'] ? 1 : 0 );
 }
 unset( $row );
+// stabil, bei Gleichstand bleibt also die eigene Reihenfolge:
+usort( $verpackungen, function( $a, $b ) {
+  return ( $a['artikelnummer'] === '' ) <=> ( $b['artikelnummer'] === '' ) ?: strnatcasecmp( $a['artikelnummer'], $b['artikelnummer'] );
+} );
 if( $verborgen ) {
   ?>
     <style type='text/css'>
@@ -218,8 +202,10 @@ if( $verborgen ) {
 }
 
 open_table( 'list greywhite', "id='pfand_tabelle'" );
-  open_th( '', '', 'Bezeichnung' );
-  open_th( '', '', 'Einzelwert' );
+  open_th( '', "data-sortierung='pos'", 'Pos.' );
+  open_th( '', "data-sortierung='nummer'", 'Art.-Nr.' );
+  open_th( '', "data-sortierung='name'", 'Bezeichnung' );
+  open_th( '', "data-sortierung='wert'", 'Einzelwert' );
   open_th( '', '', 'MWSt' );
   open_th( '', '', 'geliefert' );
   open_th( '', '', 'Netto' );
@@ -242,7 +228,13 @@ $summe_leer_brutto = 0;
 
 foreach( $verpackungen as $row ) {
   $verpackung_id = $row['verpackung_id'];
-  open_tr( $row['verborgen'] ? 'pfand_verborgen' : '' );
+  open_tr( 'pfand_zeile' . ( $row['verborgen'] ? ' pfand_verborgen' : '' )
+         , "data-id='$verpackung_id' data-pos='{$row['pos']}' data-nummer='{$row['artikelnummer']}' data-name='{$row['name']}' data-wert='{$row['wert']}'" );
+    if( $verschiebbar and $row['pos'] )
+      open_td( 'number', '', "<input type='text' class='int number pfand_pos' size='3' value='{$row['pos']}' autocomplete='off' title='verschieben nach Pos. ...'>" );
+    else
+      open_td( 'number', '', $row['pos'] );
+    open_td( '', "id='pfand_nummer_$verpackung_id'", $row['artikelnummer'] );
     open_td( $row['aktiv'] ? '' : 'inactive', "id='pfand_name_$verpackung_id'" . ( $row['aktiv'] ? '' : " title='deaktiviert'" ), $row['name'] );
     open_td( 'number', '', price_view( $row['wert'], false, true, true, 4 ) );
     open_td( 'number', '', price_view( $row['mwst'] ) );
@@ -262,8 +254,6 @@ foreach( $verpackungen as $row ) {
     if( $editable ) {
       open_td();
         echo fc_link( 'edit_verpackung', "verpackung_id=$verpackung_id" );
-        echo fc_link( 'self', "action=moveup,verpackung_id=$verpackung_id,text=,img=img/arrow.up.blue.png,title=Eintrag nach oben schieben" );
-        echo fc_link( 'self', "action=movedown,verpackung_id=$verpackung_id,text=,img=img/arrow.down.blue.png,title=Eintrag nach unten schieben" );
     }
 
   $summe_voll_anzahl += $row['pfand_voll_anzahl'];
@@ -279,7 +269,7 @@ foreach( $verpackungen as $row ) {
 if( $abrechnung_id ) {
   foreach( sql_lieferantenpfand( $lieferanten_id, $abrechnung_id, 'mwst' ) as $row ) {
     open_tr('summe');
-      open_td( '', "colspan='3'", "Teilsumme {$row['mwst']}%:" );
+      open_td( '', "colspan='5'", "Teilsumme {$row['mwst']}%:" );
 
       open_td( 'number', '', int_view( $row['pfand_voll_anzahl'] ) );
       open_td( 'number', '', price_view( $row['pfand_voll_netto_soll'] ) );
@@ -298,7 +288,7 @@ if( $abrechnung_id ) {
 }
 
 open_tr('summe');
-  open_td( '', "colspan='3'", "Summe:" );
+  open_td( '', "colspan='5'", "Summe:" );
 
     open_td( 'number', '', int_view( $summe_voll_anzahl ) );
     open_td( 'number', '', price_view( $summe_voll_netto ) );
@@ -316,16 +306,27 @@ open_tr('summe');
 
 close_table();
 
-if( $abrechnung_id && $editable ) {
+if( $editable ) {
   floating_submission_button();
   close_form();
 }
+
+?> <script type='text/javascript' src='<?php echo $foodsoftdir . '/' . mit_version( 'js/pfand_tabelle.js' ); ?>'></script> <?php
+open_javascript( "
+  PfandTabelle.starten( {
+    tabelle: document.getElementById( 'pfand_tabelle' )
+  , form_id: $pfand_form_id
+  , feld: document.getElementById( 'pfand_reihenfolge' )
+  , merkname: 'pfand_sortierung_$lieferanten_id'
+  } );
+" );
 
 if( $vorfuellen ) {
   $js_verpackungen = array();
   foreach( $verpackungen as $row ) {
     $js_verpackungen[] = array(
       'id' => (int) $row['verpackung_id']
+    , 'nummer' => html_entity_decode( $row['artikelnummer'], ENT_QUOTES, 'UTF-8' )
     , 'name' => html_entity_decode( $row['name'], ENT_QUOTES, 'UTF-8' )
     , 'wert' => (float) $row['wert']
     , 'mwst' => (float) $row['mwst']

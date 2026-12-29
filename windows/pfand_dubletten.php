@@ -19,7 +19,7 @@
 // pfand_dubletten.php --- doppelt angelegte Pfandverpackungen eines Lieferanten zusammenführen
 //
 // Zusammen gezeigt werden Verpackungen mit gleichem Wert und gleicher MwSt, denn nur dann bleiben alle Beträge gleich.
-// Das heißt nicht, dass es dieselbe Kiste ist; vorausgewählt wird nur bei gleicher Artikelnummer am Anfang des Namens.
+// Das heißt nicht, dass es dieselbe Kiste ist; vorausgewählt wird nur bei gleicher Artikelnummer.
 
 assert( $angemeldet ) or exit();
 
@@ -68,7 +68,6 @@ if( $action == 'zusammenfuehren' ) {
 $gruppen = array();
 foreach( sql_pfandverpackungen_verwendung( $lieferanten_id ) as $row ) {
   if( $row['aktiv'] or $row['n'] ) {
-    $row['nummer'] = ( preg_match( '/^\s*(\d{5,6})\s/', $row['name'], $m ) ? $m[1] : '' );
     $gruppen[ preg_replace( '/\D/', '_', "{$row['wert']}_{$row['mwst']}" ) ][] = $row;
   }
 }
@@ -77,11 +76,11 @@ $gruppen = array_filter( $gruppen, function( $g ) { return count( $g ) > 1; } );
 // Erste mehrfach vorhandene Nummer suchen. Bleiben soll der zuletzt benutzte Eintrag, bei gleichem Datum der häufigere, dann der ältere:
 $vorschlag = array();
 foreach( $gruppen as $key => $g ) {
-  $anzahl = array_count_values( array_filter( array_column( $g, 'nummer' ) ) );
+  $anzahl = array_count_values( array_filter( array_column( $g, 'artikelnummer' ) ) );
   $nummer = array_search( true, array_map( function( $n ) { return $n > 1; }, $anzahl ), true );
   if( $nummer === false )
     continue;
-  $doppelt = array_filter( $g, function( $row ) use( $nummer ) { return $row['nummer'] == $nummer; } );
+  $doppelt = array_filter( $g, function( $row ) use( $nummer ) { return $row['artikelnummer'] == $nummer; } );
   usort( $doppelt, function( $a, $b ) {
     return array( $b['aktiv'], $b['letzte'], $b['n'], $a['id'] ) <=> array( $a['aktiv'], $a['letzte'], $a['n'], $b['id'] );
   } );
@@ -107,7 +106,7 @@ foreach( $gruppen as $key => $g ) {
     echo "<h4>" . price_view( $g[0]['wert'], false, true, true, 4 ) . ' € mit ' . price_view( $g[0]['mwst'] ) . ' % MwSt'
          . ( $ids ? ': gleiche Artikelnummer' : '' ) . '</h4>';
     open_table( 'list greywhite' );
-      foreach( array( 'bleibt', 'umbuchen', 'Bezeichnung', 'Buchungen', 'erste Lieferung', 'letzte Lieferung', 'geliefert', 'gutgeschrieben' ) as $titel )
+      foreach( array( 'bleibt', 'umbuchen', 'Art.-Nr.', 'Bezeichnung', 'Buchungen', 'erste Lieferung', 'letzte Lieferung', 'geliefert', 'gutgeschrieben' ) as $titel )
         open_th( '', '', $titel );
       foreach( $g as $row ) {
         $id = $row['id'];
@@ -116,6 +115,7 @@ foreach( $gruppen as $key => $g ) {
         open_tr();
           open_td( 'center', '', $row['aktiv'] ? "<input type='radio' name='ziel_$key' value='$id' autocomplete='off' $bleibt>" : '' );
           open_td( 'center', '', "<input type='checkbox' name='alt_{$key}[]' value='$id' autocomplete='off' $alt>" );
+          open_td( '', '', $row['artikelnummer'] );
           open_td( '', '', $row['name'] . ( $row['aktiv'] ? '' : ' (deaktiviert)' ) );
           open_td( 'number', '', $row['n'] );
           open_td( '', '', $row['erste'] );
@@ -125,7 +125,7 @@ foreach( $gruppen as $key => $g ) {
       }
       if( ! $readonly ) {
         open_tr();
-          open_td( 'right', "colspan='8'" );
+          open_td( 'right', "colspan='9'" );
             submission_button( 'Zusammenführen', true, 'Die angekreuzten Verpackungen umbuchen und deaktivieren?' );
       }
     close_table();
