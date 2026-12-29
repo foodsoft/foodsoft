@@ -32,7 +32,7 @@ setWindowSubtitle( 'E-Rechnung anzeigen' );
   /* Betraege rechts, buendig unter der Netto-Spalte: */
   .erechnung .abschluss { align-items:flex-start; }
   .erechnung .abschluss table.list { margin-left:auto; }
-  .erechnung .abschluss caption { text-align:right; }
+  .erechnung .abschluss caption { caption-side:bottom; text-align:right; }
   .erechnung table.angaben td { padding:0.1ex 1em 0.1ex 0; vertical-align:top; overflow-wrap:anywhere; }
   .erechnung .bemerkung { white-space:pre-line; margin:0.5em 0; }
   .erechnung table.positionen { width:100%; margin:1em 0; }
