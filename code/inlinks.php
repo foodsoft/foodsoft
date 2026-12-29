@@ -244,6 +244,14 @@ function fc_window_defaults( $name ) {
       $options = array_merge( $large_window_options, array( 'width' => 1100, 'height' => 820 ) );
       break;
     case 'terrakatalog_upload':
+    case 'erechnung':
+      $parameters['window'] = 'erechnung';
+      $parameters['window_id'] = 'erechnung';
+      $parameters['text'] = 'E-Rechnung';
+      $parameters['title'] = 'elektronische Rechnung (XML) anzeigen und drucken...';
+      $parameters['class'] = 'href';
+      $options = array_merge( $large_window_options, array( 'width' => 1000, 'height' => 820 ) );
+      break;
     case 'katalog_upload':
       $parameters['window'] = 'katalog_upload';
       $parameters['window_id'] = 'katalog_upload';

@@ -251,6 +251,8 @@ if( $bestellung['aufschlag_prozent'] > 0 ) {
         open_div( 'oneline' );
           ?> Rechnungsnummer des Lieferanten: <?php  qquad();
           echo string_view( $bestellung['rechnungsnummer'], 40, ( $editable ? 'rechnungsnummer' : false ) );
+          qquad();
+          echo fc_link( 'erechnung', 'text=E-Rechnung anzeigen...' );
         close_div();
       }
 
