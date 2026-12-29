@@ -1486,10 +1486,11 @@ function action_ausgeborgte_produkte( $action, $lieferanten_id ) {
   }
 }
 
-// Suchbegriff fuer den Katalog: Name bis zur ersten Zahl oder Klammer, ohne Satzzeichen und Kaliber
+// Suchbegriff fuer den Katalog: Name bis zur ersten Zahl oder Klammer, ohne Satzzeichen, Kaliber und Plural-s; "Typ" findet auch "Type"
 function katalog_suchbegriff( $name ) {
   $name = html_entity_decode( $name, ENT_QUOTES, 'UTF-8' );
   $kurz = trim( preg_replace( '/[\s,;:.*>]+|\bKal\b/u', ' ', preg_split( '~[\d(/]~', $name )[0] ) );
+  $kurz = preg_replace( array( '/\bType\b/u', '/(\w{4})s\b/u' ), array( 'Typ', '$1' ), $kurz );
   return htmlspecialchars( $kurz !== '' ? $kurz : $name, ENT_QUOTES, 'UTF-8' );
 }
 
@@ -1520,14 +1521,13 @@ function ausgeborgte_produkte_view( $ausgeborgt, $lieferanten_id, $editable ) {
           $aktionen = array();
           $aktionen[] = fc_action( array( 'update' => 1, 'text' => "wieder {$p['artikelnummer']} bestellen" )
             , array( 'action' => 'nummer_zurueck', 'message' => $id ) );
-          if( $p['katalog_a'] === null ) {
-            if( $p['anderes_produkt'] === null )
-              $aktionen[] = fc_action( array( 'update' => 1, 'text' => "{$p['bestellnummer']} als Artikelnummer setzen" )
-                , array( 'action' => 'nummer_setzen', 'message' => $id ) );
-            $aktionen[] = fc_action( array( 'window' => 'artikelsuche', 'produkt_id' => $id, 'lieferanten_id' => $lieferanten_id
-              , 'text' => 'im Katalog suchen...', 'title' => 'Produkt unter neuer Nummer wiederfinden' )
-              , array( 'action' => 'search', 'name' => katalog_suchbegriff( $p['name'] ) ) );
-          }
+          if( $p['katalog_a'] === null && $p['anderes_produkt'] === null )
+            $aktionen[] = fc_action( array( 'update' => 1, 'text' => "{$p['bestellnummer']} als Artikelnummer setzen" )
+              , array( 'action' => 'nummer_setzen', 'message' => $id ) );
+          // auch wenn die Artikelnummer im Katalog steht: sie kann inzwischen etwas anderes bezeichnen
+          $aktionen[] = fc_action( array( 'window' => 'artikelsuche', 'produkt_id' => $id, 'lieferanten_id' => $lieferanten_id
+            , 'text' => 'im Katalog suchen...', 'title' => 'Produkt unter neuer Nummer wiederfinden' )
+            , array( 'action' => 'search', 'name' => katalog_suchbegriff( $p['name'] ) ) );
           open_td( 'oneline', '', implode( ' ', $aktionen ) );
         }
     }
