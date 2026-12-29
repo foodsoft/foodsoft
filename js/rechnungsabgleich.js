@@ -307,6 +307,42 @@ var Rechnungsabgleich = (function() {
     return beste;
   }
 
+  // Zu uebrigen Lieferscheinen die passende Lieferung aus anderen Abrechnungen desselben Lieferanten suchen.
+  // andere: [ { abrechnung_id, namen, lieferungen ('JJJJ-MM-TT'), abgerechnet, rechnungsnummer, produkte } ]
+  // datum: Rechnungsnummer -> Rechnungsdatum ('TT.MM.JJJJ')
+  // Ergebnis: [ { andere, scheine, anzahl, abweichungen, betrag } ], jede Lieferung und jeder Lieferschein hoechstens einmal
+  function weitereLieferungen( positionen, andere, datum ) {
+    const tag = text => Date.parse( text ) / 86400000;
+    // Rechnungen kommen hoechstens einen guten Monat nach der Lieferung; das Lieferdatum in der Foodsoft kann etwas spaeter liegen
+    const zeitlich = ( nr, a ) => a.lieferungen.every( function( l ) {
+      const alter = tag( ( datum[nr] || '' ).split( '.' ).reverse().join( '-' ) ) - tag( l );
+      return alter >= -3 && alter <= 45;
+    } );
+    const treffer = [];
+    for( ;; ) {
+      let beste = null;
+      andere.forEach( function( a ) {
+        if( treffer.some( t => t.andere === a ) )
+          return;
+        const offen = positionen.filter( p => zeitlich( p.rechnung, a ) && ! treffer.some( t => t.scheine.indexOf( schein( p ) ) >= 0 ) );
+        if( ! offen.length )
+          return;
+        const scheine = passendeLieferscheine( offen, a.produkte );
+        const v = vergleichen( offen.filter( p => scheine.indexOf( schein( p ) ) >= 0 ), a.produkte );
+        let betrag = 0;
+        v.zeilen.forEach( z => { betrag += Math.abs( z.differenz ); } );
+        const anteil = betrag / Math.max( v.netto[0], v.netto[1], 0.01 );
+        // Abgerechnetes wieder zu oeffnen nur vorschlagen, wenn es gut passt
+        if( anteil <= ( a.abgerechnet ? 0.2 : 0.5 ) && ( ! beste || anteil < beste.anteil ) )
+          beste = { andere: a, scheine: scheine, anteil: anteil, betrag: betrag, anzahl: v.zeilen.length
+                  , abweichungen: v.zeilen.filter( z => ! z.gleich ).length };
+      } );
+      if( ! beste )
+        return treffer;
+      treffer.push( beste );
+    }
+  }
+
   // Ergebnis von ERechnung.lesen() vereinheitlichen
   function ausERechnung( r, hinweise ) {
     if( /^Gutschrift/.test( r.art ) )
@@ -438,6 +474,38 @@ var Rechnungsabgleich = (function() {
       submit_form( o.aufnahme_form_id );
     }
 
+    function weitereZeigen( positionen ) {
+      const datum = {};
+      Object.keys( rechnungen ).forEach( nr => { datum[nr] = rechnungen[nr].datum; } );
+      const treffer = weitereLieferungen( positionen, o.andere, datum );
+      treffer.forEach( function( t ) {
+        const a = t.andere, name = a.namen.map( n => '„' + n + '“' ).join( ' und ' );
+        const eingetragen = a.rechnungsnummer ? ' Als Rechnungsnummer ist dort „' + a.rechnungsnummer + '“ eingetragen.' : '';
+        const d = o.ausgabe.appendChild( knoten( 'div', 'ok', 'Lieferschein ' + t.scheine.map( s => s.split( '|' )[1] || '(ohne Nummer)' ).join( ', ' )
+          + ' passt zu ' + name + ', geliefert ' + a.lieferungen.map( deutsch ).join( ' und ' ) + ': '
+          + ( t.abweichungen ? t.abweichungen + ' von ' + t.anzahl + ' Produkten weichen ab, zusammen ' + euro( t.betrag ) + ' € netto.'
+                             : 'alle ' + t.anzahl + ' Produkte stimmen überein.' )
+          + ( a.abgerechnet ? ' Diese Lieferung ist schon als abgerechnet markiert.' : '' ) + eingetragen ) );
+        if( o.zusammen_form_id )
+          d.appendChild( knopf( a.abgerechnet ? 'wieder öffnen und gemeinsam abrechnen' : 'gemeinsam abrechnen', function() {
+            if( ! confirm( name + ' zusammen mit dieser Bestellung abrechnen?\n\n'
+                + ( a.abgerechnet ? 'Die Lieferung ist als abgerechnet markiert und wird wieder geöffnet, bis die gemeinsame Abrechnung '
+                                    + 'abgeschlossen ist.' + eingetragen + '\n\n' : '' )
+                + 'Pfand und Extra-Posten beider Abrechnungen werden zusammengezählt. Beim späteren Trennen werden sie nicht wieder aufgeteilt.' ) )
+              return;
+            ausgewaehlt = null;
+            merken();
+            const f = document.getElementById( 'form_' + o.zusammen_form_id );
+            f.elements.message.value = a.abrechnung_id;
+            f.elements.wieder_oeffnen.value = a.abgerechnet ? 1 : 0;
+            submit_form( o.zusammen_form_id );
+          } ) );
+      } );
+      if( treffer.length && o.abgeschlossen )
+        o.ausgabe.appendChild( knoten( 'div', 'warn', 'Diese Abrechnung ist abgeschlossen. Zum Zusammenfassen bitte erst hier wieder öffnen (Fenster „Abrechnung“).' ) );
+      return treffer;
+    }
+
     function rueckfrageZeigen( v ) {
       const zeilen = v.zeilen.filter( wirdGefragt );
       if( ! zeilen.length )
@@ -554,6 +622,8 @@ var Rechnungsabgleich = (function() {
         if( ! ausgewaehlt && auswahl.length < alle.length )
           d.appendChild( knoten( 'div', 'small', 'Vorausgewählt ist, was am besten zur Bestellung passt. Die übrigen Lieferscheine '
                                  + 'gehören vermutlich zu einer anderen Abrechnung.' ) );
+        if( v.zugeordnet )
+          weitereZeigen( positionen.filter( p => auswahl.indexOf( schein( p ) ) < 0 ) );
       }
 
       if( v.anzahl && v.zugeordnet < v.anzahl / 2 )
@@ -633,7 +703,7 @@ var Rechnungsabgleich = (function() {
     zeigen();
   }
 
-  return { starten: starten, vergleichen: vergleichen, passendeLieferscheine: passendeLieferscheine
+  return { starten: starten, vergleichen: vergleichen, passendeLieferscheine: passendeLieferscheine, weitereLieferungen: weitereLieferungen
          , rueckfrage: rueckfrage, ausERechnung: ausERechnung, ausTerra: ausTerra };
 })();
 

@@ -17,7 +17,7 @@
 // rechnungsabgleich_test.js --- prueft js/rechnungsabgleich.js und Terra.waren() in Node, mit erfundenen Rechnungen
 
 const Terra = require('../js/terra.js');
-const { vergleichen, passendeLieferscheine, rueckfrage, ausTerra, ausERechnung } = require('../js/rechnungsabgleich.js');
+const { vergleichen, passendeLieferscheine, weitereLieferungen, rueckfrage, ausTerra, ausERechnung } = require('../js/rechnungsabgleich.js');
 
 let fehler = 0;
 function gleich(was, ist, soll) {
@@ -149,4 +149,18 @@ gleich('Nummer gehört einem gelieferten Produkt: das hat Vorrang'
   , vergleichen([position('601', 'Anderes', 1, 'ST', 9)], [geborgt, produkt('601', 'Anderes', 1, 9)]).zeilen.map(z => z.name), ['Anderes', 'Spinat']);
 gleich('... nicht geliefertes nicht'
   , vergleichen([position('601', 'Anderes', 4, 'ST', 2)], [geborgt, produkt('601', 'Anderes', 0, 9)]).zeilen.map(z => z.name), ['Spinat']);
+
+// Sammelrechnung: Lieferung zum uebrigen Lieferschein suchen
+const pos2 = (nr, menge, schein) => position(nr, 'P' + nr, menge, 'EA', 2, { lieferschein: schein, rechnung: 'R1' });
+const lieferung = (id, tag, produkte, mehr) => ({ abrechnung_id: id, namen: ['B' + id], lieferungen: [tag], abgerechnet: false, rechnungsnummer: '', produkte, ...mehr });
+const sammel = (positionen, andere) => weitereLieferungen(positionen, andere, { R1: '20.01.2026' }).map(t => [t.andere.abrechnung_id, t.scheine, t.abweichungen]);
+const gut = [produkt('1', 'P1', 5, 2), produkt('2', 'P2', 5, 2)], maessig = [produkt('1', 'P1', 2, 2), produkt('2', 'P2', 5, 2)], falsch = [produkt('3', 'P3', 5, 2)];
+const l1 = [pos2('1', 5, 'L1'), pos2('2', 5, 'L1')];
+gleich('beste Lieferung', sammel(l1, [lieferung(1, '2026-01-02', maessig), lieferung(2, '2026-01-09', gut), lieferung(3, '2026-01-16', falsch)]), [[2, ['R1|L1'], 0]]);
+gleich('mäßig passend: nur wenn noch nicht abgerechnet', [false, true].map(abgerechnet => sammel(l1, [lieferung(1, '2026-01-02', maessig, { abgerechnet })]).length), [1, 0]);
+gleich('gut passend: auch abgerechnet', sammel(l1, [lieferung(2, '2026-01-09', gut, { abgerechnet: true })]).length, 1);
+gleich('Lieferung nach der Rechnung oder lange davor', sammel(l1, [lieferung(1, '2026-01-30', gut), lieferung(2, '2025-11-01', gut)]), []);
+gleich('nichts passt', sammel(l1, [lieferung(1, '2026-01-02', falsch)]), []);
+gleich('drei Lieferungen auf einer Rechnung', sammel(l1.concat([pos2('3', 5, 'L2')]), [lieferung(1, '2026-01-02', falsch), lieferung(2, '2026-01-09', gut)]), [[1, ['R1|L2'], 0], [2, ['R1|L1'], 0]]);
+gleich('schon zusammengefasste Lieferungen als Ganzes', sammel(l1.concat([pos2('3', 5, 'L2')]), [lieferung(1, '2026-01-02', gut.concat(falsch))]), [[1, ['R1|L1', 'R1|L2'], 0]]);
 process.exit(fehler ? 1 : 0);

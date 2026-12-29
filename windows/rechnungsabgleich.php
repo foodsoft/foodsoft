@@ -24,6 +24,15 @@ assert( $angemeldet ) or exit();
 
 need_http_var( 'abrechnung_id', 'U', true );
 
+get_http_var( 'action', 'w', '' );
+if( $action == 'zusammenfassen' && hat_dienst(4) && ! $readonly ) {
+  need_http_var( 'message', 'U' );         // die andere Abrechnung
+  need_http_var( 'wieder_oeffnen', 'u' );  // 1: sie war beim Klick als abgerechnet angezeigt
+  sql_abrechnungen_zusammenfassen( $abrechnung_id, $message, $wieder_oeffnen );
+  div_msg( 'ok', 'Zusammengefasst. Verglichen wird jetzt mit allen Bestellungen dieser Abrechnung.' );
+  $action = '';
+}
+
 $bestell_id_set = sql_abrechnung_set( $abrechnung_id );
 need( $bestell_id_set, 'Abrechnung nicht gefunden' );
 $editable = ( hat_dienst(4) and ! $readonly );
@@ -39,7 +48,6 @@ setWindowSubtitle( 'Rechnung mit Bestellung vergleichen' );
 
 $bestellung = sql_bestellung( $abrechnung_id );
 
-get_http_var( 'action', 'w', '' );
 $editable or $action = '';
 
 if( $action == 'aufnehmen' )
@@ -107,6 +115,27 @@ if( $action == 'aufnehmen_formular' ) {
   medskip();
 }
 
+// ein Produkt einer Bestellung fuer Rechnungsabgleich.vergleichen()
+$js_produkt = function( $b_id, $p ) {
+  return array(
+    'id' => (int) $p['produkt_id']
+  , 'bestell_id' => (int) $b_id
+  , 'nummer' => $p['artikelnummer'] ? (string) $p['artikelnummer'] : ''
+  , 'bestellnummer' => html_entity_decode( $p['bestellnummer'], ENT_QUOTES, 'UTF-8' )
+  , 'name' => trim( html_entity_decode( $p['produkt_name'], ENT_QUOTES, 'UTF-8' ) )
+  , 'menge' => $p['liefermenge'] / $p['lv_faktor']
+  , 'verteilt' => ( $p['verteilmenge'] + $p['basarmenge'] + $p['muellmenge'] ) / $p['lv_faktor']
+  , 'preis' => (float) $p['lieferpreis']
+  , 'mwst' => (float) $p['mwst']
+  , 'einheit' => $p['kan_liefereinheit']
+  , 'mass' => (float) $p['kan_liefermult']
+  , 'anzeige' => $p['liefereinheit_anzeige']
+  , 'lv_faktor' => (float) $p['lv_faktor']
+  , 'v_einheit' => $p['kan_verteileinheit']
+  , 'v_mass' => (float) $p['kan_verteilmult']
+  );
+};
+
 $js_produkte = array();
 $js_bestellungen = array();
 $links = '';
@@ -124,23 +153,7 @@ foreach( $bestell_id_set as $b_id ) {
     open_td( '', '', fc_link( 'lieferschein', "bestell_id=$b_id,class=href,text=zum Lieferschein..." ) . ' '
       . fc_link( 'verteilliste', "bestell_id=$b_id,class=href,text=zur Verteilliste..." ) );
   foreach( sql_bestellung_produkte( [ 'bestell_id' => $b_id ] ) as $p ) {
-    $js_produkte[] = array(
-      'id' => (int) $p['produkt_id']
-    , 'bestell_id' => (int) $b_id
-    , 'nummer' => $p['artikelnummer'] ? (string) $p['artikelnummer'] : ''
-    , 'bestellnummer' => html_entity_decode( $p['bestellnummer'], ENT_QUOTES, 'UTF-8' )
-    , 'name' => trim( html_entity_decode( $p['produkt_name'], ENT_QUOTES, 'UTF-8' ) )
-    , 'menge' => $p['liefermenge'] / $p['lv_faktor']
-    , 'verteilt' => ( $p['verteilmenge'] + $p['basarmenge'] + $p['muellmenge'] ) / $p['lv_faktor']
-    , 'preis' => (float) $p['lieferpreis']
-    , 'mwst' => (float) $p['mwst']
-    , 'einheit' => $p['kan_liefereinheit']
-    , 'mass' => (float) $p['kan_liefermult']
-    , 'anzeige' => $p['liefereinheit_anzeige']
-    , 'lv_faktor' => (float) $p['lv_faktor']
-    , 'v_einheit' => $p['kan_verteileinheit']
-    , 'v_mass' => (float) $p['kan_verteilmult']
-    );
+    $js_produkte[] = $js_produkt( $b_id, $p );
     $links .= "<span id='abgleich_{$b_id}_{$p['produkt_id']}'>" . fc_link( 'produktpreise', array(
       'produkt_id' => $p['produkt_id'], 'bestell_id' => $b_id, 'text' => trim( $p['produkt_name'] ), 'class' => 'href'
     ) ) . '</span>';
@@ -199,11 +212,44 @@ if( $editable ) {
   close_form();
 }
 
+// Enthaelt die Rechnung weitere Lieferscheine, sucht der Browser hier die passende Lieferung:
+$js_andere = array();
+foreach( sql_benachbarte_abrechnungen( $abrechnung_id, 45 ) as $a_id => $bestellungen ) {
+  $produkte = array();
+  $namen = array();
+  $nummern = array();
+  foreach( $bestellungen as $b ) {
+    $namen[] = html_entity_decode( $b['name'], ENT_QUOTES, 'UTF-8' );
+    $nummern[] = trim( html_entity_decode( $b['rechnungsnummer'], ENT_QUOTES, 'UTF-8' ) );
+    foreach( sql_bestellung_produkte( [ 'bestell_id' => $b['id'] ] ) as $p ) {
+      if( $p['liefermenge'] > 0 )
+        $produkte[] = $js_produkt( $b['id'], $p );
+    }
+  }
+  if( $produkte )
+    $js_andere[] = array(
+      'abrechnung_id' => (int) $a_id
+    , 'namen' => $namen
+    , 'lieferungen' => array_map( function( $b ) { return substr( $b['lieferung'], 0, 10 ); }, $bestellungen )
+    , 'abgerechnet' => $bestellungen[0]['rechnungsstatus'] == STATUS_ABGERECHNET
+    , 'rechnungsnummer' => implode( ', ', array_unique( array_filter( $nummern ) ) )
+    , 'produkte' => $produkte
+    );
+}
+
+if( $editable ) {
+  $zusammen_form_id = open_form( '', 'action=zusammenfassen,message=,wieder_oeffnen=0' );
+  close_form();
+}
+
 $js_optionen = json_encode( array(
   'abrechnung_id' => (int) $abrechnung_id
 , 'form_id' => $editable ? (int) $uebernahme_form_id : 0
 , 'aufnahme_form_id' => $editable ? (int) $aufnahme_form_id : 0
+, 'zusammen_form_id' => $editable ? (int) $zusammen_form_id : 0
+, 'abgeschlossen' => $status != STATUS_VERTEILT
 , 'bestellungen' => (object) $js_bestellungen
+, 'andere' => $js_andere
 , 'produkte' => $js_produkte
 , 'adressen' => array(
     'worker' => $foodsoftdir . '/' . mit_version( 'js/terra_worker.js' )
