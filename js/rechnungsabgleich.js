@@ -135,6 +135,7 @@ var Rechnungsabgleich = (function() {
     , menge: [ null, null ], preis: [ [], [] ], netto: [ 0, 0 ]
     , abweichend: { menge: false, preis: false, mwst: false }
     , gruende: [], bemerkungen: []
+    , preisFalsch: []   // Bestellungen, deren Preis nicht auf der Rechnung steht
     };
     const preisDazu = ( liste, x ) => { if( ! liste.some( y => Math.abs( x - y ) < 0.00005 ) ) liste.push( x ); };
 
@@ -173,6 +174,11 @@ var Rechnungsabgleich = (function() {
       // Preise auf der Rechnung haben meist nur zwei Stellen
       const fehlt = ( a, b ) => a.some( x => ! b.some( y => Math.abs( x - y ) < 0.005 ) );
       z.abweichend.preis = fehlt( z.preis[0], z.preis[1] ) || fehlt( z.preis[1], z.preis[0] );
+      produkte.forEach( function( p ) {
+        const faktor = p.einheit === erstes.einheit ? p.mass / erstes.mass : 1;
+        if( fehlt( [ p.preis / faktor ], z.preis[1] ) )
+          z.preisFalsch.push( p.bestell_id );
+      } );
       if( fremd && ( z.abweichend.menge || z.abweichend.preis ) )
         z.gruende.push( 'andere Einheit: Rechnung in ' + einheitText( position.einheit ) + ', Foodsoft in ' + erstes.anzeige
                         + ( Math.abs( z.differenz ) < 0.015 ? ', gleicher Betrag' : '' ) );
@@ -276,7 +282,7 @@ var Rechnungsabgleich = (function() {
     } ) );
   }
 
-  // o: { auswahl (Dateifeld), ausgabe (Element), abrechnung_id, produkte, adressen }
+  // o: { auswahl (Dateifeld), ausgabe (Element), abrechnung_id, bestellungen: { id: Name }, produkte, adressen }
   // Fuer die Links zu den Produkten gibt es Elemente mit id "abgleich_<bestell_id>_<produkt_id>".
   function starten( o ) {
     const merkname = 'rechnungsabgleich_' + o.abrechnung_id;
@@ -307,10 +313,28 @@ var Rechnungsabgleich = (function() {
       return knoten( 'label', 'haken', [ f, ' ' + text ] );
     }
 
-    function produktLink( z ) {
-      const p = z.produkte[0];
-      const vorlage = p && document.getElementById( 'abgleich_' + p.bestell_id + '_' + p.id );
-      return vorlage ? vorlage.firstElementChild.cloneNode( true ) : z.name;
+    function preisLink( p, text ) {
+      const vorlage = document.getElementById( 'abgleich_' + p.bestell_id + '_' + p.id );
+      if( ! vorlage )
+        return text;
+      const a = vorlage.firstElementChild.cloneNode( true );
+      a.textContent = text;
+      return a;
+    }
+
+    // Der Preis wird je Bestellung gewaehlt. Sind mehrere zusammengefasst, bekommt deshalb jede ihren eigenen Link.
+    function produktZelle( z ) {
+      if( ! z.produkte.length )
+        return knoten( 'td', '', z.name );
+      if( Object.keys( o.bestellungen ).length < 2 )
+        return knoten( 'td', '', preisLink( z.produkte[0], z.name ) );
+      const td = knoten( 'td', '', z.name );
+      z.produkte.forEach( function( p ) {
+        td.appendChild( knoten( 'div', 'small', [ preisLink( p, o.bestellungen[ p.bestell_id ] ), ': '
+        , knoten( 'span', z.preisFalsch.indexOf( p.bestell_id ) >= 0 ? 'abweichend' : ''
+                , zahl( p.menge ) + ' × ' + preisText( p.preis ) ) ] ) );
+      } );
+      return td;
     }
 
     function tabelle( v, zusatz ) {
@@ -321,7 +345,7 @@ var Rechnungsabgleich = (function() {
       ] ) );
       let summe = 0;
       ( alleZeigen ? v.zeilen : abweichungen ).forEach( function( z ) {
-        const name = knoten( 'td', '', produktLink( z ) );
+        const name = produktZelle( z );
         if( ! z.gleich && z.rechnungsname && nurName( z.rechnungsname ) !== nurName( z.name ) )
           name.appendChild( knoten( 'div', 'small', 'Rechnung: ' + z.rechnungsname ) );
         const klasse = art => 'number' + ( z.abweichend[art] ? ' abweichend' : '' );

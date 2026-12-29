@@ -37,7 +37,7 @@ $bestellung = sql_bestellung( $abrechnung_id );
 ?>
 <style type='text/css'>
   #abgleich_ausgabe > * { margin:0.7em 0; }
-  #abgleich_ausgabe td.abweichend { background-color:#ffffa0; }
+  #abgleich_ausgabe .abweichend { background-color:#ffffa0; }
   #abgleich_ausgabe input.button { margin-left:1em; }
   #abgleich_ausgabe label.haken { margin-right:1em; }
   @media print { .auswahl, #abgleich_ausgabe input, #abgleich_ausgabe label.haken { display:none !important; } }
@@ -47,6 +47,7 @@ $bestellung = sql_bestellung( $abrechnung_id );
 echo '<h1>Rechnung vergleichen: ' . sql_lieferant_name( $bestellung['lieferanten_id'] ) . '</h1>';
 
 $js_produkte = array();
+$js_bestellungen = array();
 $links = '';
 open_table( 'list' );
   open_tr();
@@ -55,6 +56,7 @@ open_table( 'list' );
     open_th( '', '', 'Korrigieren' );
 foreach( $bestell_id_set as $b_id ) {
   $b = sql_bestellung( $b_id );
+  $js_bestellungen[$b_id] = html_entity_decode( $b['name'], ENT_QUOTES, 'UTF-8' );
   open_tr();
     open_td( '', '', $b['name'] );
     open_td( '', '', $b['lieferdatum_trad'] );
@@ -96,6 +98,7 @@ close_div();
 
 $js_optionen = json_encode( array(
   'abrechnung_id' => (int) $abrechnung_id
+, 'bestellungen' => (object) $js_bestellungen
 , 'produkte' => $js_produkte
 , 'adressen' => array(
     'worker' => $foodsoftdir . '/' . mit_version( 'js/terra_worker.js' )
