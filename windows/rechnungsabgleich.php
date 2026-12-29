@@ -48,6 +48,7 @@ if( $action == 'uebernehmen' ) {
   need_http_var( 'produkt_id', 'U' );
   need_http_var( 'wert', 'f' );  // Preis netto bzw. Menge, je Liefereinheit
   need_http_var( 'alt', 'f' );   // was beim Klick angezeigt war
+  need_http_var( 'stueck', 'u' ); // nur bei Preis: neue Stückzahl je Liefereinheit, 0: unverändert
   need( in_array( $bestell_id, $bestell_id_set ), 'Bestellung gehört nicht zu dieser Abrechnung' );
   $produkt = current( sql_bestellung_produkte( [ 'bestell_id' => $bestell_id, 'produkt_id' => $produkt_id ] ) );
   need( $produkt, 'Produkt gehört nicht zu dieser Bestellung' );
@@ -57,8 +58,9 @@ if( $action == 'uebernehmen' ) {
     div_msg( 'warn', "{$produkt['produkt_name']}: nichts geändert, denn der Wert in der Foodsoft ist inzwischen ein anderer." );
   } else switch( $art ) {
     case 'preis':
-      $neu = sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $wert );
-      div_msg( 'ok', "{$produkt['produkt_name']}: Preis auf " . (float) $wert . ' gesetzt ('
+      $neu = sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $wert, $stueck );
+      div_msg( 'ok', "{$produkt['produkt_name']}: Preis auf " . (float) $wert
+        . ( $stueck ? " und $stueck Stück je {$produkt['liefereinheit_anzeige']}" : '' ) . ' gesetzt ('
         . ( $neu ? 'neuer Preiseintrag ab Lieferdatum' : 'vorhandener Preiseintrag' ) . ').' );
       break;
     case 'menge':
@@ -120,6 +122,8 @@ foreach( $bestell_id_set as $b_id ) {
     , 'mass' => (float) $p['kan_liefermult']
     , 'anzeige' => $p['liefereinheit_anzeige']
     , 'lv_faktor' => (float) $p['lv_faktor']
+    , 'v_einheit' => $p['kan_verteileinheit']
+    , 'v_mass' => (float) $p['kan_verteilmult']
     );
     $links .= "<span id='abgleich_{$b_id}_{$p['produkt_id']}'>" . fc_link( 'produktpreise', array(
       'produkt_id' => $p['produkt_id'], 'bestell_id' => $b_id, 'text' => trim( $p['produkt_name'] ), 'class' => 'href'
@@ -142,7 +146,7 @@ open_div( '', "id='abgleich_ausgabe'" );
 close_div();
 
 if( $editable ) {
-  $uebernahme_form_id = open_form( '', 'action=uebernehmen,art=,bestell_id=,produkt_id=,wert=,alt=' );
+  $uebernahme_form_id = open_form( '', 'action=uebernehmen,art=,bestell_id=,produkt_id=,wert=,alt=,stueck=0' );
   close_form();
 }
 

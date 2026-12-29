@@ -57,7 +57,8 @@ var Rechnungsabgleich = (function() {
   // Rechnungspositionen den Produkten zuordnen und vergleichen.
   // positionen: [ { nummer, name, menge, einheit, preis, summe, mwst, bemerkung, lieferschein } ]
   // produkte: je Bestellung und Produkt { id, bestell_id, nummer, bestellnummer, name, menge und verteilt (in Liefereinheiten),
-  //   preis (netto je Liefereinheit), mwst, einheit ('g', 'ml', 'ST', ...), mass (z. B. 500 bei 500 g), anzeige ('500 g'), lv_faktor }
+  //   preis (netto je Liefereinheit), mwst, einheit ('g', 'ml', 'ST', ...), mass (z. B. 500 bei 500 g), anzeige ('500 g'), lv_faktor,
+  //   v_einheit und v_mass (Verteileinheit, z. B. 'ST' und 1) }
   // Ergebnis: { zeilen, netto: [ foodsoft, rechnung ], brutto: [ foodsoft, rechnung ], anzahl, zugeordnet }
   function vergleichen( positionen, produkte ) {
     const gruppen = new Map(), nachBestellnummer = {}, nachName = {};
@@ -135,7 +136,8 @@ var Rechnungsabgleich = (function() {
     , menge: [ null, null ], preis: [ [], [] ], netto: [ 0, 0 ]
     , abweichend: { menge: false, preis: false, mwst: false }
     , gruende: [], bemerkungen: []
-    , aktionen: []      // zum Uebernehmen: { art, bestell_id, produkt_id, wert, alt, text }, nur wenn eindeutig
+    , aktionen: []      // zum Uebernehmen: { art, bestell_id, produkt_id, wert, alt, text }, nur wenn eindeutig;
+                        // mit stueck und frage, wenn sich die Stückzahl je Kiste ändert
     , fehlt: false      // geliefert, aber nicht berechnet: entweder doch nicht gekommen oder vom Lieferanten vergessen
     , preisFalsch: []   // Bestellungen, deren Preis nicht auf der Rechnung steht
     };
@@ -182,16 +184,32 @@ var Rechnungsabgleich = (function() {
       // Preise auf der Rechnung haben meist nur zwei Stellen
       const fehlt = ( a, b ) => a.some( x => ! b.some( y => Math.abs( x - y ) < 0.005 ) );
       z.abweichend.preis = fehlt( z.preis[0], z.preis[1] ) || fehlt( z.preis[1], z.preis[0] );
+      // "Salat 12 St" als eine Kiste berechnet, die Foodsoft teilt die Kiste aber in 8 auf:
+      const m = position.name.match( /(?:^|\s)(\d+)\s*(?:St|Stk|Stück)\.?(?=\s|$)/i );
+      const jeKiste = m && ! fremd && STUECK.indexOf( position.einheit.toUpperCase() ) < 0 && ! MASSE[ position.einheit.toUpperCase() ]
+                      ? Number( m[1] ) : 0;
+      const stueck = p => p.lv_faktor * p.v_mass;
+      const andereStueckzahl = p => jeKiste > 0 && p.v_einheit === 'ST' && p.einheit !== 'ST'
+                                    && stueck( p ) > 1.0005 && Math.abs( jeKiste - stueck( p ) ) > 0.0005;
       produkte.forEach( function( p ) {
         const faktor = p.einheit === erstes.einheit ? p.mass / erstes.mass : 1;
-        if( fehlt( [ p.preis / faktor ], z.preis[1] ) )
+        const falsch = fehlt( [ p.preis / faktor ], z.preis[1] );
+        if( falsch )
           z.preisFalsch.push( p.bestell_id );
-        else
-          return;
-        if( ! fremd && z.preis[1].length === 1 && z.preis[1][0] > 0 ) {
-          const wert = runde( z.preis[1][0] * faktor, 4 );
-          aktion( 'preis', p, wert, p.preis, 'Preis ' + preisText( wert ) + ' übernehmen' );
+        const wert = falsch ? runde( z.preis[1][0] * faktor, 4 ) : p.preis;
+        const moeglich = ! falsch || ( ! fremd && z.preis[1].length === 1 && wert > 0 );
+        if( andereStueckzahl( p ) && moeglich ) {
+          const je = jeKiste + ' St je ' + p.anzeige;
+          aktion( 'preis', p, wert, p.preis, falsch ? 'Preis ' + preisText( wert ) + ' und ' + je + ' übernehmen' : je + ' übernehmen' );
+          const a = z.aktionen[ z.aktionen.length - 1 ];
+          a.stueck = jeKiste;
+          a.frage = p.name + ': ' + je + ' statt ' + zahl( stueck( p ) ) + '?\n\n'
+                    + 'Geliefert: ' + zahl( p.menge * jeKiste ) + ' statt ' + zahl( p.menge * stueck( p ) ) + ' St. Netto je St: '
+                    + euro( wert / jeKiste ) + ' statt ' + euro( p.preis / stueck( p ) ) + ' €.\n'
+                    + 'Die Zuteilungen bleiben, der Rest steht dann im Basar.';
         }
+        if( falsch && moeglich )
+          aktion( 'preis', p, wert, p.preis, ( andereStueckzahl( p ) ? 'nur ' : '' ) + 'Preis ' + preisText( wert ) + ' übernehmen' );
       } );
       // sind mehrere Bestellungen zusammengefasst, ist sonst unklar, welche Menge falsch ist:
       if( z.abweichend.menge && ! fremd && z.menge[1] > 0 && ( geliefert.length === 1 || g.produkte.length === 1 ) )
@@ -210,11 +228,9 @@ var Rechnungsabgleich = (function() {
         z.abweichend.mwst = true;
         z.gruende.push( 'MwSt laut Rechnung ' + satz[0].mwst + ' %, Foodsoft ' + erstes.mwst + ' %' );
       }
-      // "Salat 12 St" als eine Kiste berechnet, die Foodsoft teilt die Kiste aber in 8 auf:
-      const stueck = position.name.match( /(?:^|\s)(\d+)\s*(?:St|Stk|Stück)\.?(?=\s|$)/i );
-      if( stueck && STUECK.indexOf( position.einheit.toUpperCase() ) < 0 && ! MASSE[ position.einheit.toUpperCase() ]
-          && erstes.lv_faktor > 1.0005 && Math.abs( stueck[1] - erstes.lv_faktor ) > 0.0005 )
-        z.gruende.push( 'laut Rechnung ' + stueck[1] + ' St je ' + erstes.anzeige + ', Foodsoft ' + zahl( erstes.lv_faktor ) );
+      const kisten = produkte.filter( andereStueckzahl );
+      if( kisten.length )
+        z.gruende.push( 'laut Rechnung ' + jeKiste + ' St je ' + erstes.anzeige + ', Foodsoft ' + zahl( stueck( kisten[0] ) ) );
     }
     z.gleich = ! z.gruende.length;
     return z;
@@ -386,10 +402,13 @@ var Rechnungsabgleich = (function() {
       const unsicher = Object.keys( rechnungen ).some( nr => rechnungen[nr].hinweise.length );
       if( a.art === 'null' && ! confirm( 'Nicht geliefert: Liefermenge und alle Zuteilungen an Gruppen auf 0 setzen?' ) )
         return;
+      if( a.frage && ! confirm( a.frage ) )
+        return;
       if( unsicher && ! confirm( 'Die Rechnung geht beim Nachrechnen nicht auf, vielleicht wurde sie falsch gelesen. Trotzdem übernehmen?' ) )
         return;
       const f = document.getElementById( 'form_' + o.form_id );
       [ 'art', 'bestell_id', 'produkt_id', 'wert', 'alt' ].forEach( name => { f.elements[name].value = a[name]; } );
+      f.elements.stueck.value = a.stueck || 0;
       submit_form( o.form_id );
     }
 
