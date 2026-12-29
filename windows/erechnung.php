@@ -35,8 +35,24 @@ setWindowSubtitle( 'E-Rechnung anzeigen' );
   .erechnung table.positionen tbody th { text-align:left; }
   .erechnung tr { break-inside:avoid; }
   .erechnung .fuss { margin-top:2em; }
+  .erechnung table.positionen th { white-space:nowrap; }
+  .erechnung table.positionen th:nth-child(3) { width:60%; }
+  .erechnung .zusatz { white-space:nowrap; }
   @media print {
     #header, .auswahl, .erechnung .ok { display:none !important; }
+    /* kompakt, damit je Position moeglichst eine Zeile reicht: */
+    div#payload { padding:0; }
+    .erechnung, .erechnung table td, .erechnung table th, .erechnung caption { font-size:8pt !important; line-height:1.2; }
+    .erechnung .small, .erechnung table .small, .erechnung table.small td { font-size:7pt !important; }
+    .erechnung h1 { font-size:12pt; margin:0 0 1ex 0; }
+    .erechnung .parteien { gap:1ex 2em; margin:1ex 0; }
+    .erechnung .partei { max-width:30%; }
+    .erechnung table.positionen { margin:1ex 0; }
+    .erechnung table.list td, .erechnung table.list th { padding:0.2ex 0.7ex !important; }
+    .erechnung table.angaben td { padding:0 1em 0 0; }
+    .erechnung table.kopf, .erechnung table.kopf tbody { display:block; }
+    .erechnung table.kopf tr { display:inline-block; margin-right:2em; }
+    .erechnung .fuss { margin-top:1ex; }
   }
 </style>
 <script type='text/javascript' src='<?php echo $foodsoftdir . '/' . mit_version( "js/erechnung.js" ); ?>'></script>
