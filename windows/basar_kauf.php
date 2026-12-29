@@ -81,7 +81,7 @@ if( $nur_inventur )
   type="font/woff2"
   crossorigin></link>
 <link rel="stylesheet" href='<?php echo $foodsoftdir; ?>/fonts/material-symbols.css'></link>
-<script type="text/javascript" src='<?php echo $foodsoftdir; ?>/js/lib/quagga.min.js'></script>
+<script type="text/javascript" src='<?php echo $foodsoftdir . '/' . mit_version( "js/lib/quagga.min.js" ); ?>'></script>
 <?php
 
 $ajax_url = preg_replace( '/&amp;/', '&', fc_link('self', ['download' => 'basar_kauf', 'context' => 'action'] ) );

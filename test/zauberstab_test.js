@@ -15,11 +15,11 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-// zauberstab_test.js --- prueft MagicCalculator.calculate() aus js/foodsoft-3.js in Node
+// zauberstab_test.js --- prueft MagicCalculator.calculate() aus js/foodsoft.js in Node
 
 const fs = require('fs');
 const path = require('path');
-const quelle = fs.readFileSync(path.join(__dirname, '../js/foodsoft-3.js'), 'utf8');
+const quelle = fs.readFileSync(path.join(__dirname, '../js/foodsoft.js'), 'utf8');
 const start = quelle.indexOf('var MagicCalculator');
 const klasse = quelle.slice(start, quelle.indexOf('\n});', start) + 4);
 Array.prototype.each = Array.prototype.forEach;

@@ -37,7 +37,6 @@ chmod 644 code/katalogsuche.php
 chmod 644 code/login.php
 chmod 644 code/views.php
 chmod 644 code/zuordnen.php
-chmod 777 css/foodsoft-2.css
 chmod 644 css/foodsoft.css
 chmod 644 css/modified.gif
 chmod 644 css/readonly.gif
@@ -94,7 +93,7 @@ chmod 644 img/question_small.png
 chmod 644 img/reload_black.gif
 chmod 644 index.php
 chmod 644 js/Acronyms.js
-chmod 644 js/foodsoft-3.js
+chmod 644 js/foodsoft.js
 chmod 644 js/lib/papaparse.js
 chmod 644 js/lib/papaparse.js-LICENSE
 chmod 644 js/lib/papaparse.min.js

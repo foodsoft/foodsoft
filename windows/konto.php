@@ -31,7 +31,7 @@ if( ! $ajax ) {
   setWikiHelpTopic( 'foodsoft:kontoverwaltung' );
 
   ?>
-  <script type="text/javascript" src='<?php echo $foodsoftdir; ?>/js/lib/papaparse.min.js'></script>
+  <script type="text/javascript" src='<?php echo $foodsoftdir . '/' . mit_version( "js/lib/papaparse.min.js" ); ?>'></script>
   <h1>Bankkonten</h1><?php
 }
 

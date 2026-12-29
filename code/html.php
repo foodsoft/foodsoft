@@ -397,6 +397,13 @@ function close_fieldset() {
   close_tag( 'fieldset' );
 }
 
+// mit_version(): haengt an den Pfad einer js- oder css-Datei (relativ zum Foodsoft-Verzeichnis) den Zeitpunkt der letzten
+// Aenderung an. So laden Browser geaenderte Dateien sofort neu, ohne dass man sie umbenennen muss.
+//
+function mit_version( $datei ) {
+  return "$datei?v=" . filemtime( dirname( __DIR__ ) . "/$datei" );
+}
+
 function open_javascript( $js = '' ) {
   echo "\n";
   open_tag( 'script', '', "type='text/javascript'" );

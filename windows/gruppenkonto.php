@@ -30,7 +30,7 @@ if( $meinkonto ) {
   setWikiHelpTopic( 'foodsoft:MeinKonto' );
 
   ?>
-    <script type="text/javascript" src='<?php echo $foodsoftdir; ?>/js/lib/qrcode.min.js'></script>
+    <script type="text/javascript" src='<?php echo $foodsoftdir . '/' . mit_version( "js/lib/qrcode.min.js" ); ?>'></script>
   <?php
 
   $gruppen_id = $login_gruppen_id;
