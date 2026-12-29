@@ -4714,7 +4714,8 @@ function sql_insert_produktpreis (
 }
 
 // sql_produktpreis_ab: Preiseintrag, der ab $tag (JJJJ-MM-TT, 0 Uhr) bis zum naechsten Eintrag gilt. $soll: Spalten aus produktpreise.
-// Gilt an dem Tag schon ein gleicher Eintrag, wird er wiederverwendet. Rueckgabe: array( id, neu angelegt? )
+// Gilt an dem Tag schon ein gleicher Eintrag, wird er wiederverwendet; ist erst der naechste gleich, beginnt er nun schon an $tag
+// (etwa wenn ein Produkt erst nach der Lieferung angelegt wurde). Rueckgabe: array( id, neu angelegt? )
 //
 function sql_produktpreis_ab( $produkt_id, $soll, $tag ) {
   $beginn = "$tag 00:00:00";
@@ -4725,26 +4726,41 @@ function sql_produktpreis_ab( $produkt_id, $soll, $tag ) {
     ORDER BY zeitstart, id
   " ) );
 
+  $gleich = function( $p ) use( $soll ) {
+    foreach( array( 'liefereinheit', 'verteileinheit' ) as $feld ) {  // "1 kg" ist dasselbe wie "1000 g"
+      if( kanonische_einheit( $p[$feld], false ) != kanonische_einheit( $soll[$feld], false ) )
+        return false;
+    }
+    foreach( array( 'lv_faktor', 'gebindegroesse', 'mwst', 'pfand' ) as $feld ) {
+      if( abs( $p[$feld] - $soll[$feld] ) > 0.00001 )
+        return false;
+    }
+    // Rechnungen haben meist nur zwei Stellen:
+    return abs( $p['lieferpreis'] - $soll['lieferpreis'] ) < 0.005
+           && (string) $p['bestellnummer'] === (string) $soll['bestellnummer'];
+  };
+
   $gueltig = array();
   $naechster = false;
   $preis_id = 0;
   foreach( $preise as $p ) {
     if( $p['zeitstart'] > $beginn ) {
-      $naechster = $naechster ? $naechster : $p['zeitstart'];
+      $naechster = $naechster ? $naechster : $p;
     } else if( $p['zeitende'] === null || $p['zeitende'] >= $beginn ) {
       $gueltig[] = $p;
-      // Rechnungen haben meist nur zwei Stellen:
-      $gleich = abs( $p['lieferpreis'] - $soll['lieferpreis'] ) < 0.005
-        && (string) $p['bestellnummer'] === (string) $soll['bestellnummer'];
-      foreach( array( 'liefereinheit', 'verteileinheit', 'lv_faktor', 'gebindegroesse', 'mwst', 'pfand' ) as $feld )
-        $gleich = $gleich && ( is_numeric( $soll[$feld] ) ? abs( $p[$feld] - $soll[$feld] ) < 0.00001 : $p[$feld] == $soll[$feld] );
-      if( $gleich )
+      if( $gleich( $p ) )
         $preis_id = $p['id'];
     }
   }
 
-  $neu = ! $preis_id;
-  if( $neu ) {
+  $neu = false;
+  if( ! $preis_id && $naechster && $gleich( $naechster ) ) {
+    $preis_id = $naechster['id'];
+    sql_update( 'produktpreise', $preis_id, array( 'zeitstart' => $beginn ) );
+    foreach( $gueltig as $p )
+      sql_update( 'produktpreise', $p['id'], array( 'zeitende' => date( 'Y-m-d H:i:s', strtotime( $beginn ) - 1 ) ) );
+  } else if( ! $preis_id ) {
+    $neu = true;
     $werte = array( 'produkt_id' => $produkt_id, 'lieferpreis' => $soll['lieferpreis'], 'zeitstart' => $beginn );
     foreach( array( 'bestellnummer', 'gebindegroesse', 'mwst', 'pfand', 'liefereinheit', 'verteileinheit', 'lv_faktor'
                   , 'herkunft', 'verband', 'hersteller', 'ean_einzeln', 'bemerkung' ) as $feld ) {
@@ -4752,7 +4768,7 @@ function sql_produktpreis_ab( $produkt_id, $soll, $tag ) {
         $werte[$feld] = $soll[$feld];
     }
     if( $naechster )
-      $werte['zeitende'] = date( 'Y-m-d H:i:s', strtotime( $naechster ) - 1 );
+      $werte['zeitende'] = date( 'Y-m-d H:i:s', strtotime( $naechster['zeitstart'] ) - 1 );
     else if( $gueltig && end( $gueltig )['zeitende'] !== null )
       $werte['zeitende'] = end( $gueltig )['zeitende'];
     $preis_id = sql_insert( 'produktpreise', $werte );
@@ -4807,42 +4823,36 @@ function sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $lieferpre
 
 
 // sql_zuteilungen_fuer_ersatz: wer bekommt die Ersatzware, wenn ein Produkt nicht geliefert wurde?
-// Liefert die Zuteilungen des Produkts, auch Basarkaeufe und Muell, und mit Menge 0 die Gruppen, die fest bestellt, aber nichts
-// zugeteilt bekommen haben: array( gruppenbestellung_id, gruppen_id, art, menge in V-Einheiten )
+// Liefert die Zuteilungen des Produkts, auch Basarkaeufe und Muell, und mit Menge 0 die Gruppen, die bestellt, aber nichts zugeteilt
+// bekommen haben: array( gruppenbestellung_id, gruppen_id, zuteilungsart, menge, fest, toleranz ), Mengen in V-Einheiten
 //
 function sql_zuteilungen_fuer_ersatz( $bestell_id, $produkt_id ) {
   return mysql2array( doSql( "
     SELECT gruppenbestellungen.id AS gruppenbestellung_id, gruppenbestellungen.bestellgruppen_id AS gruppen_id
-         , IF( art BETWEEN 20 AND 29, ".BESTELLZUORDNUNG_ART_ZUTEILUNG.", art ) AS zuteilungsart
+         , IF( art ".BESTELLZUORDNUNG_ART_BESTELLUNGEN.", ".BESTELLZUORDNUNG_ART_ZUTEILUNG.", art ) AS zuteilungsart
          , SUM( IF( art ".BESTELLZUORDNUNG_ART_ZUTEILUNGEN.", menge, 0 ) ) AS menge
+         , SUM( IF( art = ".BESTELLZUORDNUNG_ART_FESTBESTELLUNG.", menge, 0 ) ) AS fest
+         , SUM( IF( art = ".BESTELLZUORDNUNG_ART_TOLERANZBESTELLUNG.", menge, 0 ) ) AS toleranz
     FROM bestellzuordnung
     JOIN gruppenbestellungen ON gruppenbestellungen.id = bestellzuordnung.gruppenbestellung_id
     WHERE gesamtbestellung_id = $bestell_id AND produkt_id = $produkt_id
       AND ( art ".BESTELLZUORDNUNG_ART_ZUTEILUNGEN."
-            OR ( art = ".BESTELLZUORDNUNG_ART_FESTBESTELLUNG." AND menge > 0 AND bestellgruppen_id NOT IN (".sql_basar_id().",".sql_muell_id().") ) )
+            OR ( art ".BESTELLZUORDNUNG_ART_BESTELLUNGEN." AND menge > 0 AND bestellgruppen_id NOT IN (".sql_basar_id().",".sql_muell_id().") ) )
     GROUP BY gruppenbestellungen.id, zuteilungsart
-    ORDER BY gruppenbestellungen.bestellgruppen_id % 1000, zuteilungsart
+    ORDER BY gruppenbestellungen.bestellgruppen_id = ".sql_muell_id().", gruppenbestellungen.bestellgruppen_id % 1000, zuteilungsart
   " ) );
-}
-
-// ersatz_faktor: rechnet V-Einheiten des Originals in die des Ersatzes um; 0, wenn das nicht geht (etwa Gewicht gegen Stueck)
-//
-function ersatz_faktor( $einheit_original, $einheit_ersatz ) {
-  list( $m1, $e1 ) = kanonische_einheit( $einheit_original );
-  list( $m2, $e2 ) = kanonische_einheit( $einheit_ersatz );
-  return $e1 == $e2 ? $m1 / $m2 : 0;
 }
 
 // sql_lieferung_aufnehmen: gelieferte Ware nachtraeglich in eine Bestellung aufnehmen, auch als Ersatz fuer ein anderes Produkt
 // - $produkt: array( 'id' ), oder ohne id zum Neuanlegen: 'name', 'artikelnummer', 'produktgruppen_id'
 // - $preis: Spalten aus produktpreise, gilt ab dem Lieferdatum
 // - $menge: in L-Einheiten
-// - $original_id: ersetztes Produkt oder 0. Dessen Gruppen erscheinen in der Verteilliste des Ersatzes.
-// - $umziehen: Zuteilungen des Originals umrechnen und dort auf 0 setzen, ebenso dessen Liefermenge. Sonst, oder wenn sich die
-//   Einheiten nicht umrechnen lassen, bekommen die Gruppen vorerst 0. Was bestellt war, bleibt beim Original stehen.
+// - $verteilung: array( array( 'gruppen_id', 'art', 'menge' in V-Einheiten ), ... ), auch mit Menge 0, damit die Gruppe in der
+//   Verteilliste steht
+// - $original_id: ersetztes Produkt oder 0. Dessen Liefermenge und Zuteilungen werden auf 0 gesetzt, was bestellt war, bleibt stehen.
 // Rueckgabe: id des aufgenommenen Produkts
 //
-function sql_lieferung_aufnehmen( $bestell_id, $produkt, $preis, $menge, $original_id = 0, $umziehen = false ) {
+function sql_lieferung_aufnehmen( $bestell_id, $produkt, $preis, $menge, $verteilung = array(), $original_id = 0 ) {
   nur_fuer_dienst(4);
   fail_if_readonly();
   // erst alles pruefen, denn es gibt keine Transaktionen:
@@ -4867,15 +4877,10 @@ function sql_lieferung_aufnehmen( $bestell_id, $produkt, $preis, $menge, $origin
     need( trim( $produkt['name'] ) !== '', 'Produktname fehlt' );
     need( sql_count( 'produktgruppen', "id = {$produkt['produktgruppen_id']}" ), 'keine gültige Produktgruppe' );
   }
-  $zuteilungen = array();
-  $faktor = 0;
   if( $original_id ) {
     need( $original_id != $produkt_id, 'Ein Produkt kann nicht Ersatz für sich selbst sein' );
-    $original = current( sql_bestellung_produkte( array( 'bestell_id' => $bestell_id, 'produkt_id' => $original_id ) ) );
-    need( $original, 'Das ersetzte Produkt gehört nicht zu dieser Bestellung' );
-    $zuteilungen = sql_zuteilungen_fuer_ersatz( $bestell_id, $original_id );
-    if( $umziehen )
-      $faktor = ersatz_faktor( $original['verteileinheit'], $preis['verteileinheit'] );
+    need( sql_bestellung_produkte( array( 'bestell_id' => $bestell_id, 'produkt_id' => $original_id ) )
+        , 'Das ersetzte Produkt gehört nicht zu dieser Bestellung' );
   }
 
   if( ! $produkt_id ) {
@@ -4892,22 +4897,26 @@ function sql_lieferung_aufnehmen( $bestell_id, $produkt, $preis, $menge, $origin
   sql_insert_bestellvorschlag( $produkt_id, $bestell_id, $preis_id );
   sql_change_liefermenge( $bestell_id, $produkt_id, round( $menge * $preis['lv_faktor'], 3 ) );
 
-  foreach( $zuteilungen as $z ) {
-    $neue_menge = round( $z['menge'] * $faktor, 3 );
-    $schluessel = "produkt_id = $produkt_id AND gruppenbestellung_id = {$z['gruppenbestellung_id']}";
-    if( abs( $neue_menge ) < 0.0005 && sql_count( 'bestellzuordnung', "$schluessel AND art ".BESTELLZUORDNUNG_ART_ZUTEILUNGEN ) )
+  foreach( $verteilung as $z ) {
+    // Gruppen, die inzwischen inaktiv sind, haben schon eine Gruppenbestellung:
+    $gb = sql_select_single_row( "
+      SELECT id FROM gruppenbestellungen WHERE gesamtbestellung_id = $bestell_id AND bestellgruppen_id = {$z['gruppen_id']}
+    ", true );
+    $gb_id = $gb ? $gb['id'] : sql_insert_gruppenbestellung( $z['gruppen_id'], $bestell_id );
+    if( abs( $z['menge'] ) < 0.0005
+        && sql_count( 'bestellzuordnung', "produkt_id = $produkt_id AND gruppenbestellung_id = $gb_id AND art ".BESTELLZUORDNUNG_ART_ZUTEILUNGEN ) )
       continue;  // Gruppe ist schon in der Liste
     sql_insert( 'bestellzuordnung', array(
       'produkt_id' => $produkt_id
-    , 'gruppenbestellung_id' => $z['gruppenbestellung_id']
-    , 'menge' => $neue_menge
-    , 'art' => $z['zuteilungsart']
+    , 'gruppenbestellung_id' => $gb_id
+    , 'menge' => round( $z['menge'], 3 )
+    , 'art' => $z['art']
     ) );
   }
-  if( $original_id && $umziehen )
+  if( $original_id )
     nichtGeliefert( $bestell_id, $original_id );
   logger( "Lieferung aufgenommen: Bestellung $bestell_id, Produkt $produkt_id, $menge x {$preis['liefereinheit']}"
-    . ( $original_id ? ", Ersatz fuer Produkt $original_id" . ( $umziehen ? " (Zuteilungen uebertragen, Faktor $faktor)" : '' ) : '' ) );
+    . ( $original_id ? ", Ersatz fuer Produkt $original_id" : '' ) );
   return $produkt_id;
 }
 

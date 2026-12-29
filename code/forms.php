@@ -1318,7 +1318,7 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
     }
     break;
   }
-  if( $katalog && $katalog['gebinde'] > 0 && kanonische_einheit( $katalog['liefereinheit'], false ) == $l )
+  if( ! $gebindegroesse && $katalog && $katalog['gebinde'] > 0 && kanonische_einheit( $katalog['liefereinheit'], false ) == $l )
     $gebindegroesse = $katalog['gebinde'] * $lv_faktor;
   $gebindegroesse = max( 1, round( $gebindegroesse ? $gebindegroesse : $lv_faktor ) );
   $vorschlag = array( 'lieferpreis' => $lieferpreis, 'mwst' => $mwst, 'pfand' => $pfand, 'gebindegroesse' => $gebindegroesse, 'lv_faktor' => $lv_faktor
@@ -1367,24 +1367,14 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
               . price_view( $lieferpreis ) . " € netto je $liefereinheit (" . sprintf( '%+.0f', $prozent ) . ' %)'
               . ( $prozent >= 15 ? '. War das so abgesprochen? Die Gruppen zahlen den Preis des Ersatzes.' : '' ) );
         }
-        $gruppen = array();
-        list( $o_mass, $o_einheit ) = kanonische_einheit( $original['verteileinheit'] );
-        foreach( sql_zuteilungen_fuer_ersatz( $bestell_id, $original_id ) as $z ) {
-          $wer = $z['gruppen_id'] == sql_muell_id() ? 'Müll' : ( $z['gruppen_id'] % 1000 ) . ' ' . sql_gruppenname( $z['gruppen_id'] );
-          $gruppen[] = "$wer: " . mult2string( $z['menge'] * $o_mass ) . " $o_einheit"
-            . ( $z['zuteilungsart'] == BESTELLZUORDNUNG_ART_ZUTEILUNG_BASAR ? ' (Basar)' : '' );
-        }
         open_tr();
-          open_td( 'label', '', 'Zuteilungen des Originals:' );
-          open_td( '', '', $gruppen ? implode( '<br>', $gruppen ) : 'keine' );
+          open_td( 'label', '', 'Original:' );
+          open_td( '', '', "<label><input type='checkbox' name='umziehen' value='1' checked> {$original['produkt_name']} auf 0 setzen,
+            Liefermenge und Zuteilungen</label> <div class='small'>Abwählen, wenn vom Original auch etwas gekommen ist.</div>" );
         open_tr();
+          open_td( 'label', '', 'Verteilung:' );
           open_td();
-          open_td();
-            echo "<label><input type='checkbox' name='umziehen' value='1' checked> Zuteilungen auf den Ersatz übertragen und
-              {$original['produkt_name']} auf 0 setzen</label>";
-            open_div( 'small', '', 'Abwählen, wenn vom Original auch etwas gekommen ist: dort bleibt dann alles, wie es ist.' );
-            open_div( 'small', '', 'Ohne Haken, oder wenn sich die Einheiten nicht umrechnen lassen (etwa Gewicht und Stück), stehen
-              die Gruppen beim Ersatz mit 0 in der Verteilliste. Trage dort die Mengen von der Papierliste ein.' );
+            ersatz_verteilung_view( $bestell_id, $original, $vorschlag );
       }
       open_tr();
         open_td( 'right', "colspan='2'" );
@@ -1395,6 +1385,50 @@ function formular_lieferung_aufnehmen( $bestell_id_set ) {
   close_fieldset();
   close_form();
   preisform_javascript( $form_id );
+  if( $original )
+    open_javascript( "ersatz_verteilung( $form_id );" );
+}
+
+// ersatz_verteilung_view: was die Gruppen vom Original bestellt und bekommen haben, daneben Felder fuer den Ersatz. Mengen wie in der
+// Verteilliste in g, ml oder ST. Vorbelegt, wenn die Einheiten zusammenpassen; ersatz_verteilung() (js/foodsoft.js) passt das an.
+//
+function ersatz_verteilung_view( $bestell_id, $original, $vorschlag ) {
+  $zuteilungen = sql_zuteilungen_fuer_ersatz( $bestell_id, $original['produkt_id'] );
+  $stand = ersatz_verteilung_stand( $zuteilungen );
+  if( ! in_array( sql_muell_id(), array_column( $zuteilungen, 'gruppen_id' ) ) )
+    $zuteilungen[] = array( 'gruppen_id' => sql_muell_id(), 'zuteilungsart' => BESTELLZUORDNUNG_ART_ZUTEILUNG, 'menge' => 0, 'fest' => 0, 'toleranz' => 0 );
+  $mult = $original['kan_verteilmult'];
+  $einheit = $original['kan_verteileinheit'];
+  $passt = ( $einheit == $vorschlag['kan_verteileinheit'] );
+  echo "<input type='hidden' name='stand' value='$stand'>";
+  open_table( 'list', "id='ersatz_verteilung' data-einheit='$einheit'" );
+    open_tr();
+      open_th( '', '', 'Gruppe' );
+      open_th( '', '', 'bestellt (Toleranz)' );
+      open_th( '', '', 'Original zugeteilt' );
+      open_th( '', '', 'Ersatz bekommt' );
+  foreach( $zuteilungen as $z ) {
+    $ist_muell = ( $z['gruppen_id'] == sql_muell_id() );
+    $basar = ( $z['zuteilungsart'] == BESTELLZUORDNUNG_ART_ZUTEILUNG_BASAR );
+    $menge = mult2string( $z['menge'] * $mult );
+    open_tr();
+      open_td( '', '', $ist_muell ? 'Müll' : ( $z['gruppen_id'] % 1000 ) . ' ' . sql_gruppenname( $z['gruppen_id'] ) . ( $basar ? ' (Basarkauf)' : '' ) );
+      open_td( 'number', '', $ist_muell || $basar ? '' : mult2string( $z['fest'] * $mult ) . ' (' . mult2string( $z['toleranz'] * $mult ) . ") $einheit" );
+      open_td( 'number', '', "$menge $einheit" );
+      open_td( 'number', '', "<input type='text' class='number' size='6' name='neu_{$z['gruppen_id']}_{$z['zuteilungsart']}' data-original='$menge'
+        value='" . ( $passt ? $menge : 0 ) . "'> <span class='ersatz_einheit'>{$vorschlag['kan_verteileinheit']}</span>" );
+  }
+    open_tr( 'summe' );
+      open_td( '', "colspan='3'", 'Rest für den Basar:' );
+      open_td( 'number', '', "<span id='ersatz_rest'></span> <span class='ersatz_einheit'>{$vorschlag['kan_verteileinheit']}</span>" );
+  close_table();
+  open_div( 'small', '', 'Passen die Einheiten nicht zusammen, trage die Mengen von der Papierliste ein. Weitere Gruppen lassen sich
+    danach in der Verteilliste hinzufügen.' );
+}
+
+// zum Erkennen, ob sich die Zuteilungen seit dem Oeffnen des Formulars geaendert haben, etwa durch einen Basarkauf
+function ersatz_verteilung_stand( $zuteilungen ) {
+  return md5( json_encode( $zuteilungen ) );
 }
 
 function action_lieferung_aufnehmen( $bestell_id_set ) {
@@ -1411,6 +1445,7 @@ function action_lieferung_aufnehmen( $bestell_id_set ) {
   get_http_var( 'umziehen', 'u', 0 );
 
   $lv_faktor = lv_faktor_pruefen( $liefereinheit, $verteileinheit, $lv_faktor );
+  list( $verteilmult ) = kanonische_einheit( $verteileinheit );  // Mengen der Verteilung sind in g, ml, ST
   $gebindegroesse = floor( $gebindegroesse * $lv_faktor + 0.02 );  // wie in action_form_produktpreis()
 
   $werte = array(
@@ -1419,9 +1454,25 @@ function action_lieferung_aufnehmen( $bestell_id_set ) {
   );
   foreach( array( 'herkunft', 'verband', 'hersteller', 'ean_einzeln', 'bemerkung' ) as $feld )
     $werte[$feld] = $katalog ? $katalog[$feld] : ( $produkt ? $produkt[$feld] : null );
+  $verteilung = array();
+  if( $original_id ) {
+    need_http_var( 'stand', 'w' );
+    $zuteilungen = sql_zuteilungen_fuer_ersatz( $bestell_id, $original_id );
+    need( $GLOBALS['stand'] === ersatz_verteilung_stand( $zuteilungen )
+        , 'Die Zuteilungen des Originals haben sich inzwischen geändert, nichts übernommen. Bitte das Formular neu öffnen.' );
+    $zuteilungen[] = array( 'gruppen_id' => sql_muell_id(), 'zuteilungsart' => BESTELLZUORDNUNG_ART_ZUTEILUNG );
+    foreach( $zuteilungen as $z ) {
+      $feld = "neu_{$z['gruppen_id']}_{$z['zuteilungsart']}";
+      need( get_http_var( $feld, 'f' ), 'Bei der Verteilung fehlt eine Menge' );
+      // Muell steht nur einmal im Formular, und nur mit Menge in der Verteilung:
+      if( $z['gruppen_id'] == sql_muell_id() && ( isset( $verteilung[$feld] ) || abs( $GLOBALS[$feld] ) < 0.0005 ) )
+        continue;
+      $verteilung[$feld] = array( 'gruppen_id' => $z['gruppen_id'], 'art' => $z['zuteilungsart'], 'menge' => $GLOBALS[$feld] / $verteilmult );
+    }
+  }
   $produkt_id = sql_lieferung_aufnehmen( $bestell_id
   , array( 'id' => $produkt ? $produkt['produkt_id'] : 0, 'name' => $name, 'artikelnummer' => $anummer, 'produktgruppen_id' => $produktgruppen_id )
-  , $werte, $menge, $original_id, $umziehen );
+  , $werte, $menge, $verteilung, $umziehen ? $original_id : 0 );
   div_msg( 'ok', ( $produkt ? $produkt['name'] : "$name (neu angelegt)" ) . ': ' . (float) $menge . " × $liefereinheit aufgenommen. "
     . fc_link( 'produktverteilung', "bestell_id=$bestell_id,produkt_id=$produkt_id,class=href,text=Verteilung prüfen..." ) );
 }

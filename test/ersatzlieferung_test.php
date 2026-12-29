@@ -93,7 +93,8 @@ gleich( 'L/V-Faktor', $form['lv_faktor'], 2 );
 gleich( 'Gebinde aus dem Katalog, in Liefereinheiten', $form['gebindegroesse'], 5 );
 gleich( 'V-Preis mit MwSt', $form['vpreis'], 1.3375 );
 pruefe( 'Preisvergleich mit Warnung', str_contains( $html, '+39 %' ) && str_contains( $html, 'abgesprochen' ) );
-pruefe( 'Zuteilungen werden angezeigt', str_contains( $html, '2 Gruppe 2: 2000 g' ) );
+gleich( 'Verteilung vorbelegt, in g', $form['neu_2_30'], 2000 );
+gleich( '... auch Basarkäufe', $form['neu_4_31'], 500 );
 pruefe( 'JavaScript kennt das Formular', preg_match( "/preisform = '(form_\d+)'/", $html, $m ) && str_contains( $html, "id='{$m[1]}'" ) );
 pruefe( 'nur das Formular schreibt nichts', neueste() === 3 );
 
@@ -118,10 +119,15 @@ gleich( 'kein doppeltes Produkt', neueste(), $neu );
 
 echo "-- Ersatz in anderer Einheit: Gruppen mit 0\n";
 $ware = [ 'ziel' => '1_2', 'nummer' => '5002', 'name' => 'Kohlrabi lose', 'menge' => '3', 'liefereinheit' => '1000 g', 'lieferpreis' => '3', 'mwst' => '7' ];
-$html = aufnehmen( $ware );
+$html = vorschlag( $ware );
+$db->query( 'INSERT INTO bestellzuordnung (produkt_id, gruppenbestellung_id, menge, art) VALUES (2,3,1,31)' );
+$antwort = http( FENSTER, [ 'ziel' => '1_2', 'liefereinheit' => 'g', 'verteileinheit' => 'g', 'produktgruppen_id' => 1 ] + formular( $html, 'lv_faktor' ) );
+pruefe( 'Basarkauf inzwischen: nichts übernommen', str_contains( $antwort, 'inzwischen geändert' ) && neueste() === $neu );
+$db->query( 'DELETE FROM bestellzuordnung WHERE produkt_id = 2 AND art = 31' );
+$html = aufnehmen( $ware, [ 'neu_1_30' => 750, 'neu_13_30' => 250 ] );
 $lose = neueste();
 gleich( 'Liefermenge', liefermenge( $lose ), 3 );
-text_gleich( 'alle Besteller stehen mit 0 da', verteilung( $lose ), '1:30:0 2:30:0 3:30:0 4:30:0' );
+text_gleich( 'eingetragene Mengen, übrige Besteller mit 0', verteilung( $lose ), '1:30:0.75 2:30:0 3:30:0 4:30:0 13:30:0.25' );
 gleich( 'Original: Menge 0', liefermenge( 2 ), 0 );
 
 echo "-- Ohne Haken bleibt das Original, vorhandenes Produkt wird benutzt\n";
@@ -132,13 +138,22 @@ $db->query( "INSERT INTO produktpreise (produkt_id, lieferpreis, zeitstart, best
 $ware = [ 'ziel' => '1_3', 'nummer' => '5003', 'name' => 'Käse', 'menge' => '1', 'liefereinheit' => '1000 g', 'lieferpreis' => '20', 'mwst' => '7' ];
 $db->query( 'INSERT INTO bestellzuordnung (produkt_id, gruppenbestellung_id, menge, art) VALUES (3,1,3,30), (3,2,3,30)' );
 $vorher = verteilung( 3 );
-aufnehmen( $ware, [ 'umziehen' => null ] );
+aufnehmen( $ware, [ 'umziehen' => null, 'neu_1_30' => 0, 'neu_2_30' => 0 ] );
 gleich( 'kein neues Produkt', neueste(), $kaese );
 gleich( 'vorhandener Preiseintrag', wert( "SELECT COUNT(*) FROM produktpreise WHERE produkt_id = $kaese" ), 1 );
 gleich( 'Menge in seiner Verteileinheit', liefermenge( $kaese ), 10 );
 text_gleich( 'Gruppen mit 0', verteilung( $kaese ), '1:30:0 2:30:0' );
 text_gleich( 'Original behält Zuteilungen', verteilung( 3 ), $vorher );
 gleich( 'Original behält Menge', liefermenge( 3 ), 10 );
+
+echo "-- Preiseintrag beginnt erst nach der Lieferung\n";
+$db->query( "DELETE FROM bestellvorschlaege WHERE produkt_id = $kaese" );
+$db->query( "DELETE FROM bestellzuordnung WHERE produkt_id = $kaese" );
+$db->query( "UPDATE produktpreise SET zeitstart = '$tag' + INTERVAL 5 DAY, liefereinheit = '1 kg' WHERE produkt_id = $kaese" );
+aufnehmen( [ 'ziel' => '1_0' ] + $ware );
+gleich( 'kein zweiter Eintrag', wert( "SELECT COUNT(*) FROM produktpreise WHERE produkt_id = $kaese" ), 1 );
+text_gleich( 'er gilt nun ab Lieferdatum', wert( "SELECT zeitstart FROM produktpreise WHERE produkt_id = $kaese" ), "$tag 00:00:00" );
+$db->query( "UPDATE produktpreise SET zeitstart = '2026-01-01' WHERE produkt_id = $kaese" );
 
 echo "-- Kein Ersatz, und falsche Eingaben schreiben nichts\n";
 $ware = [ 'ziel' => '1_0', 'nummer' => '', 'name' => 'Überraschung', 'menge' => '2', 'liefereinheit' => '1 ST', 'lieferpreis' => '1', 'mwst' => '7' ];
