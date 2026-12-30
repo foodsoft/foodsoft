@@ -48,9 +48,35 @@ gleich( 'wieder Anna, Schreibweise egal', sitzung( 'dienstkontrollblatt_id' ), $
 text( 'Notiz bleibt leer', wert( "SELECT notiz FROM dienstkontrollblatt WHERE id = $anna" ), '' );
 text( 'Telefon bleibt', wert( "SELECT telefon FROM dienstkontrollblatt WHERE id = $anna" ), '111' );
 gleich( 'Eintraege', wert( 'SELECT COUNT(*) ' . EINTRAEGE ), 2 );
-$n = wert( 'SELECT COUNT(*) FROM sessions' );
 pruefe( 'zu langer Name abgelehnt', str_contains( anmelden( 3, [ 'coopie_name' => str_repeat( 'x', 101 ) ] ), 'Name ist zu lang' ) );
-gleich( 'keine Sitzung dafuer', wert( 'SELECT COUNT(*) FROM sessions' ), $n );
+gleich( 'kein Dienst dafuer', sitzung( 'dienst' ), 0 );
+
+echo "-- Wer bist du?\n";
+$mitglied = wert( 'SELECT id FROM gruppenmitglieder WHERE gruppen_id = 1' );
+$fremd = wert( 'SELECT id FROM gruppenmitglieder WHERE gruppen_id = 2' );
+$db->query( "UPDATE gruppenmitglieder SET telefon = '555' WHERE id = $mitglied" );
+anmelden( 0 );
+$html = http( URL, [ 'login' => 'dienstwechsel', 'dienst' => 3, 'itan' => formular( http( URL ), 'login' )['itan'] ] );
+pruefe( 'Mitglied und frueherer Name als Knopf', str_contains( $html, ">Vorname1 Nachname1</button>" ) && str_contains( $html, ">Bernd</button>" ) );
+pruefe( 'keine fremden Mitglieder', ! str_contains( $html, 'Vorname2' ) );
+anmelden( 3, [ 'person' => "m$mitglied", 'notiz' => 'hallo' ] );
+text( 'Mitglied', wert( 'SELECT CONCAT_WS( "|", gruppenmitglied_id, name, telefon, notiz ) FROM dienstkontrollblatt WHERE id = ' . sitzung( 'dienstkontrollblatt_id' ) )
+  , "$mitglied|Vorname1 Nachname1|555|hallo" );
+pruefe( 'fremdes Mitglied abgelehnt', str_contains( anmelden( 3, [ 'person' => "m$fremd" ] ), 'nicht (mehr) zur Gruppe' ) );
+gleich( 'kein Dienst dafuer', sitzung( 'dienst' ), 0 );
+anmelden( 3, [ 'person' => "t$bernd" ] );
+gleich( 'frueherer Name', sitzung( 'dienstkontrollblatt_id' ), $bernd );
+$form = formular( http( URL . '?window=dienstperson' ), 'coopie_name' );
+http( URL, [ 'person' => "m$mitglied" ] + $form );
+text( 'Person gewechselt', wert( 'SELECT name FROM dienstkontrollblatt WHERE id = ' . sitzung( 'dienstkontrollblatt_id' ) ), 'Vorname1 Nachname1' );
+$form = formular( http( URL . '?window=dienstperson' ), 'action' );
+http( URL . '?window=dienstperson', [ 'action' => 'notiz', 'notiz' => 'spaeter', 'itan' => $form['itan'] ] );
+text( 'Notiz ergaenzt', wert( 'SELECT notiz FROM dienstkontrollblatt WHERE id = ' . sitzung( 'dienstkontrollblatt_id' ) ), 'hallo --- spaeter' );
+$db->query( 'UPDATE dienstkontrollblatt SET datum = CURDATE() - INTERVAL 1 DAY WHERE id = ' . sitzung( 'dienstkontrollblatt_id' ) );
+http( URL );
+text( 'am naechsten Tag dasselbe Mitglied, ohne Notiz', wert( 'SELECT CONCAT_WS( "|", gruppenmitglied_id, notiz, datum = CURDATE() ) FROM dienstkontrollblatt WHERE id = '
+  . sitzung( 'dienstkontrollblatt_id' ) ), "$mitglied||1" );
+$db->query( "UPDATE gruppenmitglieder SET telefon = '' WHERE id = $mitglied" );
 
 echo "-- Abmelden ergaenzt nur Telefon und Notiz\n";
 anmelden( 3, [ 'coopie_name' => 'Anna' ] );

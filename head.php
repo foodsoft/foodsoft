@@ -45,11 +45,11 @@ open_tag( 'meta', '', 'name="viewport" content="width=device-width,initial-scale
 
 open_div( $headclass, "id='header'" );
   open_table( '', "width='100%'" );
-    open_td( '', '', "
+    open_td( 'oneline', '', "
           <a class='logo' href='index.php'>
           <span class='logoinvers'>$FC_acronym</span><span class='logo'>$foodcoop_name... Foodsoft</span></a>
     " );
-    open_td( '', "style='padding-top:1em;'" );
+    open_td( '', "style='padding:0.5em 1em 0pt 1em;'" );
       if( $angemeldet ) {
         if( $login_dienst > 0 ) {
           echo "Hallo $coopie_name ($login_gruppen_name) vom Dienst $login_dienst!";
