@@ -127,7 +127,7 @@ function price_view( $price, $fieldname = false, $transmit = true, $edit_if_fiel
 //
 function mult_view( $mult, $fieldname = false, $transmit = true, $edit_if_fieldname = true, $attr = '' ) {
   global $input_event_handlers;
-  $mult = mult2string( $mult );
+  $mult = $fieldname && $edit_if_fieldname ? verteilmenge2string( $mult ) : mult2string( $mult );
   $transmit = $transmit ? "name='$fieldname'" : '';
   $id = $fieldname ? "id='$fieldname'" : '';
   if( $fieldname && $edit_if_fieldname )
@@ -1556,10 +1556,10 @@ function bestellschein_view(
 
         if( $spalten & PR_COL_LIEFERMENGE ) {
           if ($gruppen_id == $basar_id || $gruppen_id == $muell_id) {
-            open_td( 'mult', '', sprintf( '%d', $liefermenge * $kan_verteilmult ) );
+            open_td( 'mult', '', mult2string( $liefermenge * $kan_verteilmult ) );
             open_td( 'unit', '', $produkte_row['kan_verteileinheit'] );
           } else if( $gruppen_id ) {    // Gruppenansicht: 2 spalten, V-Einheit benutzen:
-            open_td( 'mult', '', sprintf( '%d', $produkte_row['verteilmenge'] * $kan_verteilmult ) );
+            open_td( 'mult', '', mult2string( $produkte_row['verteilmenge'] * $kan_verteilmult ) );
             open_td( 'unit', '', $produkte_row['kan_verteileinheit'] );
           } else {               // Gesamtansicht: 4 spalten, Liefer-Einheit benutzen:
             open_td( 'mult' );
@@ -1587,7 +1587,7 @@ function bestellschein_view(
 
         if ($spalten & PR_COL_BASARMENGE) {
           if ($gruppen_id) {
-            open_td( 'mult', '', sprintf( '%d', $produkte_row['basarmenge'] * $kan_verteilmult ) );
+            open_td( 'mult', '', mult2string( $produkte_row['basarmenge'] * $kan_verteilmult ) );
             open_td( 'unit', '', $produkte_row['kan_verteileinheit'] );
           }
         }
@@ -1984,7 +1984,7 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
       // nur Anzeige: die Liefermenge richtet sich nach der Rechnung und wird im Lieferschein geaendert
       open_td( 'mult', '', mult_view( $liefermenge ) );
         if( $editable )  // fuer MagicCalculator (js/foodsoft.js), wird nicht abgeschickt
-          echo "<input type='hidden' id='liefermenge_{$bestell_id}_{$produkt_id}' value='" . mult2string( $liefermenge ) . "'>";
+          echo "<input type='hidden' id='liefermenge_{$bestell_id}_{$produkt_id}' value='" . round( $liefermenge, 3 ) . "'>";
       open_td('unit','',$verteileinheit );
       $skip_basar_column();
       open_td('number','', price_view( $vpreis * $liefermenge / $verteilmult, ($editable ? "preis_{$bestell_id}_{$produkt_id}" : false), false, false) );
@@ -2065,8 +2065,8 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
     if (!$mit_basarspalte && $festmenge < 0.005 && $toleranzmenge < 0.005 && $verteilmenge < 0.005)
       continue;
     $basar_restmenge -= $basarmenge;
-    $ausgangswerte["menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = mult2string( $verteilmenge );
-    $ausgangswerte["basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = mult2string( $basarmenge );
+    $ausgangswerte["menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = verteilmenge2string( $verteilmenge );
+    $ausgangswerte["basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = verteilmenge2string( $basarmenge );
     $zeile = array( $gruppen_id, "{$gruppe['gruppennummer']} {$gruppe['name']}", $festmenge, $toleranzmenge, $verteilmenge, $basarmenge );
     if( $festmenge < 0.005 && $toleranzmenge < 0.005 && abs( $verteilmenge ) < 0.005 )
       $basarkaeufer[] = $zeile;
@@ -2094,7 +2094,7 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
     open_tr('summe');
       open_td('', "colspan='3'", "M&uuml;ll:" );
       if( $editable ) {
-        $ausgangswerte["menge_{$bestell_id}_{$produkt_id}_{$muell_id}"] = mult2string( $muellmenge );
+        $ausgangswerte["menge_{$bestell_id}_{$produkt_id}_{$muell_id}"] = verteilmenge2string( $muellmenge );
         // ein Feld je Produkt statt eines je Menge, wegen max_input_vars:
         echo "<input type='hidden' name='ausgangswerte_{$bestell_id}_{$produkt_id}' value='" . json_encode( $ausgangswerte ) . "'>";
       }

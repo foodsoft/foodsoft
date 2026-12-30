@@ -355,24 +355,23 @@ var MagicCalculator = Class.create(
     this.mResultGroupValues = this.mGroupValues;
     this.mTrashValue = this.parseValue($('menge_' + this.mTrashField).value);
     this.mBazaarValue = parseFloat($('menge_' + this.mBazaarField).textContent);
-  },
-  // Menge, wie die Datenbank sie speichert: auf 1/1000 V-Einheit gerundet, bei 1500 g also in Schritten von 1.5 g.
-  // Mit den gerundet angezeigten Mengen ginge die Summe sonst nicht auf.
-  storedValue: function(value) {
-    return Math.round(value / this.mDistMult * 1000) / 1000 * this.mDistMult;
+    if (this.mDistMult >= 10) {
+      // g or ml: distribute whole units, even if an older amount was stored with fractions
+      this.mNotInteger = false;
+    }
   },
   recalcCurrentBazaar: function() {
-    this.mBazaarValue = this.storedValue(this.mTotal);
+    this.mBazaarValue = this.mTotal;
     for (var i = 0; i < this.mGroupValues.length; ++i)
     {
-      this.mBazaarValue -= this.storedValue(this.mGroupValues[i]);
+      this.mBazaarValue -= this.mGroupValues[i];
     }
-    this.mBazaarValue -= this.storedValue(this.mTrashValue);
+    this.mBazaarValue -= this.mTrashValue;
     this.mBazaarValue = Math.round(this.mBazaarValue * 1000) / 1000 + 0; // + 0: no negative zero
     this.mBazaarRestValue = this.mBazaarValue;
     for (var i = 0; i < this.mGroupValues.length; ++i)
     {
-      this.mBazaarRestValue -= this.storedValue(this.mGroupBazaarValues[i]);
+      this.mBazaarRestValue -= this.mGroupBazaarValues[i];
     }
     this.mBazaarRestValue = Math.round(this.mBazaarRestValue * 1000) / 1000 + 0;
   },
@@ -381,7 +380,7 @@ var MagicCalculator = Class.create(
     return string.replace(/\.?0+$/, '');
   },
   publishCurrentBazaar: function() {
-    // larger amounts: hide what is only due to rounding in the database
+    // larger amounts: hide what is only due to rounding
     var format = x => this.formatNumber(x, Math.abs(x) < 10 ? 3 : 1);
     $('menge_' + this.mBazaarField).textContent = format(this.mBazaarValue);
     $('basarmenge_' + this.mBazaarField).textContent = format(this.mBazaarRestValue);

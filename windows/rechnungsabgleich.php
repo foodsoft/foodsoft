@@ -93,7 +93,7 @@ if( $action == 'uebernehmen' ) {
       break;
     case 'menge':
       need( $wert > 0, 'keine gültige Menge' );
-      sql_change_liefermenge( $bestell_id, $produkt_id, round( $wert * $lv_faktor, 3 ) );
+      sql_change_liefermenge( $bestell_id, $produkt_id, round( $wert * $lv_faktor, 6 ) );
       div_msg( 'ok', "{$produkt['produkt_name']}: Liefermenge auf " . (float) $wert . " × {$produkt['liefereinheit_anzeige']} gesetzt." );
       break;
     case 'null':

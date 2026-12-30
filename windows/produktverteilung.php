@@ -44,11 +44,19 @@ if( $action === 'produkt_speichern' ) {
   header( 'Content-Type: application/json' );
   need( $editable, 'Die Verteilung kann nicht mehr geändert werden.' );
   need_http_var( 'nur_produkt_id', 'U' );
+  need_http_var( 'verteilstand', 'u' );
+  need( in_array( $verteilstand, [ VERTEILSTAND_GEPRUEFT, VERTEILSTAND_UNKLAR ] ), 'unbekannter Stand' );
+  if( ! get_http_var( 'verteilstand_notiz', 'H' ) )
+    $verteilstand_notiz = null;
   $ergebnis = update_distribution( $bestell_id, $nur_produkt_id );
+  if( $ergebnis['konflikte'] && $verteilstand == VERTEILSTAND_GEPRUEFT )
+    $verteilstand = VERTEILSTAND_OFFEN;
+  sql_change_verteilstand( $bestell_id, $nur_produkt_id, $verteilstand, $verteilstand_notiz );
   echo json_encode( [
     'success' => true
   , 'werte' => (object) $ergebnis['werte']
   , 'konflikte' => array_map( function( $k ) { return html_entity_decode( $k, ENT_QUOTES, 'UTF-8' ); }, $ergebnis['konflikte'] )
+  , 'staende' => verteilstaende_json( $bestell_id )
   , 'next_itan' => get_itan()
   ] );
   exit();
@@ -73,7 +81,13 @@ bestellung_overview( $bestell_id );
 $editable or $action = '';
 switch( $action ) {
   case 'update_distribution':
-    $konflikte = update_distribution( $bestell_id, $produkt_id )['konflikte'];
+    $ergebnis = update_distribution( $bestell_id, $produkt_id );
+    $konflikte = $ergebnis['konflikte'];
+    // geaendert, aber nicht erneut als geprueft bestaetigt:
+    foreach( sql_verteilstaende( $bestell_id, VERTEILSTAND_GEPRUEFT ) as $s ) {
+      if( in_array( $s['produkt_id'], $ergebnis['produkte'] ) )
+        sql_change_verteilstand( $bestell_id, $s['produkt_id'], VERTEILSTAND_OFFEN );
+    }
     if( $konflikte ) {
       div_msg( 'warn', 'Nicht gespeichert, weil jemand anderes die Menge inzwischen geändert hat. Bitte prüfen:<ul><li>'
                        . implode( '</li><li>', $konflikte ) . '</li></ul>' );
@@ -85,11 +99,13 @@ switch( $action ) {
 // geaendert wurde: sonst wuerden Basarkaeufe und Aenderungen anderer rueckgaengig gemacht, die nach dem Oeffnen der
 // Liste dazugekommen sind.
 //
-// rueckgabe: 'konflikte': Meldungen zu nicht gespeicherten Mengen; 'werte': jetzt gueltiger Wert je geaendertem Feld
+// rueckgabe: 'konflikte': Meldungen zu nicht gespeicherten Mengen; 'werte': jetzt gueltiger Wert je geaendertem Feld;
+//   'produkte': ids der Produkte mit geaenderten Feldern
 //
 function update_distribution( $bestell_id, $produkt_id ) {
   $konflikte = [];
   $werte = [];
+  $produkte = [];
 
   foreach( sql_bestellung_produkte( [
       'bestell_id' => $bestell_id
@@ -119,8 +135,8 @@ function update_distribution( $bestell_id, $produkt_id ) {
       if( abs( $aktuell - $alt ) < 0.0005 )
         return false;
       if( abs( $aktuell - $neu ) >= 0.0005 )
-        $konflikte[] = "{$produkt['produkt_name']}, $was: inzwischen " . mult2string( $aktuell )
-                       . " $verteileinheit statt " . mult2string( $alt ) . ", deine Eingabe war " . mult2string( $neu );
+        $konflikte[] = "{$produkt['produkt_name']}, $was: inzwischen " . verteilmenge2string( $aktuell )
+                       . " $verteileinheit statt " . verteilmenge2string( $alt ) . ", deine Eingabe war " . verteilmenge2string( $neu );
       return true;
     };
 
@@ -155,24 +171,42 @@ function update_distribution( $bestell_id, $produkt_id ) {
         $ist_muell = ( $gruppen_id == sql_muell_id() );
         $aktuell = $mengen ? $mengen[ $ist_muell ? 'muellmenge' : 'verteilmenge' ] * $verteilmult : 0;
         $was = $ist_muell ? 'Müll' : 'Gruppe ' . $gruppen_id % 1000;
-        if( ! $konflikt( $was, $alt, $neu, (float) mult2string( $aktuell ) ) ) {
+        if( ! $konflikt( $was, $alt, $neu, (float) verteilmenge2string( $aktuell ) ) ) {
           sql_change_verteilmenge( $bestell_id, $produkt_id, $gruppen_id, $neu / $verteilmult );
-          // die Datenbank rundet auf drei Nachkommastellen einer V-Einheit:
-          $aktuell = round( $neu / $verteilmult, 3 ) * $verteilmult;
+          $aktuell = $neu;
         }
-        $werte["menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = mult2string( $aktuell );
+        $werte["menge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = verteilmenge2string( $aktuell );
+        $produkte[] = $produkt_id;
       }
 
       if( $a = $aenderung( "basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}" ) ) {
         [ $alt, $neu ] = $a;
         // Alte Basarbuchungen bleiben erhalten, buche Differenz zur Anzeige:
         sql_basar2group( $gruppen_id, $produkt_id, $bestell_id, ( $neu - $alt ) / $verteilmult );
-        $werte["basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = mult2string( $neu );
+        $werte["basarmenge_{$bestell_id}_{$produkt_id}_{$gruppen_id}"] = verteilmenge2string( $neu );
+        $produkte[] = $produkt_id;
       }
     }
   }
 
-  return [ 'konflikte' => $konflikte, 'werte' => $werte ];
+  return [ 'konflikte' => $konflikte, 'werte' => $werte, 'produkte' => $produkte ];
+}
+
+// Stand je Produkt fuer js/verteilliste.js; offene Produkte ohne Notiz fehlen
+//
+function verteilstaende_json( $bestell_id ) {
+  $staende = [];
+  foreach( sql_verteilstaende( $bestell_id ) as $s ) {
+    if( $s['stand'] == VERTEILSTAND_OFFEN && $s['notiz'] === '' )
+      continue;
+    $staende[$s['produkt_id']] = [
+      'stand' => (int) $s['stand']
+    , 'notiz' => html_entity_decode( $s['notiz'], ENT_QUOTES, 'UTF-8' )
+    , 'wer' => html_entity_decode( $s['wer'], ENT_QUOTES, 'UTF-8' )
+    , 'zeit' => $s['zeit']
+    ];
+  }
+  return (object) $staende;
 }
 
 medskip();
@@ -199,7 +233,12 @@ if( $editable ) {
   open_tag( 'script', '', "type='text/javascript' src='$foodsoftdir/" . mit_version( 'js/verteilliste.js' ) . "'" );
   close_tag( 'script' );
   $url = preg_replace( '/&amp;/', '&', fc_link( 'self', [ 'download' => 'produktverteilung', 'context' => 'action' ] ) );
-  open_javascript( 'verteilliste.start( ' . json_encode( [ 'url' => $url, 'bestell_id' => (int) $bestell_id ], JSON_HEX_TAG ) . ' );' );
+  open_javascript( 'verteilliste.start( ' . json_encode( [
+      'url' => $url
+    , 'bestell_id' => (int) $bestell_id
+    , 'bestellung' => html_entity_decode( sql_bestellung( $bestell_id )['name'], ENT_QUOTES, 'UTF-8' )
+    , 'staende' => verteilstaende_json( $bestell_id )
+    ], JSON_HEX_TAG ) . ' );' );
   open_div( 'verteil_stand', "id='verteil_stand'", '' );
   open_form( [ 'attr' => "autocomplete='off' onsubmit='nur_geaenderte_senden( this );'" ], 'action=update_distribution' );
   floating_submission_button();

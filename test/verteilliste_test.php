@@ -84,7 +84,7 @@ echo "-- Krumme Muellmenge aendern: kein Konflikt mit sich selbst\n";
 $form = formular( http( LISTE ), 'menge_1_1_1' );
 $form['menge_1_1_13'] = -265.3;
 pruefe( 'ohne Hinweis', ! str_contains( http( LISTE, $form ), 'inzwischen' ) );
-gleich( 'Muell gespeichert', menge( 1, 13, 30 ), -0.531 );
+gleich( 'Muell gespeichert', menge( 1, 13, 30 ), -0.5306 );
 
 echo "-- Gruppe ohne Bestellung eintragen\n";
 $db->query( 'DELETE FROM gruppenbestellungen WHERE bestellgruppen_id = 5' );
@@ -116,7 +116,7 @@ function einzeln( $html, $produkt, $aenderungen ) {
   preg_match( '/verteilliste\.start\( (\{.*?\}) \);/', $html, $m );
   $form = formular( $html, 'menge_1_1_1' );
   return http( dirname( URL ) . '/' . json_decode( $m[1], true )['url'], $aenderungen + [
-    'action' => 'produkt_speichern', 'nur_produkt_id' => $produkt, 'itan' => $form['itan']
+    'action' => 'produkt_speichern', 'nur_produkt_id' => $produkt, 'verteilstand' => 1, 'itan' => $form['itan']
   , "ausgangswerte_1_$produkt" => $form["ausgangswerte_1_$produkt"]
   ] );
 }
@@ -134,6 +134,45 @@ $antwort = json_decode( einzeln( $html, 1, [ 'menge_1_1_2' => 1000 ] ), true );
 pruefe( 'Konflikt gemeldet', count( $antwort['konflikte'] ) == 1 );
 gleich( 'Konflikt nennt den aktuellen Wert', $antwort['werte']['menge_1_1_2'], 2000 );
 gleich( 'Konflikt ueberschreibt nichts', menge( 1, 2, 30 ), 4 );
+
+echo "-- Stand je Produkt\n";
+function stand( $produkt ) {
+  return wert( "SELECT CONCAT( verteilstand, '|', verteilstand_notiz ) FROM bestellvorschlaege WHERE gesamtbestellung_id = 1 AND produkt_id = $produkt" );
+}
+pruefe( 'nach dem Konflikt wieder offen', stand( 1 ) === '0|' );
+$antwort = json_decode( einzeln( http( LISTE ), 1, [ 'verteilstand' => 2, 'verteilstand_notiz' => 'Gruppe 2: "3390" oder 3990 & mehr?', 'menge_1_1_2' => 1990 ] ), true );
+pruefe( 'Notiz in der Antwort lesbar', $antwort['staende'][1]['notiz'] === 'Gruppe 2: "3390" oder 3990 & mehr?' && $antwort['staende'][1]['stand'] === 2 );
+pruefe( 'mit Namen und Zeit', $antwort['staende'][1]['wer'] === 'Test' && $antwort['staende'][1]['zeit'] );
+gleich( 'Mengen sind trotzdem gespeichert', menge( 1, 2, 30 ), 3.98 );
+pruefe( 'Seite kennt den Stand', str_contains( http( LISTE ), '"staende":{"1":{"stand":2' ) );
+$abrechnung = URL . '?window=abrechnung&window_id=abrechnung&abrechnung_id=1';
+pruefe( 'Hinweis in der Abrechnung', str_contains( http( $abrechnung ), 'Vor dem Abschluss zu klären' ) );
+json_decode( einzeln( http( LISTE ), 1, [] ), true );
+pruefe( 'geprüft ohne Änderung, Notiz bleibt', str_starts_with( stand( 1 ), '1|Gruppe 2' ) );
+pruefe( 'kein Hinweis mehr', ! str_contains( http( $abrechnung ), 'Vor dem Abschluss zu klären' ) );
+http( LISTE, [ 'menge_1_1_2' => 2000 ] + formular( http( LISTE ), 'menge_1_1_1' ) );
+pruefe( 'mit dem ganzen Formular geändert: wieder offen', str_starts_with( stand( 1 ), '0|' ) );
+einzeln( http( LISTE ), 1, [ 'verteilstand' => 7 ] );
+pruefe( 'unbekannter Stand abgelehnt', str_starts_with( stand( 1 ), '0|' ) );
+
+echo "-- Mengen auf das Gramm genau, auch bei grossen V-Einheiten\n";
+$db->query( "UPDATE produktpreise SET verteileinheit = '1500 g', lv_faktor = 0.666667 WHERE id = 1" );
+$db->query( 'UPDATE bestellvorschlaege SET liefermenge = 6.667 WHERE produkt_id = 1' );
+$db->query( 'DELETE FROM bestellzuordnung WHERE produkt_id = 1 AND art BETWEEN 30 AND 39' );
+$antwort = json_decode( einzeln( http( LISTE ), 1, [ 'menge_1_1_1' => 2050, 'menge_1_1_2' => 1970, 'menge_1_1_3' => 5980 ] ), true );
+gleich( 'gespeichert', menge( 1, 1, 30 ) * 1500, 2050.0005 );
+$form = formular( http( LISTE ), 'menge_1_1_1' );
+pruefe( 'angezeigt', $form['menge_1_1_1'] === '2050' && $form['menge_1_1_2'] === '1970' );
+$lieferschein = http( URL . '?window=bestellschein&window_id=bestellschein&bestell_id=1&gruppen_id=2' );
+pruefe( 'Gruppenansicht zeigt 1970, nicht 1969', preg_match( '/>\s*1970</', $lieferschein ) && ! str_contains( $lieferschein, '1969' ) );
+$basar = URL . '?window=basar&window_id=basar';
+pruefe( 'Rundungsrest steht nicht im Basar', ! str_contains( http( $basar ), 'Möhren' ) );
+einzeln( http( LISTE ), 1, [ 'menge_1_1_3' => 5480 ] );
+pruefe( 'ein echter Rest schon', str_contains( http( $basar ), 'Möhren' ) );
+$db->query( 'UPDATE bestellzuordnung SET menge = 1.367 WHERE produkt_id = 1 AND gruppenbestellung_id = 1 AND art = 30' );
+pruefe( 'alte krumme Menge bleibt sichtbar', formular( http( LISTE ), 'menge_1_1_1' )['menge_1_1_1'] === '2050.5' );
+$db->query( "UPDATE produktpreise SET verteileinheit = '500 g', lv_faktor = 2 WHERE id = 1" );
+$db->query( 'UPDATE bestellvorschlaege SET liefermenge = 10 WHERE produkt_id = 1' );
 
 echo "-- Rundung der Datenbank ergibt beim naechsten Speichern keinen Konflikt\n";
 $antwort = json_decode( einzeln( http( LISTE ), 3, [ 'menge_1_3_1' => 112 ] ), true );
