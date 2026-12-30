@@ -355,7 +355,6 @@ var MagicCalculator = Class.create(
     this.mResultGroupValues = this.mGroupValues;
     this.mTrashValue = this.parseValue($('menge_' + this.mTrashField).value);
     this.mBazaarValue = parseFloat($('menge_' + this.mBazaarField).textContent);
-    this.mBazaarTarget = this.parseValue($('magic_' + this.mBazaarField).value);
   },
   // Menge, wie die Datenbank sie speichert: auf 1/1000 V-Einheit gerundet, bei 1500 g also in Schritten von 1.5 g.
   // Mit den gerundet angezeigten Mengen ginge die Summe sonst nicht auf.
@@ -393,7 +392,7 @@ var MagicCalculator = Class.create(
       return;
     }
 
-    var fixPointFactor = (this.mNotInteger) ? 1000 : 1;
+    var fixPointFactor = (this.mNotInteger || this.mBazaarTarget % 1 !== 0) ? 1000 : 1;
 
     var groupsSum = 0;
     this.mGroupValues.each(function(x) {groupsSum += x});
@@ -469,6 +468,7 @@ var MagicCalculator = Class.create(
       $('magic_' + this.mGroupFields[i]).textContent = this.formatNumber(this.mResultGroupValues[i], 3);
     }
     $('magic_' + this.mTrashField).textContent = this.formatNumber(this.mTrashValue, 3);
+    $('magic_' + this.mBazaarField).textContent = this.formatNumber(this.mBazaarTarget, 3);
   },
   applyResult: function() {
     this.setUi(false);
@@ -477,21 +477,15 @@ var MagicCalculator = Class.create(
     }
     this.handleChangedDistribution();
   },
-  initUi: function() {
+  // target: amount to be left for the bazaar
+  initUi: function(target) {
     this.fetchValues();
     this.recalcCurrentBazaar();
     this.publishCurrentBazaar();
-    // whole numbers stay whole numbers
-    this.mBazaarTarget = this.mNotInteger ? this.mBazaarValue : Math.round(this.mBazaarValue);
-    $('magic_' + this.mBazaarField).value = this.formatNumber(this.mBazaarTarget, 3);
+    this.mBazaarTarget = target;
     this.calculate();
     this.displayResult();
     this.setUi(true);
-  },
-  updateUi: function() {
-    this.fetchValues();
-    this.calculate();
-    this.displayResult();
   },
   calcPrice: function(price, amount) {
     return price * amount / this.mDistMult;

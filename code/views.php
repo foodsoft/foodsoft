@@ -2130,11 +2130,8 @@ function distribution_view( $status, $bestell_id, $produkt_id, $editable = false
         open_td( 'number', '', price_view( $vpreis * $basar_verteilmenge / $verteilmult, ($editable ? "preis_{$bestell_id}_{$produkt_id}_{$basar_id}" : false ), false, false) );
       }
       if ($editable) {
-        $input_event_handlers = textfield_on_change_handler("$magicCalculator.updateUi();");
-        open_td( "mult $magic_style" );
-        echo alink("javascript:\$('magic_{$bestell_id}_{$produkt_id}_{$basar_id}').value = 0; $magicCalculator.updateUi();", 'button', '0 &rarr;').' ';
-        echo(mult_view( $basar_verteilmenge, "magic_{$bestell_id}_{$produkt_id}_{$basar_id}", false ) );
-        close_td();
+        // nur Anzeige, das Ziel wird links im Basarfeld eingetragen (js/verteilliste.js)
+        open_td( "mult $magic_style", '', mult_view( $basar_verteilmenge, "magic_{$bestell_id}_{$produkt_id}_{$basar_id}", false, false ) );
         open_td( "unit $magic_style", '', $verteileinheit );
         $js_on_exit[] = "$magicCalculator.setBazaarField('{$bestell_id}_{$produkt_id}_{$basar_id}');";
         $input_event_handlers = $form_event_handlers;
