@@ -146,6 +146,7 @@ chmod 644 windows/bestellungen.php
 chmod 644 windows/bilanz.php
 chmod 644 windows/catalogue_acronyms.php
 chmod 644 windows/dienstkontrollblatt.php
+chmod 644 windows/dienstperson.php
 chmod 644 windows/dienstplan.php
 chmod 644 windows/editBestellung.php
 chmod 644 windows/editBuchung.php

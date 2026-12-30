@@ -358,6 +358,18 @@ div#header ul#menu {
   cursor:pointer;
 }
 
+/* "Wer bist du?", windows/dienstperson.php */
+button.person {
+  font-size:14pt;
+  padding:0.5em 1em;
+  margin:0.3em 0.6em 0.3em 0;
+  cursor:pointer;
+}
+button.vorschlag {
+  font-weight:bold;
+  border:3px solid #2060a0;
+}
+
 ul#menu li {
   color:white;
   font-size:11pt;

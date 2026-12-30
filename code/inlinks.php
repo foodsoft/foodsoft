@@ -165,6 +165,14 @@ function fc_window_defaults( $name ) {
       $parameters['class'] = 'browse';
       $options = $large_window_options;
       break;
+    case 'dienstperson':
+      $parameters['window'] = 'dienstperson';
+      $parameters['window_id'] = 'main';
+      $parameters['text'] = 'Person / Notiz';
+      $parameters['title'] = 'Person wechseln oder Notiz ins Dienstkontrollblatt eintragen...';
+      $parameters['class'] = 'browse';
+      $options = $large_window_options;
+      break;
      case 'updownload':
       $parameters['window'] = 'updownload';
       $parameters['window_id'] = 'main';

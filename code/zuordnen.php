@@ -876,8 +876,9 @@ function set_password( $gruppen_id, $gruppen_pwd ) {
 // Je Dienst, Gruppe, Tag und Name gibt es einen Eintrag. Ein vorhandener Eintrag behaelt seinen Namen,
 // denn Buchungen und Abrechnungen verweisen darauf; ergaenzt werden nur Telefon und Notiz.
 //
-function dienstkontrollblatt_eintrag( $dienstkontrollblatt_id, $gruppen_id, $dienst, $name, $telefon, $notiz, $datum = '', $zeit = '' ) {
+function dienstkontrollblatt_eintrag( $dienstkontrollblatt_id, $gruppen_id, $dienst, $name, $telefon, $notiz, $gruppenmitglied_id = 0 ) {
   global $db_handle;
+  $gruppenmitglied_id = (int) $gruppenmitglied_id;
   $notiz = mysqli_real_escape_string($db_handle, $notiz);
   $telefon = mysqli_real_escape_string($db_handle, $telefon);
   $name = mysqli_real_escape_string($db_handle, $name);
@@ -895,6 +896,7 @@ function dienstkontrollblatt_eintrag( $dienstkontrollblatt_id, $gruppen_id, $die
     doSql( "
       INSERT INTO dienstkontrollblatt (
           gruppen_id
+        , gruppenmitglied_id
         , dienst
         , telefon
         , name
@@ -903,14 +905,16 @@ function dienstkontrollblatt_eintrag( $dienstkontrollblatt_id, $gruppen_id, $die
         , zeit
       ) VALUES (
           '$gruppen_id'
+        , $gruppenmitglied_id
         , '$dienst'
         , '$telefon'
         , '$name'
         , '$notiz'
-        , " . ( $datum ? "'$datum'" :  "CURDATE()" ) . "
-        , " . ( $zeit ? "'$zeit'" :  "CURTIME()" ) . "
+        , CURDATE()
+        , CURTIME()
       )
       ON DUPLICATE KEY UPDATE $ergaenzen
+        , gruppenmitglied_id = " . ( $gruppenmitglied_id ? $gruppenmitglied_id : 'gruppenmitglied_id' ) . "
         , zeit = CURTIME()
         , id = LAST_INSERT_ID(id)
     ", LEVEL_ALL, "Eintrag im Dienstkontrollblatt fehlgeschlagen: "
@@ -943,6 +947,7 @@ function sql_dienstkontrollblatt( $from_id = 0, $to_id = 0, $gruppen_id = 0, $di
     , bestellgruppen.name as gruppen_name
     , dienstkontrollblatt.id as id
     , dienstkontrollblatt.name as name
+    , dienstkontrollblatt.gruppenmitglied_id as gruppenmitglied_id
     , dienstkontrollblatt.telefon as telefon
     , dienstkontrollblatt.notiz as notiz
     , dienstkontrollblatt.zeit as zeit
@@ -955,6 +960,57 @@ function sql_dienstkontrollblatt( $from_id = 0, $to_id = 0, $gruppen_id = 0, $di
     ORDER BY dienstkontrollblatt.id
   ", LEVEL_IMPORTANT, "Suche in dienstkontrollblatt fehlgeschlagen: "
   ) );
+}
+
+// hat diese Person heute schon einen Eintrag fuer diesen Dienst?
+//
+function sql_dienstkontrollblatt_heute( $gruppen_id, $dienst, $name ) {
+  global $db_handle;
+  $name = mysqli_real_escape_string( $db_handle, $name );
+  return (bool) mysql2array( doSql( "
+    SELECT id FROM dienstkontrollblatt
+    WHERE gruppen_id = $gruppen_id AND dienst = $dienst AND datum = CURDATE() AND name = '$name'
+  " ) );
+}
+
+// sql_dienst_personen(): wer kommt fuers Dienstkontrollblatt in Frage?
+//  - aktive Mitglieder der Gruppe, 'wahl' => 'm<id>'
+//  - im letzten Jahr frei eingetragene Namen, 'wahl' => 't<id>' (juengster Eintrag); ohne solche, die nur ein Mitglied meinen
+//
+function sql_dienst_personen( $gruppen_id ) {
+  $personen = array();
+  $bekannt = array();
+  foreach( mysql2array( doSql( "
+    SELECT id, vorname, name, telefon FROM gruppenmitglieder WHERE gruppen_id = $gruppen_id AND aktiv ORDER BY vorname, name
+  " ) ) as $m ) {
+    $name = trim( trim( $m['vorname'] ) . ' ' . trim( $m['name'] ) );
+    if( strlen( $name ) > 100 )
+      $name = trim( $m['vorname'] );
+    if( strlen( $name ) < 2 || strlen( $name ) > 100 )
+      continue;
+    $personen[ 'm' . $m['id'] ] = array(
+      'wahl' => 'm' . $m['id'], 'gruppenmitglied_id' => $m['id'], 'name' => $name, 'kurz' => trim( $m['vorname'] ), 'telefon' => $m['telefon']
+    );
+    $bekannt[] = strtolower( $name );
+    $bekannt[] = strtolower( trim( $m['vorname'] ) );
+  }
+  $n = 0;
+  foreach( mysql2array( doSql( "
+    SELECT dienstkontrollblatt.id, name, telefon FROM dienstkontrollblatt
+    JOIN ( SELECT MAX(id) AS id FROM dienstkontrollblatt
+           WHERE gruppen_id = $gruppen_id AND gruppenmitglied_id = 0 AND datum > CURDATE() - INTERVAL 1 YEAR
+           GROUP BY name ) AS letzte ON letzte.id = dienstkontrollblatt.id
+    ORDER BY id DESC
+  " ) ) as $e ) {
+    if( strlen( $e['name'] ) < 2 || in_array( strtolower( $e['name'] ), $bekannt ) )
+      continue;
+    $personen[ 't' . $e['id'] ] = array(
+      'wahl' => 't' . $e['id'], 'gruppenmitglied_id' => 0, 'name' => $e['name'], 'kurz' => $e['name'], 'telefon' => $e['telefon']
+    );
+    if( ++$n >= 8 )
+      break;
+  }
+  return $personen;
 }
 
 function sql_dienstkontrollblatt_name( $id ) {
@@ -5172,6 +5228,7 @@ $foodsoft_get_vars = array(
 , 'vorgaenger_id' => 'u'
 , 'window' => 'W'
 , 'window_id' => 'w'
+, 'zieldienst' => 'u'
 );
 
 $http_input_sanitized = false;
@@ -5945,6 +6002,12 @@ function update_database( $version ) {
       sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 49 ) );
       logger( 'update_database: update to version 49 successful' );
     case 49:
+      logger( 'starting update_database: from version 49' );
+      patch_database_50();
+    schema_50:
+      sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 50 ) );
+      logger( 'update_database: update to version 50 successful' );
+    case 50:
       break;
     default:
       error( "update_database: no update path known from version $version" );
@@ -6005,6 +6068,11 @@ function patch_database_49() {
             MODIFY COLUMN `name` varchar(100) not null
           , DROP INDEX `secondary`
           , ADD UNIQUE INDEX `secondary` (`dienst`, `gruppen_id`, `datum`, `name`)" );
+}
+
+function patch_database_50() {
+  // Mitglied zum Eintrag, 0: frei eingetragener Name; `name` bleibt als Kopie, falls jemand umbenannt wird oder ausscheidet
+  doSql( "ALTER TABLE `dienstkontrollblatt` ADD COLUMN `gruppenmitglied_id` int(11) not null default 0 AFTER `gruppen_id`" );
 }
 
 function wikiLink( $topic, $text, $head = false ) {

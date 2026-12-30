@@ -37,6 +37,8 @@ function itan( $url = URL ) {
   return $m[1];
 }
 function wechseln( $dienst, $angaben = [], $itan = null ) {
+  if( isset( $angaben['coopie_name'] ) )
+    $angaben['person'] = 'frei';
   return http( URL, $angaben + [ 'login' => 'dienstwechsel', 'dienst' => $dienst, 'itan' => $itan ?? itan() ] );
 }
 function status() {
@@ -51,14 +53,22 @@ $sitzungen = wert( 'SELECT COUNT(*) FROM sessions' );
 
 echo "-- Wechsel\n";
 anmelden( 0 );
-pruefe( 'ohne Name abgelehnt', str_contains( wechseln( 4 ), 'kein Name angegeben' ) );
+pruefe( 'erst die Person abfragen', str_contains( wechseln( 4 ), 'Wer bist du?' ) );
+pruefe( 'ohne Name abgelehnt', str_contains( wechseln( 4, [ 'coopie_name' => '' ] ), 'kein Name angegeben' ) );
 text( 'weiter ohne Dienst', sitzung(), '0|0' );
 $html = wechseln( 4, [ 'coopie_name' => 'Wanda', 'telefon' => '333' ] );
 text( 'kein Dienst -> 4', eintrag(), '4|Wanda|333' );
 pruefe( 'Kopfzeile', str_contains( $html, 'Hallo Wanda (Gruppe 1) vom Dienst 4' ) );
 $vier = sitzung( 'dienstkontrollblatt_id' );
-wechseln( 3, [ 'coopie_name' => 'Falsch' ] );
-text( '4 -> 3, Person bleibt', eintrag(), '3|Wanda|333' );
+$html = wechseln( 3 );
+pruefe( 'erstmals heute Dienst 3: Person und Notiz abfragen', str_contains( $html, 'Wer bist du?' ) && str_contains( $html, "name='notiz'" ) );
+text( 'bis dahin bleibt Dienst 4', eintrag(), '4|Wanda|333' );
+wechseln( 3, [ 'coopie_name' => 'Wanda', 'telefon' => '333', 'notiz' => 'Keller' ] );
+text( '4 -> 3', eintrag(), '3|Wanda|333' );
+text( 'Notiz', wert( 'SELECT notiz FROM dienstkontrollblatt WHERE id = ' . sitzung( 'dienstkontrollblatt_id' ) ), 'Keller' );
+wechseln( 4 );
+text( '3 -> 4, heute schon da: ohne Abfrage', eintrag(), '4|Wanda|333' );
+wechseln( 3 );
 wechseln( 0 );
 text( '3 -> kein Dienst', sitzung(), '0|0' );
 wechseln( 4, [ 'coopie_name' => 'Wanda' ] );
@@ -88,9 +98,9 @@ $db->query( "UPDATE leitvariable SET value = '" . $db->real_escape_string( $vorh
 
 echo "-- Aufruf aus JavaScript\n";
 const VERTEILUNG = URL . '?download=produktverteilung&bestell_id=1';
-wechseln( 4 );
+wechseln( 4, [ 'coopie_name' => 'Wanda' ] );
 $itan = itan();
-wechseln( 1 );
+wechseln( 1, [ 'coopie_name' => 'Wanda' ] );
 foreach( [ 'erster', 'zweiter' ] as $versuch ) {
   $json = json_decode( http( VERTEILUNG, [ 'action' => 'produkt_speichern', 'nur_produkt_id' => 1, 'verteilstand' => 1, 'itan' => $itan ] ), true );
   pruefe( "$versuch Versuch abgelehnt", status() === 409 && $json && ! $json['success'] && str_contains( $json['comment'], 'NICHT gespeichert' ) );

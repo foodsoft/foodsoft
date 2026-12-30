@@ -56,6 +56,11 @@ if( get_http_var( 'download','W' ) ) {  // Spezialfall: Datei-Download (.pdf, ..
 get_http_var( 'window', 'w', 'menu', true );         // eigentlich: name des skriptes
 get_http_var( 'window_id', 'w', 'main', true );   // ID des browserfensters
 
+if( $person_waehlen ) {  // nach der Anmeldung oder beim Dienstwechsel: erst "Wer bist du?"
+  $window = $self_fields['window'] = 'dienstperson';
+  $window_id = $self_fields['window_id'] = 'main';
+}
+
 switch( $window_id ) {
   case 'main':   // anzeige im hauptfenster des browsers
     include('head.php');

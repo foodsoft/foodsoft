@@ -428,6 +428,12 @@ $tables = [
       , 'default' => '0'
       , 'extra' => ''
       ]
+    , 'gruppenmitglied_id' => [
+        'type' =>  "int(11)"
+      , 'null' => 'NO'
+      , 'default' => '0'
+      , 'extra' => ''
+      ]
     , 'dienst' => [
         'type' =>  "tinyint(1)"
       , 'null' => 'NO'
