@@ -69,7 +69,7 @@ var Rechnungsabgleich = (function() {
   }
 
   // So heisst eine Position ohne Artikelnummer in den gemerkten Zuordnungen; kg und Stueck getrennt
-  const namensschluessel = p => nurName( p.name ) + '|' + ( massVon( p.einheit ) || 'st' );
+  const namensschluessel = p => nurName( p.name ).slice( 0, 150 ) + '|' + ( massVon( p.einheit ) || 'st' );
 
   // Positionen ohne Artikelnummer ueber den Namen zuordnen.
   // gruppen: Produkte der Bestellung, siehe vergleichen(). namen: { gemerkt: { Namensschluessel: Produkt-ID, 0: keins davon }
@@ -523,7 +523,7 @@ var Rechnungsabgleich = (function() {
     } ) );
   }
 
-  // o: { auswahl (Dateifeld), ausgabe (Element), abrechnung_id, lieferanten_id, bestellungen: { id: Name }, produkte, weitere, adressen }
+  // o: { auswahl (Dateifeld), ausgabe (Element), abrechnung_id, bestellungen: { id: Name }, produkte, weitere, gemerkt, adressen }
   // Fuer die Links zu den Produkten gibt es Elemente mit id "abgleich_<bestell_id>_<produkt_id>".
   function starten( o ) {
     const merkname = 'rechnungsabgleich_' + o.abrechnung_id;
@@ -531,22 +531,16 @@ var Rechnungsabgleich = (function() {
     let ausgewaehlt = null;   // Lieferscheine, null: Vorauswahl
     let alleZeigen = false;
     let nachfragen = {};      // Zeile -> ja/nein, sonst: ja bei nicht berechneten Produkten
-    let ohne = {};            // Namensschluessel -> 0: gehoert zu keinem Produkt; gilt nur fuer diese Abrechnung
+    let vorlaeufig = {};      // Namensschluessel -> Produkt-ID, nur fuer diese Abrechnung; 0: gehoert zu keinem Produkt
     let namenZeigen = false;  // auch die gemerkten Zuordnungen
-    // Zuordnungen ueber den Namen merkt sich der Browser je Lieferant, fuer die naechste Rechnung:
-    const namenspeicher = 'rechnungsabgleich_namen_' + o.lieferanten_id;
-    let gemerkt = {};
-    try {
-      gemerkt = JSON.parse( localStorage.getItem( namenspeicher ) ) || {};
-    } catch( e ) { /* unlesbar: von vorn */ }
-    const namen = () => ( { gemerkt: Object.assign( {}, gemerkt, ohne ), weitere: o.weitere } );
+    const namen = () => ( { gemerkt: Object.assign( {}, o.gemerkt, vorlaeufig ), weitere: o.weitere } );
     const zeilenname = z => z.nummer + '|' + z.name;
     const wirdGefragt = z => ! z.gleich && ( zeilenname( z ) in nachfragen ? nachfragen[ zeilenname( z ) ] : z.fehlt );
 
     function merken() {
       try {
         sessionStorage.setItem( merkname, JSON.stringify( { rechnungen: rechnungen, ausgewaehlt: ausgewaehlt, alleZeigen: alleZeigen
-        , nachfragen: nachfragen, ohne: ohne } ) );
+        , nachfragen: nachfragen, vorlaeufig: vorlaeufig } ) );
       } catch( e ) { /* dann eben beim naechsten Mal neu auswaehlen */ }
     }
 
@@ -663,19 +657,23 @@ var Rechnungsabgleich = (function() {
       return treffer;
     }
 
+    // Produkte merkt sich die Foodsoft fuer alle; "keins davon" gilt nur hier, naechstes Mal kann es bestellt sein.
+    // Ohne Dienst 4 bleibt auch die Wahl eines Produkts vorlaeufig.
     function namenMerken( zuordnungen ) {
-      zuordnungen.forEach( function( e ) {
-        delete ohne[ e.schluessel ];
-        if( e.id )
-          gemerkt[ e.schluessel ] = e.id;
-        else
-          ohne[ e.schluessel ] = 0;
+      const dauerhaft = [];
+      zuordnungen.forEach( function( z ) {
+        if( z.id && o.namen_form_id ) {
+          delete vorlaeufig[ z.schluessel ];
+          dauerhaft.push( { schluessel: z.schluessel, name: z.name, id: z.id } );
+        } else
+          vorlaeufig[ z.schluessel ] = z.id;
       } );
-      try {
-        localStorage.setItem( namenspeicher, JSON.stringify( gemerkt ) );
-      } catch( e ) { /* gilt dann nur, bis die Seite neu geladen wird */ }
       merken();
-      zeigen();
+      if( dauerhaft.length ) {
+        document.getElementById( 'form_' + o.namen_form_id ).elements.zuordnungen.value = JSON.stringify( dauerhaft );
+        submit_form( o.namen_form_id );
+      } else
+        zeigen();
     }
 
     // Positionen ohne Artikelnummer, deren Name anders lautet als in der Foodsoft
@@ -717,16 +715,16 @@ var Rechnungsabgleich = (function() {
           };
           gruppe( 'in dieser Bestellung', o.produkte );
           gruppe( 'nicht bestellt', o.weitere );
-          wahl.addEventListener( 'change', () => { if( wahl.value !== '' ) namenMerken( [ { schluessel: e.schluessel, id: Number( wahl.value ) } ] ); } );
+          wahl.addEventListener( 'change', () => { if( wahl.value !== '' ) namenMerken( [ { schluessel: e.schluessel, name: p.name, id: Number( wahl.value ) } ] ); } );
           t.appendChild( reihe( 'td', [ [ p.name ], [ zahl( p.menge ) + ' ' + einheitText( p.einheit ), 'number' ]
           , [ preisText( p.preis ) + ' / ' + einheitText( p.einheit ), 'number' ]
           , [ wahl, e.art ? '' : 'abweichend' ] ] ) );
         } );
       }
       const vorschlaege = offen.filter( e => e.art === 'aehnlich' );
-      if( vorschlaege.length ) {
-        d.appendChild( knopf( vorschlaege.length === offen.length ? 'stimmt so, merken' : 'Vorschläge stimmen, merken', () => namenMerken( vorschlaege ) ) )
-          .title = 'gilt in diesem Browser auch für die nächsten Rechnungen dieses Lieferanten';
+      if( vorschlaege.length && o.namen_form_id ) {
+        d.appendChild( knopf( vorschlaege.length === offen.length ? 'stimmt so, merken' : 'Vorschläge stimmen, merken', () => namenMerken( vorschlaege.map( e => ( { schluessel: e.schluessel, name: e.position.name, id: e.id } ) ) ) ) )
+          .title = 'gilt für alle, auch bei den nächsten Rechnungen dieses Lieferanten';
       }
       if( fertig.length )
         d.appendChild( haken( ( fertig.length === 1 ? '1 gemerkte Zuordnung' : fertig.length + ' gemerkte Zuordnungen' ) + ' zeigen', namenZeigen, function( an ) {
@@ -827,7 +825,7 @@ var Rechnungsabgleich = (function() {
         rechnungen = {};
         ausgewaehlt = null;
         nachfragen = {};
-        ohne = {};
+        vorlaeufig = {};
         merken();
         zeigen();
       } ) );
@@ -931,7 +929,7 @@ var Rechnungsabgleich = (function() {
         ausgewaehlt = alt.ausgewaehlt;
         alleZeigen = alt.alleZeigen;
         nachfragen = alt.nachfragen || {};
-        ohne = alt.ohne || {};
+        vorlaeufig = alt.vorlaeufig || {};
       }
     } catch( e ) { /* unlesbar: von vorn */ }
     zeigen();

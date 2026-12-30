@@ -1893,6 +1893,33 @@ function sql_produkte_letzte_einheit( $lieferanten_id ) {
   " ) );
 }
 
+// Namen auf Rechnungen ohne Artikelnummern: schluessel => produkt_id
+function sql_rechnungsnamen( $lieferanten_id ) {
+  return array_map( 'intval', array_column( mysql2array( doSql( "
+    SELECT schluessel, produkt_id FROM rechnungsnamen WHERE lieferanten_id = $lieferanten_id ORDER BY id
+  " ) ), 'produkt_id', 'schluessel' ) );
+}
+
+// zuordnungen: [ [ 'schluessel', 'name' (nicht maskiert), 'id' (Produkt) ] ]; fruehere mit demselben Schluessel werden ersetzt
+function sql_rechnungsnamen_merken( $lieferanten_id, $zuordnungen ) {
+  need( is_array( $zuordnungen ) && $zuordnungen, 'keine Zuordnungen' );
+  $namen = array();
+  foreach( $zuordnungen as $z ) {
+    need( is_array( $z ) && is_string( $z['schluessel'] ?? null ) && is_string( $z['name'] ?? null ) && is_int( $z['id'] ?? null )
+      && preg_match( '/^[a-z0-9äöü]{1,150}\|(g|ml|st)$/u', $z['schluessel'] ), 'ungültige Zuordnung' );
+    $produkt = sql_select_single_row( "SELECT name, lieferanten_id FROM produkte WHERE id = {$z['id']}", true );
+    need( $produkt && $produkt['lieferanten_id'] == $lieferanten_id, 'Produkt gehört nicht zu diesem Lieferanten' );
+    $namen[] = $produkt['name'];
+  }
+  foreach( $zuordnungen as $i => $z ) {
+    $name = htmlspecialchars( $z['name'], ENT_QUOTES, 'UTF-8' );
+    sql_insert( 'rechnungsnamen', array(
+      'lieferanten_id' => $lieferanten_id, 'schluessel' => $z['schluessel'], 'name' => $name, 'produkt_id' => $z['id']
+    ), true );
+    logger( "Lieferant $lieferanten_id: Rechnungsname '$name' gehört zu Produkt {$z['id']} ({$namen[$i]})" );
+  }
+}
+
 function sql_produkte_anzahl( $keys = array() ) {
   return sql_select_single_field( select_produkte_anzahl( $keys ), 'anzahl' );
 }
@@ -1916,6 +1943,7 @@ function sql_delete_produkt( $produkt_id ) {
   $count = references_produkt( $produkt_id );
   need( $count == 0, 'Produkteintrag nicht löschbar, da in Bestellungen oder -vorlagen benutzt!' );
   doSql( "DELETE FROM produktpreise WHERE produkt_id=$produkt_id" );
+  doSql( "DELETE FROM rechnungsnamen WHERE produkt_id=$produkt_id" );
   doSql( "DELETE FROM produkte WHERE id=$produkt_id" );
 }
 
@@ -6032,6 +6060,12 @@ function update_database( $version ) {
       sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 50 ) );
       logger( 'update_database: update to version 50 successful' );
     case 50:
+      logger( 'starting update_database: from version 50' );
+      patch_database_51();
+    schema_51:
+      sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 51 ) );
+      logger( 'update_database: update to version 51 successful' );
+    case 51:
       break;
     default:
       error( "update_database: no update path known from version $version" );
@@ -6097,6 +6131,19 @@ function patch_database_49() {
 function patch_database_50() {
   // Mitglied zum Eintrag, 0: frei eingetragener Name; `name` bleibt als Kopie, falls jemand umbenannt wird oder ausscheidet
   doSql( "ALTER TABLE `dienstkontrollblatt` ADD COLUMN `gruppenmitglied_id` int(11) not null default 0 AFTER `gruppen_id`" );
+}
+
+function patch_database_51() {
+  // welches Produkt der Lieferant auf Rechnungen ohne Artikelnummern wie nennt; siehe windows/rechnungsabgleich.php
+  doSql( "CREATE TABLE `rechnungsnamen` ("
+          . "  `id` int(11) not null auto_increment primary key"
+          . ", `lieferanten_id` int(11) not null default 0"
+          . ", `schluessel` varchar(160) not null default ''"  // vereinfachter Name und Art der Einheit, siehe js/rechnungsabgleich.js
+          . ", `name` text not null"
+          . ", `produkt_id` int(11) not null default 0"
+          . ", UNIQUE INDEX `secondary` (`lieferanten_id`, `schluessel`)"
+          . ", INDEX `produkt_id` (`produkt_id`)"
+          . " )" );
 }
 
 function wikiLink( $topic, $text, $head = false ) {

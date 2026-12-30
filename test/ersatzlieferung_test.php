@@ -25,7 +25,7 @@ const FENSTER = URL . '?window=rechnungsabgleich&window_id=rechnungsabgleich&abr
 $db->query( "SET sql_mode=''" );
 
 $sicherung = [];
-foreach( [ 'produkte', 'produktpreise', 'bestellvorschlaege', 'bestellzuordnung', 'gruppenbestellungen', 'lieferantenkatalog', 'lieferanten' ] as $t )
+foreach( [ 'produkte', 'produktpreise', 'bestellvorschlaege', 'bestellzuordnung', 'gruppenbestellungen', 'lieferantenkatalog', 'lieferanten', 'rechnungsnamen' ] as $t )
   $sicherung[$t] = $db->query( "SELECT * FROM $t" )->fetch_all( MYSQLI_ASSOC );
 function wiederherstellen() {
   global $db, $sicherung;
@@ -274,6 +274,35 @@ $ware = [ 'ziel' => '1_0', 'nummer' => '', 'name' => 'Kartoffel "Berta" fk', 'me
 $html = aufnehmen( $ware );
 gleich( 'kein neues Produkt', neueste(), $berta );
 gleich( 'Liefermenge 10 kg in 500 g', liefermenge( $berta ), 20 );
+
+echo "-- Namen auf der Rechnung merken\n";
+function merken( $zuordnungen ) {
+  return http( FENSTER, [ 'zuordnungen' => json_encode( $zuordnungen ) ] + formular( http( FENSTER ), 'zuordnungen' ) );
+}
+function namen() {
+  return (string) wert( "SELECT GROUP_CONCAT( lieferanten_id, ':', schluessel, ':', name, ':', produkt_id ORDER BY id SEPARATOR ' ' ) FROM rechnungsnamen" );
+}
+$html = merken( [ [ 'schluessel' => 'möhrenlose|g', 'name' => 'Möhren "lose"', 'id' => 1 ], [ 'schluessel' => 'kohlrabigrün|st', 'name' => 'Kohlrabi grün', 'id' => 2 ] ] );
+text_gleich( 'gespeichert', namen(), '1:möhrenlose|g:Möhren &quot;lose&quot;:1 1:kohlrabigrün|st:Kohlrabi grün:2' );
+pruefe( 'Seite kennt sie', preg_match( '/"gemerkt":(\{.*?\})/', $html, $m ) && json_decode( $m[1], true ) == [ 'möhrenlose|g' => 1, 'kohlrabigrün|st' => 2 ] );
+merken( [ [ 'schluessel' => 'möhrenlose|g', 'name' => 'Möhren lose', 'id' => $berta ] ] );
+$soll = "1:möhrenlose|g:Möhren lose:$berta 1:kohlrabigrün|st:Kohlrabi grün:2";
+text_gleich( 'ersetzt statt verdoppelt', namen(), $soll );
+$db->query( "INSERT INTO produkte (artikelnummer, name, lieferanten_id, produktgruppen_id) VALUES (0, 'Fremd', 77, 1)" );
+$fremd = $db->insert_id;
+$gut = [ 'schluessel' => 'x|g', 'name' => 'x', 'id' => 1 ];
+merken( [ $gut, [ 'schluessel' => 'y|g', 'name' => 'y', 'id' => $fremd ] ] );
+merken( [ $gut, [ 'schluessel' => "y' OR 1|g", 'name' => 'y', 'id' => 1 ] ] );
+merken( [ $gut, [ 'schluessel' => 'y|g', 'name' => 'y', 'id' => '1 OR 1' ] ] );
+merken( 'unsinn' );
+text_gleich( 'Ungültiges: nichts gespeichert, auch nicht der gültige Teil', namen(), $soll );
+$db->query( 'UPDATE gesamtbestellungen SET rechnungsstatus = 40 WHERE id = 1' );
+merken( [ $gut ] );
+$db->query( 'UPDATE gesamtbestellungen SET rechnungsstatus = 30 WHERE id = 1' );
+text_gleich( 'auch bei abgeschlossener Abrechnung', namen(), "$soll 1:x|g:x:1" );
+anmelden( 1 );
+pruefe( 'Dienst 1 kann nichts merken', ! str_contains( http( FENSTER ), "name='zuordnungen'" ) );
+anmelden( 4 );
 
 echo $fehler ? "\n$fehler Fehler\n" : "\nalles in Ordnung\n";
 exit( $fehler ? 1 : 0 );

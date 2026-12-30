@@ -32,6 +32,13 @@ if( $action == 'zusammenfassen' && hat_dienst(4) && ! $readonly ) {
   div_msg( 'ok', 'Zusammengefasst. Verglichen wird jetzt mit allen Bestellungen dieser Abrechnung.' );
   $action = 'rechnungsnummer';
 }
+// Namen gelten fuer alle Rechnungen des Lieferanten, deshalb auch bei abgeschlossener Abrechnung:
+$namen_editable = ( hat_dienst(4) and ! $readonly );
+if( $action == 'namen' && $namen_editable ) {
+  need_http_var( 'zuordnungen', 'R' );
+  sql_rechnungsnamen_merken( sql_bestellung_lieferant_id( $abrechnung_id ), json_decode( $zuordnungen, true ) );
+  div_msg( 'ok', 'Zuordnung gemerkt. Sie gilt für alle, auch bei den nächsten Rechnungen dieses Lieferanten.' );
+}
 
 $bestell_id_set = sql_abrechnung_set( $abrechnung_id );
 need( $bestell_id_set, 'Abrechnung nicht gefunden' );
@@ -271,9 +278,15 @@ foreach( sql_produkte_letzte_einheit( $bestellung['lieferanten_id'] ) as $p ) {
   );
 }
 
+if( $namen_editable ) {
+  $namen_form_id = open_form( '', 'action=namen,zuordnungen=' );
+  close_form();
+}
+
 $js_optionen = json_encode( array(
   'abrechnung_id' => (int) $abrechnung_id
-, 'lieferanten_id' => (int) $bestellung['lieferanten_id']
+, 'namen_form_id' => $namen_editable ? (int) $namen_form_id : 0
+, 'gemerkt' => (object) sql_rechnungsnamen( $bestellung['lieferanten_id'] )
 , 'weitere' => $js_weitere
 , 'form_id' => $editable ? (int) $uebernahme_form_id : 0
 , 'aufnahme_form_id' => $editable ? (int) $aufnahme_form_id : 0
