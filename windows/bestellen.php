@@ -29,8 +29,6 @@ if( $fuer_basar ) {
   // ganze Seite einfaerben, damit niemand versehentlich fuer den Basar statt fuer die eigene Gruppe bestellt:
   open_javascript( "document.getElementById('payload').className += ' basarbestellung';" );
   echo "<h1>Bestellen f&uuml;r den Basar</h1>";
-  div_msg( 'alert', "Du bist mit Dienst 4 angemeldet: Diese Bestellung geht an den <b>Basar</b>, nicht an deine Gruppe ($login_gruppen_name)."
-    . " Um f&uuml;r deine Gruppe zu bestellen, melde dich bitte ohne Dienst an." );
 } else {
   $gruppen_id = $login_gruppen_id;  // ...alle anderen fuer sich selbst!
   $kontostand = kontostand( $gruppen_id );
@@ -42,6 +40,13 @@ get_http_var('bestell_id','u',false,true );
 if( $bestell_id ) {
   if( sql_bestellung_status( $bestell_id ) != STATUS_BESTELLEN )
     $bestell_id = 0;
+}
+
+if( $fuer_basar ) {
+  div_msg( 'alert', "Du bist mit Dienst 4 angemeldet: Diese Bestellung geht an den <b>Basar</b>, nicht an deine Gruppe ($login_gruppen_name). "
+    . fc_action( array( 'window' => 'bestellen', 'bestell_id' => ( $bestell_id ? $bestell_id : NULL ), 'class' => 'button'
+                      , 'text' => 'F&uuml;r meine Gruppe bestellen', 'title' => 'wechselt zu &bdquo;kein Dienst&ldquo;' )
+               , array( 'login' => 'dienstwechsel', 'dienst' => 0 ) ) );
 }
 
 $laufende_bestellungen = sql_bestellungen( 'rechnungsstatus = ' . STATUS_BESTELLEN );

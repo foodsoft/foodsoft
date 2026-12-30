@@ -55,6 +55,7 @@ open_div( $headclass, "id='header'" );
         } else {
           echo "Hallo Gruppe $login_gruppen_name!";
         }
+        dienstwechsel_view();
       }
     open_td( '', "style='text-align:right;padding-top:1em;'" );
       if( $angemeldet ) {

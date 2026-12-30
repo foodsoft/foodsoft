@@ -25,6 +25,27 @@ if( ! $angemeldet ) {
   exit();
 }
 
+// Formular wurde verworfen, weil in einem anderen Fenster der Dienst gewechselt wurde:
+$dienstwechsel_meldung = '';
+if( $formular_dienst !== false ) {
+  $dienstwechsel_meldung = 'Es wurde NICHT gespeichert: Diese Seite war ' . dienst_name( $formular_dienst, 'mit' )
+    . ' geöffnet, inzwischen bist du ' . dienst_name( $login_dienst, 'mit' ) . ' angemeldet.';
+}
+
+if( $dienstwechsel_problem )
+  $dienstwechsel_meldung = $dienstwechsel_problem;
+
+if( $formular_dienst !== false && isset( $_GET['download'] ) ) {  // Aufruf aus JavaScript
+  http_response_code( 409 );
+  header( 'Content-Type: application/json' );
+  set_itan( $formular_dienst );  // die Seite bleibt veraltet: auch der naechste Versuch wird abgelehnt
+  echo json_encode( [
+    'success' => false, 'reason' => 'Dienst gewechselt', 'comment' => "$dienstwechsel_meldung Bitte die Seite neu laden."
+  , 'next_itan' => get_itan()
+  ] );
+  exit();
+}
+
 if( get_http_var( 'download','W' ) ) {  // Spezialfall: Datei-Download (.pdf, ...): ohne HTTP-header!
   $window = $download;
   $self_fields['download'] = $window;
@@ -38,6 +59,8 @@ get_http_var( 'window_id', 'w', 'main', true );   // ID des browserfensters
 switch( $window_id ) {
   case 'main':   // anzeige im hauptfenster des browsers
     include('head.php');
+    if( $dienstwechsel_meldung )
+      div_msg( 'warn', $dienstwechsel_meldung );
     switch( $window ) {
       case "wiki":
         reload_immediately( "$foodsoftdir/../wiki/doku.php?do=show" );
@@ -79,6 +102,8 @@ switch( $window_id ) {
     break;
   default:   // anzeige in einem unterfenster
     require_once( 'windows/head.php' );
+    if( $dienstwechsel_meldung )
+      div_msg( 'warn', $dienstwechsel_meldung );
     if( is_readable( "windows/$window.php" ) ) {
       include( "windows/$window.php" );
     } else {

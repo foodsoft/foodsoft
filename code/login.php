@@ -21,6 +21,7 @@
 // anmeldescript:
 //  - prueft, ob benutzer schon angemeldet (per cookie)
 //  - verarbeitet neuanmeldungen
+//  - per "login=dienstwechsel" wird der dienst innerhalb der laufenden anmeldung gewechselt
 //  - per "login=logout" wird ein logout (loeschen des cookie) erzwungen
 //  - falls nicht angemeldet: anmeldeformular wird ausgegeben
 //  - falls $from_dokuwiki==true wird index.php?window=wiki aufgerufen
@@ -72,6 +73,8 @@ function logout() {
 }
 
 init_login();
+global $dienstwechsel_problem;
+$dienstwechsel_problem = '';
 global $login, $from_dokuwiki, $readonly;  // im DokuWiki laeuft dieses Skript innerhalb einer Funktion
 
 $problems = '';
@@ -143,14 +146,8 @@ switch( $login ) {
     }
 
     if( $dienst != 0 ) {
-      get_http_var( 'coopie_name', 'H', '' );
-      $coopie_name = trim( $coopie_name );
-      if( ! $coopie_name || ( strlen( $coopie_name ) < 2 ) ) {
-        $problems = $problems . "<div class='warn'>FEHLER: kein Name angegeben</div>";
-      } elseif( strlen( $coopie_name ) > 100 ) {
-        $problems = $problems . "<div class='warn'>FEHLER: Name ist zu lang</div>";
-      }
-      get_http_var( 'telefon', 'H', '' );
+      if( $problem = person_einlesen() )
+        $problems .= "<div class='warn'>FEHLER: $problem</div>";
       get_http_var( 'notiz', 'H', '' );
     }
 
@@ -187,13 +184,43 @@ switch( $login ) {
       logger( "successful login. client: {$_SERVER['HTTP_USER_AGENT']} {$activate_mozilla_kludges} {$activate_safari_kludges} {$activate_exploder_kludges}" );
     }
     break;
+  case 'dienstwechsel':
+    // Wechsel innerhalb der laufenden Anmeldung; gilt fuer alle Fenster, siehe set_itan()
+    if( ! $angemeldet )
+      break;
+    need_http_var( 'dienst', 'u' );
+    need( in_array( $dienst, array( 0, 1, 3, 4, 5 ) ), 'kein gueltiger Dienst angegeben' );
+    if( $dienst == $login_dienst )
+      break;
+    if( $dienst > 0 ) {
+      if( $login_dienst > 0 ) {
+        $telefon = $row['telefon'];  // dieselbe Person
+      } elseif( $problem = person_einlesen() ) {
+        $coopie_name = false;
+        $dienstwechsel_problem = "Dienst nicht gewechselt: $problem";
+        break;
+      }
+    }
+    logger( "Dienstwechsel: $login_dienst -> $dienst" );
+    $login_dienst = $dienst;
+    if( $login_dienst > 0 ) {
+      $dienstkontrollblatt_id = dienstkontrollblatt_eintrag(
+        false, $login_gruppen_id, $login_dienst, $coopie_name, $telefon, ''
+      );
+    } else {
+      $dienstkontrollblatt_id = 0;
+      $coopie_name = false;
+    }
+    sql_update( 'sessions', $session_id, array( 'dienst' => $login_dienst, 'dienstkontrollblatt_id' => $dienstkontrollblatt_id ) );
+    $eintrag_von_heute = true;
+    break;
   case 'logout':
     $problems .= "<div class='ok'>Abgemeldet!</div>";
   case 'silentlogout':
     // ggf. noch  dienstkontrollblatt-Eintrag aktualisieren:
     if( $login_dienst > 0 and $dienstkontrollblatt_id > 0 ) {
-      need_http_var('telefon','H');
-      need_http_var('notiz','H');
+      get_http_var( 'telefon', 'H', '' );
+      get_http_var( 'notiz', 'H', '' );
       dienstkontrollblatt_eintrag(
         $dienstkontrollblatt_id, $login_gruppen_id, $login_dienst, $coopie_name, $telefon, $notiz
       );
@@ -314,9 +341,9 @@ open_form( "url=$foodsoftdir/index.php", 'login=login' );
       open_fieldset( 'small_form', '', ( $FC_acronym == 'LS' ? 'Kontrollblatt' : 'Dienstkontrollblatt' ) );
         open_div( 'newfield' );
           ?> <label>Dein Name:</label>
-             <input type='text' size='20' name='coopie_name' id='coopie_name' maxlength='50' value='<?php echo $coopie_name; ?>'>
+             <input type='text' size='20' name='coopie_name' maxlength='50' value='<?php echo $coopie_name; ?>'>
              <label style='padding-left:4em;'>Telefon:</label>
-             <input type='text' size='20' name='telefon' id='telefon' value='<?php echo $telefon; ?>'> <?php
+             <input type='text' size='20' name='telefon' value='<?php echo $telefon; ?>'> <?php
         close_div();
         open_div( 'newfield' );
           ?> <label>Notiz fuers Dienstkontrollblatt:</label>
@@ -341,38 +368,63 @@ open_javascript( "
     document.getElementById('dienstform').style.display = 'none';
     document.getElementById('nodienstform').style.display = 'block';
   }
-  // der Browser merkt sich zuletzt eingetragenen Namen und Telefon; ohne localStorage bleiben die Felder eben leer
-  var gemerkt = { name: '', telefon: '' };
-  function person_merken() {
-    var name = \$('coopie_name').value.strip();
-    try {
-      if( name && document.getElementById('dienstform').style.display != 'none' ) {
-        window.localStorage.setItem( 'foodsoft_coopie_name', name );
-        window.localStorage.setItem( 'foodsoft_telefon', \$('telefon').value.strip() );
-      }
-    } catch( e ) {}
-  }
-  function person_vorschlagen() {
-    try {
-      gemerkt.name = window.localStorage.getItem( 'foodsoft_coopie_name' ) || '';
-      gemerkt.telefon = window.localStorage.getItem( 'foodsoft_telefon' ) || '';
-    } catch( e ) {}
-    if( ! \$('coopie_name').value )
-      \$('coopie_name').value = gemerkt.name;
-    telefon_vorschlagen();
-  }
-  // die gemerkte Nummer gehoert zum gemerkten Namen: bei anderem Namen wieder entfernen
-  function telefon_vorschlagen() {
-    var telefon = \$('telefon');
-    if( \$('coopie_name').value.strip().toLowerCase() == gemerkt.name.toLowerCase() )
-      telefon.value = telefon.value || gemerkt.telefon;
-    else if( telefon.value == gemerkt.telefon )
-      telefon.value = '';
-  }
-  \$('coopie_name').oninput = telefon_vorschlagen;
-  \$('$login_form_id').onsubmit = function() { pick_login_text(); person_merken(); };
-  document.observe('dom:loaded', function() { pick_login_text(); person_vorschlagen(); } );
+  \$('$login_form_id').onsubmit = function() {
+    pick_login_text();
+    if( document.getElementById('dienstform').style.display != 'none' )
+      person_merken( this );
+  };
+  document.observe('dom:loaded', function() { pick_login_text(); person_vorschlagen( \$('$login_form_id') ); } );
 " );
+
+// Name und Telefon fuers Dienstkontrollblatt; rueckgabe: Fehlermeldung oder ''
+function person_einlesen() {
+  global $coopie_name;
+  get_http_var( 'telefon', 'H', '' );
+  get_http_var( 'coopie_name', 'H', '' );
+  $coopie_name = trim( $coopie_name );
+  if( strlen( $coopie_name ) < 2 )
+    return 'kein Name angegeben';
+  if( strlen( $coopie_name ) > 100 )
+    return 'Name ist zu lang';
+  return '';
+}
+
+// $form: '' fuer 'Dienst IV', 'mit' fuer 'mit Dienst IV' bzw. 'ohne Dienst'
+function dienst_name( $dienst, $form = '' ) {
+  global $FC_acronym;
+  $wort = ( $FC_acronym ?? '' ) == 'LS' ? 'Aktion' : 'Dienst';
+  if( ! $dienst )
+    return $form ? "ohne $wort" : ( $wort == 'Aktion' ? 'keine Aktion' : 'kein Dienst' );
+  $nummern = array( 1 => 'I/II', 3 => 'III', 4 => 'IV', 5 => 'V' );
+  return ( $form ? "$form " : '' ) . "$wort " . $nummern[ $dienst ];
+}
+
+// Knopf und ausklappbare Auswahl fuer die Kopfzeile
+function dienstwechsel_view() {
+  global $login_dienst;
+  $titel = array( 0 => 'nur bestellen und Konto einsehen', 1 => 'Verteiler', 3 => 'Kellerdienst', 4 => 'Abrechnung', 5 => 'Mitgliederverwaltung' );
+  echo " <a class='button' id='dienstwechsel_knopf' href='javascript:dienstwechsel_zeigen();'
+          title='ohne neue Anmeldung, gilt f&uuml;r alle offenen Fenster'>Dienst wechseln</a>";
+  open_div( '', "id='dienstwechsel' style='display:none;'" );
+    open_form( array( 'window' => 'menu', 'attr' => "onsubmit='return dienstwechsel_pruefen( this );'" ), 'login=dienstwechsel' );
+      if( ! $login_dienst ) {
+        open_div( 'smallskip' );
+          // Enter wuerde sonst den ersten Knopf ausloesen:
+          $kein_enter = "onkeydown='return event.keyCode != 13;'";
+          echo "<label>Dein Name: <input type='text' size='16' maxlength='50' name='coopie_name' $kein_enter></label>
+                <label>Telefon: <input type='text' size='14' name='telefon' $kein_enter></label>";
+        close_div();
+      }
+      open_div( 'smallskip' );
+        foreach( $titel as $dienst => $text ) {
+          if( $dienst != $login_dienst )
+            echo "<button type='submit' class='button' name='dienst' value='$dienst' title='$text'
+                    onclick='this.form.gewaehlt = $dienst;'>" . dienst_name( $dienst ) . "</button> ";
+        }
+      close_div();
+    close_form();
+  close_div();
+}
 
 function nur_fuer_dienst() {
   global $login_dienst;

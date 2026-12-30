@@ -349,6 +349,15 @@ div#header ul#menu {
   line-height:3ex;  /* etwas zeilenabstand erzwingen */
 }
 
+#dienstwechsel {
+  font-size:11pt;
+  font-weight:normal;
+}
+#dienstwechsel button {
+  font-size:11pt;
+  cursor:pointer;
+}
+
 ul#menu li {
   color:white;
   font-size:11pt;

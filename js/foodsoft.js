@@ -101,6 +101,64 @@ function submit_form( form_id ) {
   f.submit();
 }
 
+// Der Browser merkt sich zuletzt eingetragenen Namen und Telefon fuers Dienstkontrollblatt (Anmeldung, Dienstwechsel);
+// ohne localStorage bleiben die Felder eben leer.
+//
+function person_merken( form ) {
+  var name = form.elements.coopie_name.value.strip();
+  try {
+    if( name ) {
+      window.localStorage.setItem( 'foodsoft_coopie_name', name );
+      window.localStorage.setItem( 'foodsoft_telefon', form.elements.telefon.value.strip() );
+    }
+  } catch( e ) {}
+}
+
+function person_vorschlagen( form ) {
+  var name = form.elements.coopie_name, telefon = form.elements.telefon;
+  var gemerkt = { name: '', telefon: '' };
+  try {
+    gemerkt.name = window.localStorage.getItem( 'foodsoft_coopie_name' ) || '';
+    gemerkt.telefon = window.localStorage.getItem( 'foodsoft_telefon' ) || '';
+  } catch( e ) {}
+  // die gemerkte Nummer gehoert zum gemerkten Namen: bei anderem Namen wieder entfernen
+  function telefon_vorschlagen() {
+    if( name.value.strip().toLowerCase() == gemerkt.name.toLowerCase() )
+      telefon.value = telefon.value || gemerkt.telefon;
+    else if( telefon.value == gemerkt.telefon )
+      telefon.value = '';
+  }
+  name.value = name.value || gemerkt.name;
+  telefon_vorschlagen();
+  name.oninput = telefon_vorschlagen;
+}
+
+// Auswahl in der Kopfzeile auf- und zuklappen, siehe dienstwechsel_view()
+//
+function dienstwechsel_zeigen() {
+  var auswahl = $('dienstwechsel');
+  auswahl.toggle();
+  var form = auswahl.down( 'form' );
+  if( auswahl.visible() && form.elements.coopie_name )
+    person_vorschlagen( form );
+  updateWindowHeight();
+}
+
+function dienstwechsel_pruefen( form ) {
+  if( form.elements.coopie_name && form.gewaehlt ) {
+    if( form.elements.coopie_name.value.strip().length < 2 ) {
+      alert( 'Bitte deinen Namen eintragen.' );
+      form.elements.coopie_name.focus();
+      return false;
+    }
+    person_merken( form );
+  }
+  // auf der Bestellseite: Leiste "Aenderungen sind noch nicht gespeichert" ist offen
+  var leiste = document.getElementById( 'footbar' );
+  return ! ( leiste && leiste.style.display == 'block' )
+    || confirm( 'Nicht gespeicherte Änderungen gehen verloren. Trotzdem den Dienst wechseln?' );
+}
+
 function post_action( action, message ) {
   f = document.forms['update_form'];
   f.action.value = action;

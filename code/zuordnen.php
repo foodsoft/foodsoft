@@ -5175,9 +5175,12 @@ $foodsoft_get_vars = array(
 );
 
 $http_input_sanitized = false;
+global $formular_dienst;
+$formular_dienst = false;  // sonst: Dienst des Formulars, das wegen Dienstwechsels verworfen wurde
+
 function sanitize_http_input() {
   global $from_dokuwiki
-       , $foodsoft_get_vars, $http_input_sanitized, $session_id;
+       , $foodsoft_get_vars, $http_input_sanitized, $session_id, $login_dienst, $formular_dienst;
 
   if( ! $from_dokuwiki ) {
     foreach( $_GET as $key => $val ) {
@@ -5186,7 +5189,10 @@ function sanitize_http_input() {
     }
     if( $_SERVER['REQUEST_METHOD'] == 'POST' ) {
       need( isset( $_POST['itan'] ), 'foodsoft: fehlerhaftes Formular uebergeben' );
-      sscanf( $_POST['itan'], "%u_%s", $t_id, $itan );
+      // dritter Teil: siehe set_itan(); fehlt bei Formularen, die vor dem Update geoeffnet wurden
+      $teile = explode( '_', $_POST['itan'] );
+      $t_id = (int) $teile[0];
+      $itan = $teile[1] ?? '';
       need( $t_id, 'fehlerhaftes Formular uebergeben' );
       $row = sql_select_single_row( "SELECT * FROM transactions WHERE id=$t_id", true );
       need( $row, 'fehlerhaftes Formular uebergeben' );
@@ -5200,6 +5206,13 @@ function sanitize_http_input() {
         need( $row['session_id'] == $session_id, 'ungueltige session_id' );
         // id ist noch unverbraucht: jetzt entwerten:
         sql_update( 'transactions', $t_id, array( 'used' => 1 ) );
+        // An- und Abmelden und Dienstwechsel gehen auch aus einem Fenster mit veraltetem Dienst:
+        if( isset( $teile[2] ) && $teile[2] != $login_dienst
+            && empty( $_POST['login'] ) && ( $_POST['action'] ?? '' ) !== 'abmelden' ) {
+          if( ( $_POST['action'] ?? '' ) !== 'nop' )  // nur neu laden: keine Meldung
+            $formular_dienst = (int) $teile[2];
+          $_POST = array();
+        }
       }
     } else {
       $_POST = array();
@@ -6025,15 +6038,18 @@ function setWindowSubtitle( $subtitle ) {
 global $itan;
 $itan = false;
 
-function set_itan() {
-  global $itan, $session_id;
+// Das Formular bekommt ausser der iTAN den Dienst mit, unter dem es geoeffnet wurde ("id_tan_dienst"):
+// sanitize_http_input() verwirft es, wenn der Dienst inzwischen gewechselt wurde.
+//
+function set_itan( $dienst = false ) {
+  global $itan, $session_id, $login_dienst;
   $tan = random_hex_string(5);
   $id = sql_insert( 'transactions' , array(
     'used' => 0
   , 'session_id' => $session_id
   , 'itan' => $tan
   ) );
-  $itan = $id.'_'.$tan;
+  $itan = $id . '_' . $tan . '_' . (int) ( $dienst === false ? $login_dienst : $dienst );
 }
 
 function get_itan( $force_new = false ) {
