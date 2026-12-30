@@ -160,5 +160,27 @@ gleich( 'Gruppe unveraendert', bestellt( 1 ), 1 );
 gleich( 'Basar unveraendert', bestellt( 99 ), 2 );
 
 aufraeumen();
+
+echo "-- Telefon ersatzweise aus frueheren Eintraegen\n";
+function telefon() {
+  return wert( 'SELECT telefon FROM dienstkontrollblatt WHERE id = ' . sitzung( 'dienstkontrollblatt_id' ) );
+}
+$db->query( 'DELETE FROM dienstkontrollblatt WHERE gruppen_id = 1' );
+$db->query( "UPDATE gruppenmitglieder SET telefon = '555' WHERE id = $mitglied" );
+$db->query( "INSERT INTO dienstkontrollblatt (gruppen_id, gruppenmitglied_id, dienst, datum, name, telefon, notiz) VALUES
+  (1, $mitglied, 1, CURDATE() - INTERVAL 9 DAY, 'Vorname1 Nachname1', '100', ''), (1, $mitglied, 1, CURDATE() - INTERVAL 8 DAY, 'Vorname1 Nachname1', '', '')
+, (1, 0, 1, CURDATE() - INTERVAL 7 DAY, 'Kim', '200', ''), (1, 0, 1, CURDATE() - INTERVAL 6 DAY, 'Kim', '201', ''), (1, 0, 1, CURDATE() - INTERVAL 5 DAY, 'kim', '', '')" );
+$kim = wert( "SELECT MAX(id) FROM dienstkontrollblatt WHERE name = 'Kim'" );
+anmelden( 3, [ 'person' => "t$kim" ] );
+text( 'freier Name: juengste vorhandene Nummer', telefon(), '201' );
+anmelden( 3, [ 'person' => "m$mitglied" ] );
+text( 'Mitglied: Liste geht vor', telefon(), '555' );
+$db->query( "UPDATE gruppenmitglieder SET telefon = '' WHERE id = $mitglied" );
+$db->query( 'DELETE FROM dienstkontrollblatt WHERE id = ' . sitzung( 'dienstkontrollblatt_id' ) );
+anmelden( 3, [ 'person' => "m$mitglied" ] );
+text( 'Mitglied ohne Nummer in der Liste', telefon(), '100' );
+$db->query( 'DELETE FROM dienstkontrollblatt WHERE gruppen_id = 1 AND datum < CURDATE()' );
+
+
 echo $fehler ? "\n$fehler Fehler\n" : "\nalles in Ordnung\n";
 exit( $fehler ? 1 : 0 );

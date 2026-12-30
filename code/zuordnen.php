@@ -976,10 +976,20 @@ function sql_dienstkontrollblatt_heute( $gruppen_id, $dienst, $name ) {
 // sql_dienst_personen(): wer kommt fuers Dienstkontrollblatt in Frage?
 //  - aktive Mitglieder der Gruppe, 'wahl' => 'm<id>'
 //  - im letzten Jahr frei eingetragene Namen, 'wahl' => 't<id>' (juengster Eintrag); ohne solche, die nur ein Mitglied meinen
+// Fehlt das Telefon, gilt das zuletzt im Dienstkontrollblatt eingetragene (hoechstens ein Jahr alt).
 //
 function sql_dienst_personen( $gruppen_id ) {
   $personen = array();
   $bekannt = array();
+  $nummern = array();  // zuletzt eingetragene Nummer je Mitglied (id) bzw. Name
+  foreach( mysql2array( doSql( "
+    SELECT gruppenmitglied_id, name, telefon FROM dienstkontrollblatt
+    WHERE gruppen_id = $gruppen_id AND TRIM( telefon ) <> '' AND datum > CURDATE() - INTERVAL 1 YEAR
+    ORDER BY id DESC
+  " ) ) as $e ) {
+    $schluessel = ( $e['gruppenmitglied_id'] > 0 ? 'm' . $e['gruppenmitglied_id'] : 'n' . strtolower( $e['name'] ) );
+    $nummern += array( $schluessel => $e['telefon'] );
+  }
   foreach( mysql2array( doSql( "
     SELECT id, vorname, name, telefon FROM gruppenmitglieder WHERE gruppen_id = $gruppen_id AND aktiv ORDER BY vorname, name
   " ) ) as $m ) {
@@ -989,14 +999,15 @@ function sql_dienst_personen( $gruppen_id ) {
     if( strlen( $name ) < 2 || strlen( $name ) > 100 )
       continue;
     $personen[ 'm' . $m['id'] ] = array(
-      'wahl' => 'm' . $m['id'], 'gruppenmitglied_id' => $m['id'], 'name' => $name, 'kurz' => trim( $m['vorname'] ), 'telefon' => $m['telefon']
+      'wahl' => 'm' . $m['id'], 'gruppenmitglied_id' => $m['id'], 'name' => $name, 'kurz' => trim( $m['vorname'] )
+    , 'telefon' => ( trim( $m['telefon'] ) !== '' ? $m['telefon'] : ( $nummern[ 'm' . $m['id'] ] ?? '' ) )
     );
     $bekannt[] = strtolower( $name );
     $bekannt[] = strtolower( trim( $m['vorname'] ) );
   }
   $n = 0;
   foreach( mysql2array( doSql( "
-    SELECT dienstkontrollblatt.id, name, telefon FROM dienstkontrollblatt
+    SELECT dienstkontrollblatt.id, name FROM dienstkontrollblatt
     JOIN ( SELECT MAX(id) AS id FROM dienstkontrollblatt
            WHERE gruppen_id = $gruppen_id AND gruppenmitglied_id = 0 AND datum > CURDATE() - INTERVAL 1 YEAR
            GROUP BY name ) AS letzte ON letzte.id = dienstkontrollblatt.id
@@ -1005,7 +1016,8 @@ function sql_dienst_personen( $gruppen_id ) {
     if( strlen( $e['name'] ) < 2 || in_array( strtolower( $e['name'] ), $bekannt ) )
       continue;
     $personen[ 't' . $e['id'] ] = array(
-      'wahl' => 't' . $e['id'], 'gruppenmitglied_id' => 0, 'name' => $e['name'], 'kurz' => $e['name'], 'telefon' => $e['telefon']
+      'wahl' => 't' . $e['id'], 'gruppenmitglied_id' => 0, 'name' => $e['name'], 'kurz' => $e['name']
+    , 'telefon' => ( $nummern[ 'n' . strtolower( $e['name'] ) ] ?? '' )
     );
     if( ++$n >= 8 )
       break;
