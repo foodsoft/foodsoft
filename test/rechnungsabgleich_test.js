@@ -18,7 +18,7 @@
 
 const Terra = require('../js/terra.js');
 const Tabelle = require('../js/tabellenrechnung.js');
-const { vergleichen, passendeLieferscheine, weitereLieferungen, nummerFehlt, rueckfrage, ausTerra, ausERechnung } = require('../js/rechnungsabgleich.js');
+const { vergleichen, passendeLieferscheine, weitereLieferungen, nummerFehlt, rueckfrage, produktText, ausTerra, ausERechnung } = require('../js/rechnungsabgleich.js');
 
 let fehler = 0;
 function gleich(was, ist, soll) {
@@ -222,6 +222,16 @@ gleich('gemerkt: nicht bestellt', zuordnung([zwiebel], beide, { weitere, gemerkt
 gleich('gemerktes Produkt gibt es nicht mehr', zuordnung([zwiebel, rot], beide, { gemerkt: { 'zwiebeln|g': 999 } })[0], ['Zwiebeln', 'aehnlich', 'Zwiebeln gelb']);
 gleich('keins davon', vergleichen([zwiebel], beide, { gemerkt: { 'zwiebeln|g': 0 } }).zeilen.map(z => [z.name, z.gruende[0]]), [
   ['Zwiebeln', 'nicht in der Bestellung'], ['Zwiebeln gelb', 'nicht auf der Rechnung'], ['Zwiebeln rot', 'nicht auf der Rechnung']]);
+const zehn = { einheit: 'g', mass: 10000 }, inKg = position('', 'x', 1, 'KG', 1);
+gleich('Auswahltext', [
+  produktText([produkt('', 'Kartoffel', 4, 18.9, zehn)], inKg), produktText([produkt('', 'Rübe', 3, 2.1, kg)], inKg)
+, produktText([produkt('', 'Pilze', 3, 2, { einheit: 'g', mass: 250 })], inKg), produktText([produkt('', 'Kohlrabi', 4, 1.6)], inKg)
+, produktText([produkt('', 'Rübe', 3, 2.1, kg), produkt('', 'Rübe', 2, 2.1, kg)], inKg), produktText([weitere[0]], inKg)
+], [
+  'Kartoffel: 1.89 / kg (18.90 / 10 kg), Liefermenge 40 kg', 'Rübe: 2.10 / kg, Liefermenge 3 kg'
+, 'Pilze: 8.00 / kg (2.00 / 250 g), Liefermenge 0.75 kg', 'Kohlrabi: 1.60 / ST, Liefermenge 4 ST'
+, 'Rübe: 2.10 / kg, Liefermenge 5 kg', 'Futterrüben: 2.00 / kg'
+]);
 gleich('kg und Stück nicht verwechselt', zuordnung([position('', 'Rote Bete', 1, 'KG', 2)], [produkt('', 'Rote Bete im Bund', 1, 2)]), [['Rote Bete', '', '']]);
 
 process.exit(fehler ? 1 : 0);
