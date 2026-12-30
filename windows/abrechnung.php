@@ -265,7 +265,7 @@ if( $bestellung['aufschlag_prozent'] > 0 ) {
     } else {
       echo fc_link( 'lieferschein', "bestell_id=$bestell_id,class=href,text=zum Lieferschein..." );
     }
-    if( ! $teil_abrechnung ) {
+    if( ! $teil_abrechnung && hat_dienst(4) ) {
       open_div( '', '', fc_link( 'rechnungsabgleich', "abrechnung_id=$abrechnung_id,text=Rechnung vergleichen..." ) );
       open_div( '', '', fc_link( 'erechnung', 'text=E-Rechnung anzeigen...' ) );
     }

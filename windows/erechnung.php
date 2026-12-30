@@ -20,6 +20,7 @@
 // Alles passiert im Browser (js/erechnung.js): Die Datei wird weder uebertragen noch gespeichert.
 
 assert( $angemeldet ) or exit();
+nur_fuer_dienst(4);
 
 setWikiHelpTopic( 'foodsoft:erechnung' );
 setWindowSubtitle( 'E-Rechnung anzeigen' );

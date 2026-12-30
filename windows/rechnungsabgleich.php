@@ -21,11 +21,12 @@
 // Knopfdruck, je Produkt ein Wert.
 
 assert( $angemeldet ) or exit();
+nur_fuer_dienst(4);
 
 need_http_var( 'abrechnung_id', 'U', true );
 
 get_http_var( 'action', 'w', '' );
-if( $action == 'zusammenfassen' && hat_dienst(4) && ! $readonly ) {
+if( $action == 'zusammenfassen' && ! $readonly ) {
   need_http_var( 'message', 'U' );         // die andere Abrechnung
   need_http_var( 'wieder_oeffnen', 'u' );  // 1: sie war beim Klick als abgerechnet angezeigt
   sql_abrechnungen_zusammenfassen( $abrechnung_id, $message, $wieder_oeffnen );
@@ -33,7 +34,7 @@ if( $action == 'zusammenfassen' && hat_dienst(4) && ! $readonly ) {
   $action = 'rechnungsnummer';
 }
 // Namen gelten fuer alle Rechnungen des Lieferanten, deshalb auch bei abgeschlossener Abrechnung:
-$namen_editable = ( hat_dienst(4) and ! $readonly );
+$namen_editable = ! $readonly;
 if( $action == 'namen' && $namen_editable ) {
   need_http_var( 'zuordnungen', 'R' );
   sql_lieferanten_produktnamen_merken( sql_bestellung_lieferant_id( $abrechnung_id ), json_decode( $zuordnungen, true ) );
@@ -42,7 +43,7 @@ if( $action == 'namen' && $namen_editable ) {
 
 $bestell_id_set = sql_abrechnung_set( $abrechnung_id );
 need( $bestell_id_set, 'Abrechnung nicht gefunden' );
-$editable = ( hat_dienst(4) and ! $readonly );
+$editable = ! $readonly;
 foreach( $bestell_id_set as $b_id ) {
   $status = sql_bestellung_status( $b_id );
   need( $status >= STATUS_VERTEILT, 'Bestellung ist noch nicht verteilt!' );
@@ -175,7 +176,6 @@ foreach( $bestell_id_set as $b_id ) {
     $links .= "<span id='abgleich_{$b_id}_{$p['produkt_id']}'>" . fc_link( 'produktpreise', array(
       'produkt_id' => $p['produkt_id'], 'bestell_id' => $b_id, 'text' => trim( $p['produkt_name'] ), 'class' => 'href'
     ) ) . '</span>';
-    // nur mit Dienst, sonst leer:
     $links .= "<span id='verteilung_{$b_id}_{$p['produkt_id']}'>" . fc_link( 'produktverteilung', array(
       'produkt_id' => $p['produkt_id'], 'bestell_id' => $b_id, 'text' => trim( $p['produkt_name'] ), 'class' => 'href'
     ) ) . '</span>';
