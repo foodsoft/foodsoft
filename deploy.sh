@@ -95,6 +95,7 @@ chmod 644 js/lib/qrcode.min.js
 chmod 644 js/pfand_tabelle.js
 chmod 644 js/pfand_vorfuellen.js
 chmod 644 js/rechnungsabgleich.js
+chmod 644 js/tabellenrechnung.js
 chmod 644 js/terra.js
 chmod 644 js/terra_lesen.js
 chmod 644 js/terra_worker.js

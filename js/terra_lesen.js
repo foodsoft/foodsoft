@@ -18,7 +18,7 @@
 //
 // Als Web Worker, denn dort gibt es kein Prototype, das pdf.js stoert.
 // daten: ArrayBuffer der Datei (danach nicht mehr benutzbar)
-// adressen: { worker, terra, pdf, pdfworker }
+// adressen: { worker, terra, pdf, pdfworker }, dazu tabelle, wenn auch einfache Rechnungen gelesen werden sollen (nur 'waren')
 // funktion: 'auswerten' (Pfand) oder 'waren', siehe js/terra.js
 
 function terraLesen( daten, adressen, funktion ) {

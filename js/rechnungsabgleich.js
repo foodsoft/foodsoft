@@ -17,7 +17,7 @@
 // rechnungsabgleich.js --- Rechnung des Lieferanten mit den Liefermengen und Preisen der Foodsoft vergleichen, auf Knopfdruck Werte uebernehmen
 //
 // Laeuft vollstaendig im Browser, die Datei wird nicht uebertragen. Verwendet von windows/rechnungsabgleich.php.
-// Liest E-Rechnungen (js/erechnung.js) und Terra-Rechnungen als PDF (js/terra_lesen.js). Der Browser-Tab merkt sich die
+// Liest E-Rechnungen (js/erechnung.js) sowie Terra-Rechnungen und einfache Tabellen als PDF (js/terra_lesen.js). Der Browser-Tab merkt sich die
 // gelesenen Positionen (nicht die Datei), damit nach Korrekturen in der Foodsoft neu verglichen werden kann.
 //
 // Prototype 1.7 ersetzt Array.from(), reduce(), filter() u. a. durch eigene Fassungen: Array.from() und reduce() hier nicht
@@ -41,7 +41,102 @@ var Rechnungsabgleich = (function() {
   const preisText = x => ( Math.abs( x - runde( x, 2 ) ) < 0.00005 ? x.toFixed( 2 ) : String( runde( x, 4 ) ) );
   const einheitText = e => STUECK.indexOf( e ) >= 0 ? 'ST' : ( EINHEIT_ANZEIGE[e] || e );
   const deutsch = datum => /^\d{4}-/.test( datum || '' ) ? datum.split( '-' ).reverse().join( '.' ) : ( datum || '' );
-  const nurName = s => s.toLowerCase().replace( /[^a-z0-9äöüß]/g, '' );
+  const nurName = s => s.toLowerCase().replace( /ß/g, 'ss' ).replace( /[^a-z0-9äöü]/g, '' );
+  // 'g', 'ml' oder '' (Stueck, Bund, Kiste, ...)
+  const massVon = e => ( MASSE[ e.toUpperCase() ] || [ '' ] )[0];
+  const massProdukt = p => p.einheit === 'g' || p.einheit === 'ml' ? p.einheit : '';
+
+  // Fuer Rechnungen ohne Artikelnummern: 3 gleicher Name, 2 alle Woerter des kuerzeren Namens kommen im anderen vor
+  // ("Zwiebeln", "Zwiebeln gelb"), 1 nur als Wortende ("Sellerie", "Knollensellerie"), 0 nichts davon
+  function aehnlich( a, b ) {
+    if( nurName( a ) === nurName( b ) )
+      return nurName( a ) ? 3 : 0;
+    const woerter = s => s.toLowerCase().replace( /ß/g, 'ss' ).split( /[^a-z0-9äöü]+/ ).filter( w => w !== '' );
+    const stamm = w => w.length > 4 ? w.replace( /(en|n|e)$/, '' ) : w;
+    let kurz = woerter( a ), lang = woerter( b ), stufe = 2;
+    if( kurz.length > lang.length )
+      [ kurz, lang ] = [ lang, kurz ];
+    if( ! kurz.length )
+      return 0;
+    const endet = ( x, y ) => y.length >= 5 && x.length > y.length && x.slice( -y.length ) === y;
+    const alle = kurz.every( function( k ) {
+      if( lang.some( l => stamm( l ) === stamm( k ) ) )
+        return true;
+      stufe = 1;
+      return lang.some( l => endet( l, k ) || endet( k, l ) );
+    } );
+    return alle ? stufe : 0;
+  }
+
+  // So heisst eine Position ohne Artikelnummer in den gemerkten Zuordnungen; kg und Stueck getrennt
+  const namensschluessel = p => nurName( p.name ) + '|' + ( massVon( p.einheit ) || 'st' );
+
+  // Positionen ohne Artikelnummer ueber den Namen zuordnen.
+  // gruppen: Produkte der Bestellung, siehe vergleichen(). namen: { gemerkt: { Namensschluessel: Produkt-ID, 0: keins davon }
+  //   , weitere: nicht bestellte Produkte des Lieferanten [ { id, name, einheit, mass, preis } ] }
+  // Ergebnis: Namensschluessel -> { schluessel, position, id (Produkt oder 0), key (Gruppe) oder bekannt (aus weitere)
+  //   , art: 'gleich', 'gemerkt', 'aehnlich' oder '' }
+  function nachNamen( positionen, gruppen, namen ) {
+    const gemerkt = namen.gemerkt || {}, weitere = namen.weitere || [];
+    const ergebnis = new Map(), belegt = {}, alleGruppen = [];
+    gruppen.forEach( g => { alleGruppen.push( g ); } );
+    positionen.forEach( function( p ) {
+      if( ! p.nummer && ! ergebnis.has( namensschluessel( p ) ) )
+        ergebnis.set( namensschluessel( p ), { schluessel: namensschluessel( p ), position: p, id: 0, key: '', bekannt: null, art: '' } );
+    } );
+    const setzen = function( e, art, g, bekannt ) {
+      e.art = art;
+      e.key = g ? g.key : '';
+      e.bekannt = bekannt || null;
+      e.id = g ? g.produkte[0].id : ( bekannt ? bekannt.id : 0 );
+      if( g )
+        belegt[ g.key ] = true;
+    };
+    // von den Kandidaten schrittweise die besten behalten, nur ein einzelner zaehlt
+    const bester = function( kandidaten, kriterien ) {
+      kriterien.forEach( function( wert ) {
+        let max = -Infinity;
+        kandidaten.forEach( k => { max = Math.max( max, Number( wert( k ) ) ); } );
+        kandidaten = kandidaten.filter( k => Number( wert( k ) ) === max );
+      } );
+      return kandidaten.length === 1 ? kandidaten[0] : null;
+    };
+    const suchen = function( e, stufen, art ) {
+      const p = e.position;
+      const passt = q => massProdukt( q ) === massVon( p.einheit );
+      const preisGleich = q => passt( q ) && Math.abs( umrechnen( p, q ).preis - q.preis ) < 0.005;
+      const g = bester( alleGruppen.filter( g => ! belegt[ g.key ] && stufen.indexOf( aehnlich( p.name, g.produkte[0].name ) ) >= 0
+                                                 && ( art === 'gleich' || passt( g.produkte[0] ) ) )
+      , [ g => passt( g.produkte[0] ), g => aehnlich( p.name, g.produkte[0].name ), g => g.produkte.some( preisGleich )
+        , g => g.produkte.some( q => Math.abs( q.menge ) > 0.0005 ) ] );
+      if( g )
+        setzen( e, art, g );
+    };
+
+    ergebnis.forEach( function( e ) {
+      if( ! ( e.schluessel in gemerkt ) )
+        return;
+      const id = Number( gemerkt[ e.schluessel ] );
+      const g = alleGruppen.filter( g => g.produkte.some( p => p.id === id ) )[0], bekannt = weitere.filter( p => p.id === id )[0];
+      if( ! id || g || bekannt ) {
+        setzen( e, 'gemerkt', g, bekannt );
+        if( g )
+          e.id = id;
+      }
+    } );
+    // erst die gleichen Namen, damit "Zwiebeln" nicht wegschnappt, was als "Zwiebeln rot" auf der Rechnung steht
+    ergebnis.forEach( e => { if( ! e.art ) suchen( e, [ 3 ], 'gleich' ); } );
+    ergebnis.forEach( e => { if( ! e.art ) suchen( e, [ 1, 2 ], 'aehnlich' ); } );
+    // nicht bestellt, aber beim Lieferanten bekannt: nur bei gleichem Namen, alles andere waere geraten
+    ergebnis.forEach( function( e ) {
+      if( e.art )
+        return;
+      const b = weitere.filter( p => aehnlich( e.position.name, p.name ) === 3 && massProdukt( p ) === massVon( e.position.einheit ) )[0];
+      if( b )
+        setzen( e, 'gleich', null, b );
+    } );
+    return ergebnis;
+  }
 
   // Menge und Preis einer Rechnungsposition auf die Liefereinheit der Foodsoft umrechnen, z. B. kg auf 500 g
   function umrechnen( position, produkt ) {
@@ -59,8 +154,9 @@ var Rechnungsabgleich = (function() {
   // produkte: je Bestellung und Produkt { id, bestell_id, nummer, bestellnummer, name, menge und verteilt (in Liefereinheiten),
   //   preis (netto je Liefereinheit), mwst, einheit ('g', 'ml', 'ST', ...), mass (z. B. 500 bei 500 g), anzeige ('500 g'), lv_faktor,
   //   v_einheit und v_mass (Verteileinheit, z. B. 'ST' und 1) }
-  // Ergebnis: { zeilen, netto: [ foodsoft, rechnung ], brutto: [ foodsoft, rechnung ], anzahl, zugeordnet }
-  function vergleichen( positionen, produkte ) {
+  // namen (freiwillig): gemerkte Zuordnungen und weitere Produkte, siehe nachNamen()
+  // Ergebnis: { zeilen, netto: [ foodsoft, rechnung ], brutto: [ foodsoft, rechnung ], anzahl, zugeordnet, namen: Ergebnis von nachNamen() }
+  function vergleichen( positionen, produkte, namen ) {
     const gruppen = new Map(), nachBestellnummer = {}, nachName = {};
     produkte.forEach( function( p ) {
       const key = p.nummer ? 'n' + p.nummer : 'p' + p.id;
@@ -77,16 +173,21 @@ var Rechnungsabgleich = (function() {
     } );
 
     const reihenfolge = [];
+    const ueberNamen = nachNamen( positionen, gruppen, namen || {} );
     let zugeordnet = 0;
     positionen.forEach( function( p ) {
+      const e = p.nummer ? null : ueberNamen.get( namensschluessel( p ) );
       const eigene = gruppen.get( 'n' + p.nummer ), ausgeborgt = p.nummer && nachBestellnummer[ p.nummer ];
       let key = 'n' + p.nummer;
-      if( ! p.nummer || ! eigene || ( ausgeborgt && ! eigene.produkte.some( q => Math.abs( q.menge ) > 0.0005 ) ) )
-        key = ausgeborgt || nachName[ nurName( p.name ) ]
-              || ( p.nummer ? key : 'r' + nurName( p.name ) );
+      if( e )
+        key = e.key || ( e.bekannt ? 'b' + e.bekannt.id : 'r' + e.schluessel );
+      else if( ! eigene || ( ausgeborgt && ! eigene.produkte.some( q => Math.abs( q.menge ) > 0.0005 ) ) )
+        key = ausgeborgt || nachName[ nurName( p.name ) ] || key;
       if( ! gruppen.has( key ) )
         gruppen.set( key, { key: key, produkte: [], positionen: [] } );
       const g = gruppen.get( key );
+      if( e && e.bekannt )
+        g.bekannt = e.bekannt;
       if( g.produkte.length )
         ++zugeordnet;
       if( ! g.positionen.length )
@@ -122,7 +223,8 @@ var Rechnungsabgleich = (function() {
       netto[0] += p.menge * p.preis;
       brutto[0] += p.menge * p.preis * ( 1 + p.mwst / 100 );
     } );
-    return { zeilen: reihenfolge.map( zeile ), netto: netto, brutto: brutto, anzahl: positionen.length, zugeordnet: zugeordnet };
+    return { zeilen: reihenfolge.map( zeile ), netto: netto, brutto: brutto, anzahl: positionen.length, zugeordnet: zugeordnet
+           , namen: ueberNamen };
   }
 
   function zeile( g ) {
@@ -131,7 +233,7 @@ var Rechnungsabgleich = (function() {
     const erstes = produkte[0], position = g.positionen.filter( p => p.menge )[0] || g.positionen[0];
     const z = {
       nummer: erstes && erstes.nummer ? erstes.nummer : ( position ? position.nummer : '' )
-    , name: erstes ? erstes.name : position.name
+    , name: erstes ? erstes.name : ( g.bekannt || position ).name
     , rechnungsname: position ? position.name : ''
     , produkte: produkte
     , einheit: erstes ? erstes.anzeige : einheitText( position.einheit )
@@ -174,7 +276,7 @@ var Rechnungsabgleich = (function() {
       g.positionen.forEach( p => { menge += p.menge; } );
       z.aufnehmen = {
         ziel: g.original ? g.original.bestell_id + '_' + g.original.id : ''
-      , nummer: position.nummer, name: position.name, menge: runde( menge, 6 )
+      , nummer: position.nummer, name: ( g.bekannt || position ).name, menge: runde( menge, 6 )
       , liefereinheit: mass ? mass[1] + ' ' + mass[0] : '1 ' + einheitText( position.einheit )
       , lieferpreis: runde( g.positionen.length > 1 ? z.netto[1] / menge : position.preis, 4 ), mwst: position.mwst
       };
@@ -288,7 +390,7 @@ var Rechnungsabgleich = (function() {
 
   // Eine Rechnung kann Lieferungen enthalten, die in der Foodsoft getrennt abgerechnet werden. Vorauswahl: die Lieferscheine, mit
   // denen insgesamt am wenigsten abweicht.
-  function passendeLieferscheine( positionen, produkte ) {
+  function passendeLieferscheine( positionen, produkte, namen ) {
     const alle = lieferscheine( positionen );
     if( alle.length < 2 || alle.length > 8 )
       return alle;
@@ -296,7 +398,7 @@ var Rechnungsabgleich = (function() {
     for( let maske = ( 1 << alle.length ) - 1; maske > 0; --maske ) {
       const auswahl = alle.filter( ( s, i ) => maske & ( 1 << i ) );
       let summe = 0;
-      vergleichen( positionen.filter( p => auswahl.indexOf( schein( p ) ) >= 0 ), produkte ).zeilen.forEach( function( z ) {
+      vergleichen( positionen.filter( p => auswahl.indexOf( schein( p ) ) >= 0 ), produkte, namen ).zeilen.forEach( function( z ) {
         summe += Math.abs( z.differenz );
       } );
       if( summe < abweichung - 0.005 ) {
@@ -311,7 +413,7 @@ var Rechnungsabgleich = (function() {
   // andere: [ { abrechnung_id, namen, lieferungen ('JJJJ-MM-TT'), abgerechnet, rechnungsnummer, produkte } ]
   // datum: Rechnungsnummer -> Rechnungsdatum ('TT.MM.JJJJ')
   // Ergebnis: [ { andere, scheine, anzahl, abweichungen, betrag } ], jede Lieferung und jeder Lieferschein hoechstens einmal
-  function weitereLieferungen( positionen, andere, datum ) {
+  function weitereLieferungen( positionen, andere, datum, namen ) {
     const tag = text => Date.parse( text ) / 86400000;
     // Rechnungen kommen hoechstens einen guten Monat nach der Lieferung; das Lieferdatum in der Foodsoft kann etwas spaeter liegen
     const zeitlich = ( nr, a ) => a.lieferungen.every( function( l ) {
@@ -327,8 +429,8 @@ var Rechnungsabgleich = (function() {
         const offen = positionen.filter( p => zeitlich( p.rechnung, a ) && ! treffer.some( t => t.scheine.indexOf( schein( p ) ) >= 0 ) );
         if( ! offen.length )
           return;
-        const scheine = passendeLieferscheine( offen, a.produkte );
-        const v = vergleichen( offen.filter( p => scheine.indexOf( schein( p ) ) >= 0 ), a.produkte );
+        const scheine = passendeLieferscheine( offen, a.produkte, namen );
+        const v = vergleichen( offen.filter( p => scheine.indexOf( schein( p ) ) >= 0 ), a.produkte, namen );
         let betrag = 0;
         v.zeilen.forEach( z => { betrag += Math.abs( z.differenz ); } );
         const anteil = betrag / Math.max( v.netto[0], v.netto[1], 0.01 );
@@ -368,15 +470,15 @@ var Rechnungsabgleich = (function() {
     };
   }
 
-  // Ergebnis von Terra.waren() vereinheitlichen
+  // Ergebnis von Terra.waren() oder Tabellenrechnung.waren() vereinheitlichen
   function ausTerra( r ) {
     if( ! r.positionen.length || r.nummer === '?' )
-      throw new Error( 'keine Positionen gefunden. Als PDF lassen sich bisher nur Terra-Rechnungen lesen' );
+      throw new Error( 'keine Positionen gefunden. Als PDF lassen sich bisher nur Terra-Rechnungen und einfache Tabellen (Menge, Produkt, Einzelpreis, Summe) lesen' );
     r.positionen.forEach( p => { p.rechnung = r.nummer; } );
     return {
       nummer: r.nummer, datum: deutsch( r.datum ), zusatz: 0, positionen: r.positionen
     , hinweise: r.pruefung.filter( p => ! p.ok ).map( p => 'Waren mit ' + p.mwst + ' % MwSt: gelesen ' + euro( p.gelesen )
-        + ' €, laut Rechnung ' + euro( p.laut ) + ' €. Vielleicht wurde eine Position nicht erkannt.' )
+        + ' €, laut Rechnung ' + euro( p.laut ) + ' €. Vielleicht wurde eine Position nicht erkannt.' ).concat( r.hinweise || [] )
     };
   }
 
@@ -399,7 +501,7 @@ var Rechnungsabgleich = (function() {
     } ) );
   }
 
-  // o: { auswahl (Dateifeld), ausgabe (Element), abrechnung_id, bestellungen: { id: Name }, produkte, adressen }
+  // o: { auswahl (Dateifeld), ausgabe (Element), abrechnung_id, lieferanten_id, bestellungen: { id: Name }, produkte, weitere, adressen }
   // Fuer die Links zu den Produkten gibt es Elemente mit id "abgleich_<bestell_id>_<produkt_id>".
   function starten( o ) {
     const merkname = 'rechnungsabgleich_' + o.abrechnung_id;
@@ -407,13 +509,22 @@ var Rechnungsabgleich = (function() {
     let ausgewaehlt = null;   // Lieferscheine, null: Vorauswahl
     let alleZeigen = false;
     let nachfragen = {};      // Zeile -> ja/nein, sonst: ja bei nicht berechneten Produkten
+    let ohne = {};            // Namensschluessel -> 0: gehoert zu keinem Produkt; gilt nur fuer diese Abrechnung
+    let namenZeigen = false;  // auch die gemerkten Zuordnungen
+    // Zuordnungen ueber den Namen merkt sich der Browser je Lieferant, fuer die naechste Rechnung:
+    const namenspeicher = 'rechnungsabgleich_namen_' + o.lieferanten_id;
+    let gemerkt = {};
+    try {
+      gemerkt = JSON.parse( localStorage.getItem( namenspeicher ) ) || {};
+    } catch( e ) { /* unlesbar: von vorn */ }
+    const namen = () => ( { gemerkt: Object.assign( {}, gemerkt, ohne ), weitere: o.weitere } );
     const zeilenname = z => z.nummer + '|' + z.name;
     const wirdGefragt = z => ! z.gleich && ( zeilenname( z ) in nachfragen ? nachfragen[ zeilenname( z ) ] : z.fehlt );
 
     function merken() {
       try {
         sessionStorage.setItem( merkname, JSON.stringify( { rechnungen: rechnungen, ausgewaehlt: ausgewaehlt, alleZeigen: alleZeigen
-        , nachfragen: nachfragen } ) );
+        , nachfragen: nachfragen, ohne: ohne } ) );
       } catch( e ) { /* dann eben beim naechsten Mal neu auswaehlen */ }
     }
 
@@ -499,7 +610,7 @@ var Rechnungsabgleich = (function() {
     function weitereZeigen( positionen ) {
       const datum = {};
       Object.keys( rechnungen ).forEach( nr => { datum[nr] = rechnungen[nr].datum; } );
-      const treffer = weitereLieferungen( positionen, o.andere, datum );
+      const treffer = weitereLieferungen( positionen, o.andere, datum, namen() );
       treffer.forEach( function( t ) {
         const a = t.andere, name = a.namen.map( n => '„' + n + '“' ).join( ' und ' );
         const eingetragen = a.rechnungsnummer ? ' Als Rechnungsnummer ist dort „' + a.rechnungsnummer + '“ eingetragen.' : '';
@@ -528,6 +639,77 @@ var Rechnungsabgleich = (function() {
       if( treffer.length && o.abgeschlossen )
         o.ausgabe.appendChild( knoten( 'div', 'warn', 'Diese Abrechnung ist abgeschlossen. Zum Zusammenfassen bitte erst hier wieder öffnen (Fenster „Abrechnung“).' ) );
       return treffer;
+    }
+
+    function namenMerken( zuordnungen ) {
+      zuordnungen.forEach( function( e ) {
+        delete ohne[ e.schluessel ];
+        if( e.id )
+          gemerkt[ e.schluessel ] = e.id;
+        else
+          ohne[ e.schluessel ] = 0;
+      } );
+      try {
+        localStorage.setItem( namenspeicher, JSON.stringify( gemerkt ) );
+      } catch( e ) { /* gilt dann nur, bis die Seite neu geladen wird */ }
+      merken();
+      zeigen();
+    }
+
+    // Positionen ohne Artikelnummer, deren Name anders lautet als in der Foodsoft
+    function namenAnzeigen( v ) {
+      const offen = [], fertig = [];
+      v.namen.forEach( function( e ) {
+        if( e.art === 'gemerkt' )
+          fertig.push( e );
+        else if( e.art !== 'gleich' )
+          offen.push( e );
+      } );
+      if( ! offen.length && ! fertig.length )
+        return;
+      const d = o.ausgabe.appendChild( knoten( 'div' ) );
+      const zeigenListe = namenZeigen ? offen.concat( fertig ) : offen;
+      if( zeigenListe.length ) {
+        d.appendChild( knoten( 'div', '', 'Die Rechnung nennt keine Artikelnummern. Diese Namen lauten anders als in der Foodsoft, bitte prüfen:' ) );
+        const t = d.appendChild( knoten( 'table', 'list', reihe( 'th', [ [ 'Rechnung' ], [ 'Menge' ], [ 'Preis' ], [ 'Produkt in der Foodsoft' ] ] ) ) );
+        zeigenListe.forEach( function( e ) {
+          const p = e.position, wahl = knoten( 'select' );
+          const dazu = function( ziel, id, text ) {
+            const x = ziel.appendChild( knoten( 'option', '', text ) );
+            x.value = id;
+            x.selected = id === e.id && ( id !== 0 || e.art === 'gemerkt' );
+          };
+          if( ! e.art )
+            dazu( wahl, '', '(bitte wählen)' );
+          dazu( wahl, 0, 'keins davon' );
+          const gruppe = function( titel, liste ) {
+            const og = knoten( 'optgroup' ), schon = {};
+            og.label = titel;
+            liste.slice().sort( ( a, b ) => a.name.localeCompare( b.name, 'de' ) ).forEach( function( q ) {
+              if( ! schon[ q.id ] )
+                dazu( og, q.id, q.name + ' (' + q.anzeige + ', ' + preisText( q.preis ) + ')' );
+              schon[ q.id ] = true;
+            } );
+            if( og.firstChild )
+              wahl.appendChild( og );
+          };
+          gruppe( 'in dieser Bestellung', o.produkte );
+          gruppe( 'nicht bestellt', o.weitere );
+          wahl.addEventListener( 'change', () => { if( wahl.value !== '' ) namenMerken( [ { schluessel: e.schluessel, id: Number( wahl.value ) } ] ); } );
+          t.appendChild( reihe( 'td', [ [ p.name ], [ zahl( p.menge ) + ' ' + einheitText( p.einheit ), 'number' ], [ preisText( p.preis ), 'number' ]
+          , [ wahl, e.art ? '' : 'abweichend' ] ] ) );
+        } );
+      }
+      const vorschlaege = offen.filter( e => e.art === 'aehnlich' );
+      if( vorschlaege.length ) {
+        d.appendChild( knopf( vorschlaege.length === offen.length ? 'stimmt so, merken' : 'Vorschläge stimmen, merken', () => namenMerken( vorschlaege ) ) )
+          .title = 'gilt in diesem Browser auch für die nächsten Rechnungen dieses Lieferanten';
+      }
+      if( fertig.length )
+        d.appendChild( haken( ( fertig.length === 1 ? '1 gemerkte Zuordnung' : fertig.length + ' gemerkte Zuordnungen' ) + ' zeigen', namenZeigen, function( an ) {
+          namenZeigen = an;
+          zeigen();
+        } ) );
     }
 
     function rueckfrageZeigen( v ) {
@@ -609,11 +791,11 @@ var Rechnungsabgleich = (function() {
         zusatz += rechnungen[nr].zusatz;
       } );
       const alle = lieferscheine( positionen );
-      const auswahl = ausgewaehlt ? alle.filter( s => ausgewaehlt.indexOf( s ) >= 0 ) : passendeLieferscheine( positionen, o.produkte );
+      const auswahl = ausgewaehlt ? alle.filter( s => ausgewaehlt.indexOf( s ) >= 0 ) : passendeLieferscheine( positionen, o.produkte, namen() );
       const gewaehlt = positionen.filter( p => auswahl.indexOf( schein( p ) ) >= 0 );
       if( auswahl.length < alle.length )
         zusatz = 0;
-      const v = vergleichen( gewaehlt, o.produkte );
+      const v = vergleichen( gewaehlt, o.produkte, namen() );
       const abweichungen = v.zeilen.filter( z => ! z.gleich ).length;
 
       const kopf = o.ausgabe.appendChild( knoten( 'div', '', nummern.map( nr => 'Rechnung ' + nr + ' vom ' + rechnungen[nr].datum ).join( ', ' ) + ' ' ) );
@@ -622,6 +804,7 @@ var Rechnungsabgleich = (function() {
         rechnungen = {};
         ausgewaehlt = null;
         nachfragen = {};
+        ohne = {};
         merken();
         zeigen();
       } ) );
@@ -653,8 +836,9 @@ var Rechnungsabgleich = (function() {
       if( v.anzahl && v.zugeordnet < v.anzahl / 2 )
         o.ausgabe.appendChild( knoten( 'div', 'warn', 'Nur ' + v.zugeordnet + ' von ' + v.anzahl
           + ' Positionen gehören zu Produkten dieser Bestellung. Ist das die richtige Rechnung?' ) );
-      if( v.anzahl && ! v.zugeordnet )
+      if( v.anzahl && ! v.zugeordnet && ! v.namen.size )
         return;
+      namenAnzeigen( v );
 
       nummerZeigen( nummern.filter( nr => gewaehlt.some( p => p.rechnung === nr ) ) );
 
@@ -724,6 +908,7 @@ var Rechnungsabgleich = (function() {
         ausgewaehlt = alt.ausgewaehlt;
         alleZeigen = alt.alleZeigen;
         nachfragen = alt.nachfragen || {};
+        ohne = alt.ohne || {};
       }
     } catch( e ) { /* unlesbar: von vorn */ }
     zeigen();

@@ -207,7 +207,7 @@ if( $ausgeborgt ) {
 medskip();
 open_div( 'auswahl' );
   ?>
-    <label>Rechnungsdatei (E-Rechnung als XML oder Terra-Rechnung als PDF):
+    <label>Rechnungsdatei (E-Rechnung als XML, Terra-Rechnung oder einfache Tabelle als PDF):
       <input type='file' id='abgleich_datei' accept='.xml,.pdf,text/xml,application/xml,application/pdf' multiple></label>
     <div class='small'>Die Datei wird nur in deinem Browser gelesen, nicht hochgeladen oder gespeichert. In der Foodsoft ändert
       sich nur etwas, wenn du einen Wert mit seinem Knopf übernimmst.</div>
@@ -255,8 +255,27 @@ if( $editable ) {
   close_form();
 }
 
+// Fuer Rechnungen ohne Artikelnummern: was der Lieferant sonst noch hat, falls etwas nicht Bestelltes berechnet wurde
+$js_weitere = array();
+$bestellte_ids = array_column( $js_produkte, 'id' );
+foreach( sql_produkte_letzte_einheit( $bestellung['lieferanten_id'] ) as $p ) {
+  $einheit = kanonische_einheit( $p['liefereinheit'], false );
+  if( ! $einheit || in_array( $p['id'], $bestellte_ids ) )
+    continue;
+  $js_weitere[] = array(
+    'id' => (int) $p['id']
+  , 'name' => trim( html_entity_decode( $p['name'], ENT_QUOTES, 'UTF-8' ) )
+  , 'einheit' => $einheit[1]
+  , 'mass' => (float) $einheit[0]
+  , 'anzeige' => "{$einheit[0]} {$einheit[1]}"
+  , 'preis' => (float) $p['lieferpreis']
+  );
+}
+
 $js_optionen = json_encode( array(
   'abrechnung_id' => (int) $abrechnung_id
+, 'lieferanten_id' => (int) $bestellung['lieferanten_id']
+, 'weitere' => $js_weitere
 , 'form_id' => $editable ? (int) $uebernahme_form_id : 0
 , 'aufnahme_form_id' => $editable ? (int) $aufnahme_form_id : 0
 , 'zusammen_form_id' => $editable ? (int) $zusammen_form_id : 0
@@ -269,6 +288,7 @@ $js_optionen = json_encode( array(
 , 'adressen' => array(
     'worker' => $foodsoftdir . '/' . mit_version( 'js/terra_worker.js' )
   , 'terra' => $foodsoftdir . '/' . mit_version( 'js/terra.js' )
+  , 'tabelle' => $foodsoftdir . '/' . mit_version( 'js/tabellenrechnung.js' )
   , 'pdf' => $foodsoftdir . '/' . mit_version( 'js/lib/pdfjs/pdf.min.js' )
   , 'pdfworker' => $foodsoftdir . '/' . mit_version( 'js/lib/pdfjs/pdf.worker.min.js' )
   )

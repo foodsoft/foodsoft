@@ -1881,6 +1881,18 @@ function sql_produkt( $keys = array(), $allow_null = false ) {
   return $p;
 }
 
+// Produkte eines Lieferanten mit Einheit und Preis des juengsten Preiseintrags; ohne Preiseintrag fehlen sie
+function sql_produkte_letzte_einheit( $lieferanten_id ) {
+  return mysql2array( doSql( "
+    SELECT produkte.id, produkte.name, produktpreise.liefereinheit, produktpreise.lieferpreis
+    FROM produkte JOIN produktpreise ON produktpreise.id = (
+      SELECT p.id FROM produktpreise AS p WHERE p.produkt_id = produkte.id
+      ORDER BY p.zeitende IS NULL DESC, p.zeitstart DESC, p.id DESC LIMIT 1 )
+    WHERE produkte.lieferanten_id = $lieferanten_id
+    ORDER BY produktpreise.zeitstart DESC, produkte.id DESC
+  " ) );
+}
+
 function sql_produkte_anzahl( $keys = array() ) {
   return sql_select_single_field( select_produkte_anzahl( $keys ), 'anzahl' );
 }

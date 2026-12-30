@@ -261,5 +261,19 @@ $html = nummer( 'nummer_setzen' );
 gleich( 'sonst neue Artikelnummer', wert( "SELECT artikelnummer FROM produkte WHERE id = $kaese" ), 5999 );
 pruefe( 'danach nicht mehr angezeigt', ! str_contains( $html, 'Unter fremder Nummer' ) );
 
+echo "-- Rechnung ohne Artikelnummern: vorhandenes Produkt über den Namen\n";
+$db->query( "INSERT INTO produkte (artikelnummer, name, lieferanten_id, produktgruppen_id) VALUES (0, 'Kartoffel &quot;Berta&quot; fk', 1, 1)" );
+$berta = $db->insert_id;
+$db->query( "INSERT INTO produktpreise (produkt_id, lieferpreis, zeitstart, bestellnummer, mwst, verteileinheit, liefereinheit, lv_faktor, gebindegroesse)
+             VALUES ($berta, 1.8, '2026-01-01', '', 7, '500 g', '1000 g', 2, 20)" );
+$html = http( FENSTER );
+pruefe( 'Seite kennt nicht bestellte Produkte', preg_match( '/"weitere":(\[.*?\])/', $html, $m )
+  && in_array( 'Kartoffel "Berta" fk', array_column( json_decode( $m[1], true ), 'name' ) )
+  && ! in_array( 'Möhren', array_column( json_decode( $m[1], true ), 'name' ) ) );
+$ware = [ 'ziel' => '1_0', 'nummer' => '', 'name' => 'Kartoffel "Berta" fk', 'menge' => '10', 'liefereinheit' => '1000 g', 'lieferpreis' => '1.89', 'mwst' => '7' ];
+$html = aufnehmen( $ware );
+gleich( 'kein neues Produkt', neueste(), $berta );
+gleich( 'Liefermenge 10 kg in 500 g', liefermenge( $berta ), 20 );
+
 echo $fehler ? "\n$fehler Fehler\n" : "\nalles in Ordnung\n";
 exit( $fehler ? 1 : 0 );
