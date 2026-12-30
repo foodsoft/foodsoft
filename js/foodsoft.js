@@ -101,7 +101,7 @@ function submit_form( form_id ) {
   f.submit();
 }
 
-// "Wer bist du?" (windows/dienstperson.php): der Browser merkt sich den zuletzt gewaehlten Namen und hebt ihn hervor;
+// "Wer und was?" (windows/dienstperson.php): der Browser merkt sich den zuletzt gewaehlten Namen und hebt ihn hervor;
 // ohne localStorage bleibt es bei der Auswahl ohne Vorschlag.
 //
 function person_merken( name ) {

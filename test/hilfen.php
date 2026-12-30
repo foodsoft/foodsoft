@@ -78,7 +78,7 @@ function gleich( $was, $ist, $soll ) {
   pruefe( "$was: $ist" . ( $ist == $soll ? '' : " statt $soll" ), abs( $ist - $soll ) < 0.0001 );
 }
 
-// neue Sitzung, 0 = ohne Dienst; mit Dienst folgt die Seite "Wer bist du?", dort mit freiem Namen oder $angaben['person']
+// neue Sitzung, 0 = ohne Dienst; mit Dienst folgt die Seite "Wer und was?", dort mit freiem Namen oder $angaben['person']
 function anmelden( $dienst, $angaben = [] ) {
   global $curl;
   $curl = null;
@@ -87,7 +87,7 @@ function anmelden( $dienst, $angaben = [] ) {
   if( ! $dienst )
     return $html;
   $wahl = formular( $html, 'coopie_name' );
-  $wahl['dienst'] == $dienst or pruefe( 'Seite "Wer bist du?" nach der Anmeldung', false );
+  $wahl['dienst'] == $dienst or pruefe( 'Seite "Wer und was?" nach der Anmeldung', false );
   return http( URL, $angaben + [ 'person' => 'frei', 'coopie_name' => 'Test' ] + $wahl );
 }
 
