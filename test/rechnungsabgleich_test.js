@@ -14,9 +14,10 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-// rechnungsabgleich_test.js --- prueft js/rechnungsabgleich.js und Terra.waren() in Node, mit erfundenen Rechnungen
+// rechnungsabgleich_test.js --- prueft js/rechnungsabgleich.js, Terra.waren() und js/tabellenrechnung.js in Node, mit erfundenen Rechnungen
 
 const Terra = require('../js/terra.js');
+const Tabelle = require('../js/tabellenrechnung.js');
 const { vergleichen, passendeLieferscheine, weitereLieferungen, nummerFehlt, rueckfrage, ausTerra, ausERechnung } = require('../js/rechnungsabgleich.js');
 
 let fehler = 0;
@@ -165,4 +166,62 @@ gleich('drei Lieferungen auf einer Rechnung', sammel(l1.concat([pos2('3', 5, 'L2
 gleich('schon zusammengefasste Lieferungen als Ganzes', sammel(l1.concat([pos2('3', 5, 'L2')]), [lieferung(1, '2026-01-02', gut.concat(falsch))]), [[1, ['R1|L1', 'R1|L2'], 0]]);
 gleich('Rechnungsnummer fehlt', [['R1'], ['R1 vom 2.1.26'], ['R1', ''], ['R12'], ['Lieferschein'], ['R1, R2']].map(e => nummerFehlt(['R1'], e)), [false, false, true, true, true, false]);
 gleich('eine von zwei fehlt', nummerFehlt(['R1', 'R2'], ['R1']), true);
+// einfache Tabelle ohne Artikelnummern, Text so wie von pdf.js:
+const tabelle = `Sheet1
+Testhof                                          Musterdorf, den                      3.01.26
+Steuer-Nr. 000/000/00000
+Rechnung Nr.                       26-1-7      Lieferung vom 2.01.26
+Menge              Produkt                              Einzelpreis €/kg     Summe €
+8 kg               Zwiebeln                                      2,35            18,80 €
+5,5 kg             Weisskohl                                     2,45            13,48 €
+20 kg              Kartoffeln „Berta“ fk                         1,89            37,80 €
+4 St               Kohlrabi                                      1,60             6,40 €
+3 kg               Sellerie                                      2,10             6,30 €
+600 kg             Futterrüben                                   2,00         1.200,00 €
+alles Bio
+Gesamt:                      1.282,78 €
+Zzgl.7% Ust                     89,79 €
+Endsumme:                    1.372,57 €
+Bitte innerhalb von 14 Tagen überweisen.
+`;
+const t = Tabelle.waren(tabelle);
+gleich('Tabelle erkannt, Terra nicht', [Tabelle.passt(tabelle), Tabelle.passt(text)], [true, false]);
+gleich('Tabelle: Kopf', [t.nummer, t.datum, t.pruefung[0].mwst, t.pruefung[0].ok, t.hinweise], ['26-1-7', '2026-01-03', 7, true, []]);
+gleich('Tabelle: Positionen', t.positionen.map(p => [p.name, p.menge, p.einheit, p.preis, p.summe]), [
+  ['Zwiebeln', 8, 'KG', 2.35, 18.8], ['Weisskohl', 5.5, 'KG', 2.45, 13.48], ['Kartoffeln „Berta“ fk', 20, 'KG', 1.89, 37.8]
+, ['Kohlrabi', 4, 'ST', 1.6, 6.4], ['Sellerie', 3, 'KG', 2.1, 6.3], ['Futterrüben', 600, 'KG', 2, 1200]
+]);
+const verlesen = Tabelle.waren(tabelle.replace(/8 kg .*\n/, '8 kg Zwiebeln 18,80 €\n'));
+gleich('Tabelle: nicht erkannte Zeile fällt zweifach auf', [verlesen.hinweise.length, verlesen.pruefung[0].ok, ausTerra(verlesen).hinweise.length], [1, false, 2]);
+gleich('Tabelle: falsch gerechnet', Tabelle.waren(tabelle.replace('18,80', '19,80')).hinweise.length, 1);
+
+const hof = [
+  produkt('', 'Zwiebeln gelb', 8, 2.35, kg), produkt('', 'Zwiebeln rot', 0, 2.9, kg), produkt('', 'Lauchzwiebeln', 2, 1.5)
+, produkt('', 'Weißkohl', 5.5, 2.45, kg), produkt('120', 'Kartoffel "Berta" fk', 2, 18.9, { einheit: 'g', mass: 10000, anzeige: '10 kg' })
+, produkt('', 'Kartoffel "Anna" fk', 0, 1.89, kg), produkt('200', 'Kohlrabi', 4, 1.6)
+, produkt('', 'Knollensellerie', 3, 2.1, kg), produkt('', 'Sellerie (mit Grün)', 0, 1.95)
+];
+const weitere = [{ id: 901, name: 'Futterrüben', einheit: 'g', mass: 1000, preis: 2 }];
+const zuordnung = (positionen, produkte, namen) => {
+  const r = [];
+  vergleichen(positionen, produkte, namen).namen.forEach(e => r.push([e.position.name, e.art, (produkte.concat(weitere).find(p => p.id === e.id) || {}).name || '']));
+  return r;
+};
+gleich('Namen zugeordnet', zuordnung(t.positionen, hof, { weitere }), [
+  ['Zwiebeln', 'aehnlich', 'Zwiebeln gelb'], ['Weisskohl', 'gleich', 'Weißkohl'], ['Kartoffeln „Berta“ fk', 'aehnlich', 'Kartoffel "Berta" fk']
+, ['Kohlrabi', 'gleich', 'Kohlrabi'], ['Sellerie', 'aehnlich', 'Knollensellerie'], ['Futterrüben', 'gleich', 'Futterrüben']
+]);
+gleich('nur nicht Bestelltes und Vergessenes weichen ab', vergleichen(t.positionen, hof, { weitere }).zeilen.filter(z => !z.gleich).map(z => [z.name, z.gruende[0], z.aufnehmen && z.aufnehmen.name])
+  , [['Futterrüben', 'nicht in der Bestellung', 'Futterrüben'], ['Lauchzwiebeln', 'nicht auf der Rechnung', null]]);
+const zwiebel = position('', 'Zwiebeln', 3, 'KG', 2), rot = position('', 'Zwiebeln rot', 1, 'KG', 2);
+const beide = [produkt('', 'Zwiebeln gelb', 3, 2, kg), produkt('', 'Zwiebeln rot', 1, 2, kg)];
+gleich('mehrdeutig: nichts geraten', zuordnung([zwiebel], beide), [['Zwiebeln', '', '']]);
+gleich('gleicher Name geht vor', zuordnung([zwiebel, rot], beide), [['Zwiebeln', 'aehnlich', 'Zwiebeln gelb'], ['Zwiebeln rot', 'gleich', 'Zwiebeln rot']]);
+gleich('gemerkt', zuordnung([zwiebel], beide, { gemerkt: { 'zwiebeln|g': beide[1].id } }), [['Zwiebeln', 'gemerkt', 'Zwiebeln rot']]);
+gleich('gemerkt: nicht bestellt', zuordnung([zwiebel], beide, { weitere, gemerkt: { 'zwiebeln|g': 901 } }), [['Zwiebeln', 'gemerkt', 'Futterrüben']]);
+gleich('gemerktes Produkt gibt es nicht mehr', zuordnung([zwiebel, rot], beide, { gemerkt: { 'zwiebeln|g': 999 } })[0], ['Zwiebeln', 'aehnlich', 'Zwiebeln gelb']);
+gleich('keins davon', vergleichen([zwiebel], beide, { gemerkt: { 'zwiebeln|g': 0 } }).zeilen.map(z => [z.name, z.gruende[0]]), [
+  ['Zwiebeln', 'nicht in der Bestellung'], ['Zwiebeln gelb', 'nicht auf der Rechnung'], ['Zwiebeln rot', 'nicht auf der Rechnung']]);
+gleich('kg und Stück nicht verwechselt', zuordnung([position('', 'Rote Bete', 1, 'KG', 2)], [produkt('', 'Rote Bete im Bund', 1, 2)]), [['Rote Bete', '', '']]);
+
 process.exit(fehler ? 1 : 0);

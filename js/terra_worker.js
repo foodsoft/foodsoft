@@ -14,10 +14,11 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-// terra_worker.js --- liest Terra-Rechnungen im Hintergrund, aufgerufen von js/terra_lesen.js
+// terra_worker.js --- liest Rechnungen (PDF) im Hintergrund, aufgerufen von js/terra_lesen.js
 //
 // Als Web Worker, weil Prototype 1.7 auf der Seite Funktionen ersetzt, die pdf.js und terra.js brauchen.
-// Nachricht: { daten: ArrayBuffer, adressen: { pdf, pdfworker, terra }, funktion: Name in Terra }, Antwort: { ergebnis } oder { fehler }
+// Nachricht: { daten: ArrayBuffer, adressen: { pdf, pdfworker, terra, tabelle }, funktion: Name in Terra }, Antwort: { ergebnis } oder { fehler }
+// Mit adressen.tabelle werden auch einfache Rechnungen gelesen, siehe js/tabellenrechnung.js.
 
 self.onmessage = async function( nachricht ) {
   const { daten, adressen, funktion } = nachricht.data;
@@ -26,7 +27,15 @@ self.onmessage = async function( nachricht ) {
     await import( adressen.terra );
     if( ! pdfjs.GlobalWorkerOptions.workerPort )
       pdfjs.GlobalWorkerOptions.workerPort = new Worker( adressen.pdfworker, { type: 'module' } );
-    self.postMessage( { ergebnis: Terra[funktion]( await Terra.pdfToText( pdfjs, daten ) ) } );
+    const text = await Terra.pdfToText( pdfjs, daten );
+    if( adressen.tabelle ) {
+      await import( adressen.tabelle );
+      if( Tabellenrechnung.passt( text ) ) {
+        self.postMessage( { ergebnis: Tabellenrechnung[funktion]( text ) } );
+        return;
+      }
+    }
+    self.postMessage( { ergebnis: Terra[funktion]( text ) } );
   } catch( e ) {
     self.postMessage( { fehler: String( e && e.message || e ) } );
   }
