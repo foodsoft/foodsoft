@@ -175,6 +175,10 @@ foreach( $bestell_id_set as $b_id ) {
     $links .= "<span id='abgleich_{$b_id}_{$p['produkt_id']}'>" . fc_link( 'produktpreise', array(
       'produkt_id' => $p['produkt_id'], 'bestell_id' => $b_id, 'text' => trim( $p['produkt_name'] ), 'class' => 'href'
     ) ) . '</span>';
+    // nur mit Dienst, sonst leer:
+    $links .= "<span id='verteilung_{$b_id}_{$p['produkt_id']}'>" . fc_link( 'produktverteilung', array(
+      'produkt_id' => $p['produkt_id'], 'bestell_id' => $b_id, 'text' => trim( $p['produkt_name'] ), 'class' => 'href'
+    ) ) . '</span>';
   }
 }
 close_table();
