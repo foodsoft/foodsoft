@@ -2,38 +2,42 @@
 # htaccess.sample: Foodsoft ohne eigenen <VirtualHost> betreiben, z.B. auf Shared Hosting
 #
 # Alternative zu apache.sample.conf. Voraussetzung: Apache 2.4 mit mod_rewrite und mod_env, .htaccess-Dateien sind erlaubt.
-# Es werden zwei Dateien namens .htaccess gebraucht, hier am Beispiel dieser Verzeichnisse:
+# Die Teile gehoeren jeweils in eine eigene Datei namens .htaccess, hier am Beispiel dieser Verzeichnisse:
 #
-#  /home/fc/.htaccess                  Teil 1: Zugangsdaten und Pfade
+#  /home/fc/.htaccess                  Teil 1: Zugangsdaten, gemeinsam fuer alles darunter
 #  /home/fc/html                       DocumentRoot
-#  /home/fc/html/foodsoft/.htaccess    Teil 2: Zugriffsregeln
-#  /home/fc/html/wiki                  DokuWiki (optional)
+#  /home/fc/html/foodsoft/.htaccess    Teil 2: Datenbank und Zugriffsregeln der Foodsoft
+#  /home/fc/html/wiki/.htaccess        Teil 3: nur fuer ein DokuWiki, das die Anmeldung der Foodsoft benutzt
+#
+# Mehrere Instanzen nebeneinander (z.B. /foodsoft_bilanz mit den Jahresendstaenden) bekommen je ihren eigenen Teil 2.
 #
 
 ########################################################################
 # Teil 1: in das Verzeichnis _oberhalb_ der DocumentRoot, ohne die Kommentarzeichen vor SetEnv.
 #
 # Dort ist die Datei nicht per HTTP erreichbar und liegt nicht im git-Verzeichnis, das Passwort kann also nicht versehentlich
-# veroeffentlicht werden. Die Werte gelten auch fuer das DokuWiki, wenn es die Anmeldung der Foodsoft benutzt.
-# Liest der Server oberhalb der DocumentRoot keine .htaccess, dann Teil 1 in die DocumentRoot legen.
+# veroeffentlicht werden. Liest der Server dort keine .htaccess, dann Teil 1 in die DocumentRoot legen.
+#
+# mysql_db_name nicht hier setzen: sonst arbeitet eine Instanz, in deren Teil 2 der Name fehlt oder mit RewriteRule [E=...]
+# gesetzt ist, unbemerkt mit der falschen Datenbank.
 #
 #SetEnv mysql_db_server   127.0.0.1
-#SetEnv mysql_db_name     DATENBANK
 #SetEnv mysql_db_user     BENUTZER
 #SetEnv mysql_db_password "PASSWORT"
 #
-# foodsoftbase: Adresse der Foodsoft auf dem Server, "<foodsoftbase>/css/foodsoft.css" muss das Stylesheet finden:
-#SetEnv foodsoftbase      /foodsoft
-#
-# nur fuer das DokuWiki: Adresse des Wikis und Verzeichnis der Foodsoft im Dateisystem
+# Adresse des DokuWikis, falls vorhanden:
 #SetEnv wikibase          /wiki
-#SetEnv foodsoftpath      /home/fc/html/foodsoft
 #
 # nur falls der Webserver pdflatex (Bestellfax) sonst nicht findet:
 #SetEnv pdflatex          /usr/bin/pdflatex
 
 ########################################################################
-# Teil 2: als .htaccess in das Verzeichnis der Foodsoft
+# Teil 2: in das Verzeichnis der Foodsoft, je Instanz
+#
+SetEnv mysql_db_name DATENBANK
+#
+# foodsoftbase: Adresse der Foodsoft auf dem Server, "<foodsoftbase>/css/foodsoft.css" muss das Stylesheet finden:
+SetEnv foodsoftbase  /foodsoft
 #
 Require all granted
 DirectoryIndex index.php
@@ -48,3 +52,11 @@ RewriteRule ^index\.php$ - [L]
 #RewriteRule ^setup\.php$ - [L]
 RewriteRule \.(js|css|png|gif|ico|woff2)$ - [L]
 RewriteRule ^ - [F]
+
+########################################################################
+# Teil 3: in das Verzeichnis des DokuWikis, ohne die Kommentarzeichen, zusaetzlich zu dessen eigenen Regeln
+#
+#SetEnv mysql_db_name DATENBANK
+#SetEnv foodsoftbase  /foodsoft
+# Verzeichnis der Foodsoft im Dateisystem:
+#SetEnv foodsoftpath  /home/fc/html/foodsoft
