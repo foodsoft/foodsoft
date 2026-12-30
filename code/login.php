@@ -316,7 +316,7 @@ open_form( "url=$foodsoftdir/index.php", 'login=login' );
           ?> <label>Dein Name:</label>
              <input type='text' size='20' name='coopie_name' id='coopie_name' maxlength='50' value='<?php echo $coopie_name; ?>'>
              <label style='padding-left:4em;'>Telefon:</label>
-             <input type='text' size='20' name='telefon' value='<?php echo $telefon; ?>'> <?php
+             <input type='text' size='20' name='telefon' id='telefon' value='<?php echo $telefon; ?>'> <?php
         close_div();
         open_div( 'newfield' );
           ?> <label>Notiz fuers Dienstkontrollblatt:</label>
@@ -341,22 +341,37 @@ open_javascript( "
     document.getElementById('dienstform').style.display = 'none';
     document.getElementById('nodienstform').style.display = 'block';
   }
-  // der Browser merkt sich den zuletzt eingetragenen Namen; ohne localStorage bleibt das Feld eben leer
-  function name_merken() {
+  // der Browser merkt sich zuletzt eingetragenen Namen und Telefon; ohne localStorage bleiben die Felder eben leer
+  var gemerkt = { name: '', telefon: '' };
+  function person_merken() {
     var name = \$('coopie_name').value.strip();
     try {
-      if( name && document.getElementById('dienstform').style.display != 'none' )
+      if( name && document.getElementById('dienstform').style.display != 'none' ) {
         window.localStorage.setItem( 'foodsoft_coopie_name', name );
+        window.localStorage.setItem( 'foodsoft_telefon', \$('telefon').value.strip() );
+      }
     } catch( e ) {}
   }
-  function name_vorschlagen() {
+  function person_vorschlagen() {
     try {
-      if( ! \$('coopie_name').value )
-        \$('coopie_name').value = window.localStorage.getItem( 'foodsoft_coopie_name' ) || '';
+      gemerkt.name = window.localStorage.getItem( 'foodsoft_coopie_name' ) || '';
+      gemerkt.telefon = window.localStorage.getItem( 'foodsoft_telefon' ) || '';
     } catch( e ) {}
+    if( ! \$('coopie_name').value )
+      \$('coopie_name').value = gemerkt.name;
+    telefon_vorschlagen();
   }
-  \$('$login_form_id').onsubmit = function() { pick_login_text(); name_merken(); };
-  document.observe('dom:loaded', function() { pick_login_text(); name_vorschlagen(); } );
+  // die gemerkte Nummer gehoert zum gemerkten Namen: bei anderem Namen wieder entfernen
+  function telefon_vorschlagen() {
+    var telefon = \$('telefon');
+    if( \$('coopie_name').value.strip().toLowerCase() == gemerkt.name.toLowerCase() )
+      telefon.value = telefon.value || gemerkt.telefon;
+    else if( telefon.value == gemerkt.telefon )
+      telefon.value = '';
+  }
+  \$('coopie_name').oninput = telefon_vorschlagen;
+  \$('$login_form_id').onsubmit = function() { pick_login_text(); person_merken(); };
+  document.observe('dom:loaded', function() { pick_login_text(); person_vorschlagen(); } );
 " );
 
 function nur_fuer_dienst() {
