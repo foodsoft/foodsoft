@@ -63,12 +63,6 @@ div#payload {
   background:#ffeedd;
 }
 
-/* Bestellseite mit Dienst 4: bestellt wird fuer den Basar, nicht fuer die eigene Gruppe */
-.basarbestellung {
-  background:#cfe3f7;
-  border:4px solid #2060a0;
-}
-
 .smallskip, tr.smallskip td, tr.smallskip th, table.smallskip tr td, table.smallskip tr th {
   padding-top:0.5em;
 }
@@ -256,6 +250,19 @@ li {
 }
 .hfill, td.hfill input[type='text'] {
   width:100%;
+}
+
+/* Bestellseite mit Dienst 4: bestellt wird fuer den Basar, nicht fuer die eigene Gruppe */
+.basarbestellung {
+  background:#cfe3f7;
+  border:4px solid #2060a0;
+}
+/* Grundfarbe der Zellen ersetzen; :where() zaehlt nicht mit, daher gehen .highlight, .alert usw. weiter vor */
+:where(.basarbestellung) td {
+  background-color:transparent;
+}
+:where(.basarbestellung) th {
+  background-color:#a9c9e8;
 }
 
 /* fuer farbige zellen im bestellformular: */
