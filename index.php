@@ -66,6 +66,8 @@ switch( $window_id ) {
     include('head.php');
     if( $dienstwechsel_meldung )
       div_msg( 'warn', $dienstwechsel_meldung );
+    if( $dienstwechsel_hinweis )  // die Person wurde nicht abgefragt, koennte also falsch sein
+      div_msg( 'ok', $dienstwechsel_hinweis . ' Nicht du? ' . fc_link( 'dienstperson', 'class=href,text=Person wechseln' ) );
     switch( $window ) {
       case "wiki":
         reload_immediately( "$foodsoftdir/../wiki/doku.php?do=show" );

@@ -73,8 +73,9 @@ function logout() {
 }
 
 init_login();
-global $dienstwechsel_problem, $person_waehlen;
+global $dienstwechsel_problem, $dienstwechsel_hinweis, $person_waehlen;
 $dienstwechsel_problem = '';
+$dienstwechsel_hinweis = '';
 $person_waehlen = 0;  // sonst: Dienst, fuer den erst noch "Wer bist du?" zu klaeren ist (windows/dienstperson.php)
 global $login, $from_dokuwiki, $readonly;  // im DokuWiki laeuft dieses Skript innerhalb einer Funktion
 
@@ -100,7 +101,9 @@ if( isset( $_COOKIE['foodsoftkeks'] ) && ( strlen( $_COOKIE['foodsoftkeks'] ) > 
     // anmeldung ist gueltig:
     $login_gruppen_id = $row['login_gruppen_id'];
     $login_dienst = $row['dienst'];
-    $dienstkontrollblatt_id = $row['dienstkontrollblatt_id'];
+    // ohne Dienst steht in der Sitzung noch der letzte Eintrag, siehe login=dienstwechsel; Buchungen duerfen ihn nicht verwenden:
+    $letzter_eintrag_id = $row['dienstkontrollblatt_id'];
+    $dienstkontrollblatt_id = ( $login_dienst > 0 ? $letzter_eintrag_id : 0 );
     $login_gruppen_name = sql_gruppenname( $login_gruppen_id );
 
     if (! is_null($row['muteReconfirmation_elapsed']) && $row['muteReconfirmation_elapsed'] < 60 )
@@ -190,11 +193,19 @@ switch( $login ) {
           $person_waehlen = $dienst;
           break;
         }
-      } elseif( $login_dienst > 0 && sql_dienstkontrollblatt_heute( $login_gruppen_id, $dienst, $coopie_name ) ) {
-        $wer = $row;  // dieselbe Person, heute schon in diesem Dienst
       } else {
-        $person_waehlen = $dienst;  // Person und Notiz abfragen
-        break;
+        // dieselbe Person wie bisher; aus "kein Dienst": wer in dieser Anmeldung heute zuletzt Dienst hatte
+        // (nicht: in der Gruppe, denn andere Mitglieder arbeiten oft gleichzeitig an eigenen Rechnern)
+        if( $login_dienst > 0 )
+          $wer = $row;
+        else
+          $wer = ( $letzter_eintrag_id > 0 ? current( sql_dienstkontrollblatt( $letzter_eintrag_id ) ) : false );
+        if( ! $wer || ! $wer['von_heute'] || ! sql_dienstkontrollblatt_heute( $login_gruppen_id, $dienst, $wer['name'] ) ) {
+          $person_waehlen = $dienst;  // Person und Notiz abfragen
+          break;
+        }
+        if( ! $login_dienst )
+          $dienstwechsel_hinweis = "Weiter als {$wer['name']}.";
       }
     }
     logger( "Dienstwechsel: $login_dienst -> $dienst" );
@@ -206,10 +217,14 @@ switch( $login ) {
       );
       $notiz = '';
     } else {
+      $letzter_eintrag_id = $dienstkontrollblatt_id;
       $dienstkontrollblatt_id = 0;
       $coopie_name = false;
     }
-    sql_update( 'sessions', $session_id, array( 'dienst' => $login_dienst, 'dienstkontrollblatt_id' => $dienstkontrollblatt_id ) );
+    sql_update( 'sessions', $session_id, array(
+      'dienst' => $login_dienst
+    , 'dienstkontrollblatt_id' => ( $login_dienst > 0 ? $dienstkontrollblatt_id : $letzter_eintrag_id )
+    ) );
     $eintrag_von_heute = true;
     break;
   case 'logout':
