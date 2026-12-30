@@ -576,7 +576,8 @@ var ERechnung = (function() {
     return el('table', 'angaben', t);
   }
 
-  function anzeigen(r, ziel, dateiname) {
+  // imAbgleich: neben dem Vergleich mit der Bestellung (js/rechnungsabgleich.js), sonst Hinweis, dass der noch fehlt
+  function anzeigen(r, ziel, dateiname, imAbgleich) {
     const hinweise = pruefen(r);
     const a = el('div', 'erechnung');
     a.appendChild(el('h1', '', r.art + ' ' + r.nummer + ' vom ' + r.datum));
@@ -587,8 +588,8 @@ var ERechnung = (function() {
         liste.appendChild(el('li', '', h));
       a.appendChild(el('div', 'warn', ['Beim Nachrechnen sind Abweichungen aufgefallen:', liste]));
     } else {
-      a.appendChild(el('div', 'ok', 'Die Rechnung ist in sich richtig gerechnet (Menge × Preis, Steuer, Summen). '
-        + 'Mit der Bestellung wurde sie nicht verglichen.'));
+      a.appendChild(el('div', 'ok', 'Die Rechnung ist in sich richtig gerechnet (Menge × Preis, Steuer, Summen).'
+        + (imAbgleich ? '' : ' Mit der Bestellung wurde sie nicht verglichen.')));
     }
 
     const parteien = el('div', 'parteien');

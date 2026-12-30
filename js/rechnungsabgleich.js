@@ -584,7 +584,7 @@ var Rechnungsabgleich = (function() {
         f.src = adresse + '#pagemode=none&navpanes=0&zoom=page-width&view=FitH';
       } else {
         try {
-          ERechnung.anzeigen( ERechnung.pufferLesen( bytes.buffer ), b, datei.name );
+          ERechnung.anzeigen( ERechnung.pufferLesen( bytes.buffer ), b, datei.name, true );
         } catch( e ) {
           b.appendChild( knoten( 'div', 'warn', e.message ) );
         }
@@ -598,6 +598,7 @@ var Rechnungsabgleich = (function() {
         nummern = liste;
       const sichtbar = nummern.length > 0 && ! versteckt;
       element.className = sichtbar ? 'sichtbar' : '';
+      document.documentElement.classList.toggle( 'mit_beleg', sichtbar );  // haelt in schmalen Fenstern unten Platz frei
       if( ! sichtbar ) {
         element.textContent = '';
         gezeigt = null;
