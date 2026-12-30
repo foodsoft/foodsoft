@@ -300,15 +300,37 @@ var verteilliste = {
       p.basar_ziel = null;
       self.zeigen( p );
     } );
-    // auch ueber das Symbol geoeffnet rechnet der Zauberstab mit der eingetragenen Menge
+    // das Symbol des Zauberstabs tut dasselbe wie "Glattziehen"
     var oeffnen = p.rechner.initUi;
     p.rechner.initUi = function() {
-      oeffnen.call( p.rechner );
-      if( self.basar_offen( p ) && ! isNaN( p.basar_ziel ) ) {
-        document.getElementById( 'magic_' + p.schluessel + '_' + p.basar_id ).value = String( p.basar_ziel );
-        p.rechner.updateUi();
+      if( p.basar_ziel !== null && isNaN( p.basar_ziel ) ) {
+        feld.focus(); // unlesbar
+        return;
       }
+      oeffnen.call( p.rechner, self.basar_ziel( p ) );
+      document.getElementById( 'magic_' + p.schluessel + '_apply' ).getElementsByTagName( 'a' )[0].focus();
     };
+    var null_knopf = document.createElement( 'button' );
+    null_knopf.type = 'button';
+    null_knopf.tabIndex = -1;
+    null_knopf.textContent = '0 \u2192';
+    null_knopf.title = 'nichts im Basar';
+    null_knopf.addEventListener( 'click', function() {
+      feld.value = '0';
+      self.basar_eingabe( p );
+      feld.focus();
+      feld.select();
+    } );
+    feld.parentNode.insertBefore( null_knopf, feld );
+  },
+
+  // Was soll beim Glattziehen im Basar bleiben? Die eingetragene Menge, sonst was dort schon gekauft wurde und was er selbst
+  // bestellt hat.
+  basar_ziel: function( p ) {
+    if( p.basar_ziel !== null )
+      return p.basar_ziel;
+    var ziel = Math.round( ( this.basarkaeufe( p ) + p.fuer_basar ) * 1000 ) / 1000;
+    return p.rechner.mNotInteger ? ziel : Math.round( ziel );
   },
 
   basar_eingabe: function( p ) {
@@ -318,7 +340,13 @@ var verteilliste = {
     p.basar_ziel = ergebnis ? ergebnis.menge : NaN;
     if( ergebnis )
       p.basar_feld.value = String( ergebnis.menge );
-    this.zeigen( p );
+    // ein offener Vorschlag des Zauberstabs richtet sich gleich nach der neuen Menge
+    if( p.rechner.mUiEnabled && ergebnis ) {
+      p.rechner.mBazaarTarget = ergebnis.menge;
+      p.rechner.handleChangedDistribution();
+    } else {
+      this.zeigen( p );
+    }
     if( this.basar_offen( p ) )
       this.merken( p, false );
   },
@@ -423,14 +451,7 @@ var verteilliste = {
 
   // Vorschlag des Zauberstabs; uebernommen wird er erst mit dessen Knopf "OK"
   glattziehen: function( p ) {
-    var ziel = p.basar_ziel !== null ? p.basar_ziel : Math.round( ( this.basarkaeufe( p ) + p.fuer_basar ) * 1000 ) / 1000;
-    if( ! p.rechner.mNotInteger )
-      ziel = Math.round( ziel );
     p.rechner.initUi();
-    // im Basar bleibt, was eingetragen ist, sonst was dort schon gekauft wurde und was er selbst bestellt hat:
-    document.getElementById( 'magic_' + p.schluessel + '_' + p.basar_id ).value = String( ziel );
-    p.rechner.updateUi();
-    document.getElementById( 'magic_' + p.schluessel + '_apply' ).getElementsByTagName( 'a' )[0].focus();
   },
 
   auf_muell: function( p ) {
