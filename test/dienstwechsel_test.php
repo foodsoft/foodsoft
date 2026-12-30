@@ -48,7 +48,7 @@ function status() {
 function tafel() {
   return wert( "SELECT value FROM leitvariable WHERE name = 'bulletinboard'" );
 }
-$db->query( "DELETE FROM dienstkontrollblatt WHERE name IN ('Wanda', 'Falsch')" );
+$db->query( 'DELETE FROM dienstkontrollblatt WHERE gruppen_id = 1 AND datum = CURDATE()' );
 $sitzungen = wert( 'SELECT COUNT(*) FROM sessions' );
 
 echo "-- Wechsel\n";
@@ -70,12 +70,33 @@ wechseln( 4 );
 text( '3 -> 4, heute schon da: ohne Abfrage', eintrag(), '4|Wanda|333' );
 wechseln( 3 );
 wechseln( 0 );
-text( '3 -> kein Dienst', sitzung(), '0|0' );
+gleich( '3 -> kein Dienst', sitzung( 'dienst' ), 0 );
 wechseln( 4, [ 'coopie_name' => 'Wanda' ] );
 gleich( 'zurueck zu 4: derselbe Eintrag', sitzung( 'dienstkontrollblatt_id' ), $vier );
 wechseln( 2 );
 text( 'unbekannter Dienst abgelehnt', eintrag(), '4|Wanda|333' );
 gleich( 'keine weiteren Sitzungen', wert( 'SELECT COUNT(*) FROM sessions' ), $sitzungen + 1 );
+
+echo "-- aus 'kein Dienst' ohne Abfrage, wenn die Person in dieser Anmeldung heute schon Dienst hatte\n";
+wechseln( 0 );
+$html = wechseln( 4 );
+text( 'zurueck zu 4', eintrag(), '4|Wanda|333' );
+pruefe( 'mit Hinweis', str_contains( $html, 'Weiter als Wanda.' ) );
+wechseln( 0 );
+pruefe( 'heute noch nicht in Dienst 5: Seite mit Notizfeld', str_contains( wechseln( 5 ), "name='notiz'" ) );
+$db->query( "UPDATE dienstkontrollblatt SET datum = CURDATE() - INTERVAL 1 DAY WHERE name = 'Wanda'" );
+pruefe( 'Eintraege von gestern zaehlen nicht', str_contains( wechseln( 4 ), 'Wer bist du?' ) );
+$db->query( "UPDATE dienstkontrollblatt SET datum = CURDATE() WHERE name = 'Wanda'" );
+$wanda = $curl;
+anmelden( 0 );  // jemand anderes aus der Gruppe am eigenen Rechner
+pruefe( 'andere Anmeldung: abfragen', str_contains( wechseln( 4 ), 'Wer bist du?' ) );
+gleich( 'dort weiter ohne Dienst', sitzung( 'dienst' ), 0 );
+wechseln( 4, [ 'coopie_name' => 'Bernd' ] );
+text( 'eigener Eintrag', eintrag(), '4|Bernd|' );
+$curl = $wanda;
+pruefe( 'Wanda bleibt in ihrer Anmeldung Wanda', str_contains( wechseln( 4 ), 'Weiter als Wanda.' ) );
+// weiter mit einer neuen Anmeldung, denn sitzung() liest immer die juengste:
+anmelden( 4, [ 'coopie_name' => 'Wanda', 'telefon' => '333' ] );
 
 echo "-- Formulare aus einem veralteten Fenster\n";
 [ $a, $b, $c, $d ] = [ itan(), itan(), itan(), itan() ];
