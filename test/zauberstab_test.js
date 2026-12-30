@@ -90,4 +90,7 @@ k.mGroupValues = [2400, 2051, 2430, 1640, 1700, 2400, 0, 1470, 0];
 k.mGroupBazaarValues = k.mGroupValues.map(() => 0);
 k.recalcCurrentBazaar();
 pruefe('Basar trotz gerundeter Anzeige 0', k.mBazaarValue + ' / ' + k.mBazaarRestValue, k.mBazaarValue === 0 && k.mBazaarRestValue === 0);
+k.mBazaarTarget = 1500;
+k.calculate();
+pruefe('Vorschlag ändert den aktuellen Basarwert nicht', k.mBazaarValue, k.mBazaarValue === 0);
 process.exit(fehler ? 1 : 0);

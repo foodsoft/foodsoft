@@ -414,14 +414,15 @@ var MagicCalculator = Class.create(
 
 
     // in case of decimals, do the rounding on 1e-3, scale up, do it in integer, then scale down
-    this.mBazaarValue = Math.round((this.mTotal - this.mTrashValue - groupsSum) * fixPointFactor);
+    // local: mBazaarValue still belongs to the amounts currently entered
+    var bazaarValue = Math.round((this.mTotal - this.mTrashValue - groupsSum) * fixPointFactor);
     this.mBazaarTarget = Math.round(this.mBazaarTarget * fixPointFactor);
     // rounding fix-up: make array with same length initialized to zero
     var roundingDistribution = this.mGroupValues.collect(function(x) {return 0;});
-    while (this.mBazaarValue != this.mBazaarTarget) {
+    while (bazaarValue != this.mBazaarTarget) {
       // bazaar rest from rounding
       // direction +1: need to distribute more to groups
-      var direction = (this.mBazaarValue - this.mBazaarTarget > 0) ? 1 : -1;
+      var direction = (bazaarValue - this.mBazaarTarget > 0) ? 1 : -1;
 
       const shuffleArray /* Fisher-Yates */ = array => {
         for (let i = array.length - 1; i > 0; --i) {
@@ -450,14 +451,13 @@ var MagicCalculator = Class.create(
         break;
       }
       roundingDistribution[iMinBadness] += direction;
-      this.mBazaarValue -= direction;
+      bazaarValue -= direction;
     }
 
     for (var i = 0; i < this.mGroupValues.length; ++i) {
       this.mResultGroupValues[i] += roundingDistribution[i] / fixPointFactor;
     }
     this.mBazaarTarget /= fixPointFactor;
-    this.mBazaarValue /= fixPointFactor;
   },
   setUi: function(enabled) {
     $('magic_' + this.mOrderId + '_' + this.mProductId + '_style').sheet.cssRules[0].style.display = enabled ? '' : 'none';
