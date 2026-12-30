@@ -25,7 +25,7 @@ const FENSTER = URL . '?window=rechnungsabgleich&window_id=rechnungsabgleich&abr
 $db->query( "SET sql_mode=''" );
 
 $sicherung = [];
-foreach( [ 'produkte', 'produktpreise', 'bestellvorschlaege', 'bestellzuordnung', 'gruppenbestellungen', 'lieferantenkatalog', 'lieferanten', 'rechnungsnamen' ] as $t )
+foreach( [ 'produkte', 'produktpreise', 'bestellvorschlaege', 'bestellzuordnung', 'gruppenbestellungen', 'lieferantenkatalog', 'lieferanten', 'lieferanten_produktnamen' ] as $t )
   $sicherung[$t] = $db->query( "SELECT * FROM $t" )->fetch_all( MYSQLI_ASSOC );
 function wiederherstellen() {
   global $db, $sicherung;
@@ -280,7 +280,7 @@ function merken( $zuordnungen ) {
   return http( FENSTER, [ 'zuordnungen' => json_encode( $zuordnungen ) ] + formular( http( FENSTER ), 'zuordnungen' ) );
 }
 function namen() {
-  return (string) wert( "SELECT GROUP_CONCAT( lieferanten_id, ':', schluessel, ':', name, ':', produkt_id ORDER BY id SEPARATOR ' ' ) FROM rechnungsnamen" );
+  return (string) wert( "SELECT GROUP_CONCAT( lieferanten_id, ':', schluessel, ':', name, ':', produkt_id ORDER BY id SEPARATOR ' ' ) FROM lieferanten_produktnamen" );
 }
 $html = merken( [ [ 'schluessel' => 'möhrenlose|g', 'name' => 'Möhren "lose"', 'id' => 1 ], [ 'schluessel' => 'kohlrabigrün|st', 'name' => 'Kohlrabi grün', 'id' => 2 ] ] );
 text_gleich( 'gespeichert', namen(), '1:möhrenlose|g:Möhren &quot;lose&quot;:1 1:kohlrabigrün|st:Kohlrabi grün:2' );
