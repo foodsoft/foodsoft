@@ -541,8 +541,11 @@ var verteilliste = {
     var ziel = p.basar_ziel;
     if( ziel === null )
       p.basar_feld.value = isNaN( p.basar_rechnerisch ) ? '' : verteilzahl( p.basar_rechnerisch );
-    else
+    else {
       p.rest = Math.round( ( p.basar_rechnerisch - ziel ) * 1000 ) / 1000;
+      if( ! isNaN( ziel ) ) // unlesbare Eingabe stehen lassen
+        p.basar_feld.value = String( ziel );
+    }
     p.basar_feld.classList.toggle( 'verteil_unlesbar', ziel !== null && isNaN( ziel ) );
     p.verwerfen_knopf.style.display = ziel === null ? 'none' : '';
     p.fertig_knopf.disabled = ziel !== null || this.notiz_offen( p );
