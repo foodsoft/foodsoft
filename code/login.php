@@ -76,7 +76,7 @@ init_login();
 global $dienstwechsel_problem, $dienstwechsel_hinweis, $person_waehlen;
 $dienstwechsel_problem = '';
 $dienstwechsel_hinweis = '';
-$person_waehlen = 0;  // sonst: Dienst, fuer den erst noch "Wer bist du?" zu klaeren ist (windows/dienstperson.php)
+$person_waehlen = 0;  // sonst: Dienst, fuer den erst noch "Wer und was?" zu klaeren ist (windows/dienstperson.php)
 global $login, $from_dokuwiki, $readonly;  // im DokuWiki laeuft dieses Skript innerhalb einer Funktion
 
 $problems = '';

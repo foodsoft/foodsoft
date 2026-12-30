@@ -51,7 +51,7 @@ gleich( 'Eintraege', wert( 'SELECT COUNT(*) ' . EINTRAEGE ), 2 );
 pruefe( 'zu langer Name abgelehnt', str_contains( anmelden( 3, [ 'coopie_name' => str_repeat( 'x', 101 ) ] ), 'Name ist zu lang' ) );
 gleich( 'kein Dienst dafuer', sitzung( 'dienst' ), 0 );
 
-echo "-- Wer bist du?\n";
+echo "-- Wer und was?\n";
 $mitglied = wert( 'SELECT id FROM gruppenmitglieder WHERE gruppen_id = 1' );
 $fremd = wert( 'SELECT id FROM gruppenmitglieder WHERE gruppen_id = 2' );
 $db->query( "UPDATE gruppenmitglieder SET telefon = '555' WHERE id = $mitglied" );

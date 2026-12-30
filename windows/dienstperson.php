@@ -18,7 +18,7 @@
 
 // dienstperson.php
 //
-// "Wer bist du?" nach der Anmeldung mit Dienst und beim Dienstwechsel ($person_waehlen, siehe code/login.php);
+// "Wer und was?" nach der Anmeldung mit Dienst und beim Dienstwechsel ($person_waehlen, siehe code/login.php);
 // im laufenden Dienst: Person wechseln und Notiz ins Dienstkontrollblatt eintragen
 //
 assert( $angemeldet ) or exit();
@@ -44,21 +44,20 @@ if( $laufend && $action == 'notiz' ) {
 
 if( $laufend ) {
   $eintrag = current( sql_dienstkontrollblatt( $dienstkontrollblatt_id ) );
-  echo '<h1>Dienstkontrollblatt: ' . dienst_name( $dienst ) . ", $coopie_name</h1>";
+  echo '<h1 class="buendig">Dienstkontrollblatt: ' . dienst_name( $dienst ) . ", $coopie_name</h1>";
   open_form( '', 'action=notiz' );
     if( $eintrag['notiz'] !== '' )
       open_div( 'smallskip', '', "Bisherige Notiz: {$eintrag['notiz']}" );
     open_div( 'smallskip', '', "<label for='notiz'>Notiz erg&auml;nzen:</label>" );
     echo "<textarea cols='80' rows='3' name='notiz' id='notiz'></textarea>";
     open_div( 'smallskip' );
-      submission_button( 'Notiz speichern' );
+      echo "<button type='submit' class='button' style='margin-left:0;'>Notiz speichern</button>";
     close_div();
   close_form();
-  medskip();
-  echo '<h2>Person wechseln</h2>';
+  echo '<h2 class="buendig" style="margin:2.5em 0 0 0;">Person wechseln</h2>';
 } else {
-  echo '<h1>Wer bist du?</h1>';
-  open_div( 'kommentar', '', 'Du wirst f&uuml;r ' . dienst_name( $dienst ) . ' ins Dienstkontrollblatt eingetragen. '
+  echo '<h1 class="buendig">Wer und was?</h1>';
+  open_div( 'kommentar', "style='margin-left:0;padding-left:0;'", 'Du wirst f&uuml;r ' . dienst_name( $dienst ) . ' ins Dienstkontrollblatt eingetragen. '
     . fc_link( 'menu', array( 'class' => 'href', 'text' => $login_dienst ? 'Doch bei ' . dienst_name( $login_dienst ) . ' bleiben' : 'Doch ohne Dienst weiter' ) ) );
 }
 
@@ -69,6 +68,8 @@ open_form( array( 'window' => 'menu', 'zieldienst' => NULL ), array( 'login' => 
     // nach einem Fehler steht hier die schon eingegebene Notiz:
     echo "<textarea cols='80' rows='2' name='notiz' id='notiz'>$notiz</textarea>";
   }
+  if( $personen && ! $laufend )
+    echo '<h2 class="buendig" style="margin:1.5em 0 0 0;">Eintragen als</h2>';
   open_div( 'medskip' );
     foreach( $personen as $p ) {
       $aktuell = ( $login_dienst > 0 && $p['name'] === $coopie_name );
@@ -82,7 +83,7 @@ open_form( array( 'window' => 'menu', 'zieldienst' => NULL ), array( 'login' => 
   open_div( 'medskip' );
     // Enter wuerde sonst den ersten Knopf des Formulars ausloesen:
     $enter = "onkeydown=\"if( event.keyCode == 13 ) { \$('person_frei').click(); return false; }\"";
-    echo ( $personen ? 'Jemand anderes: ' : '' ) . "
+    echo ( $personen ? 'Jemand anderes: ' : ( $laufend ? '' : 'Eintragen als ' ) ) . "
       <label>Name: <input type='text' size='20' maxlength='50' name='coopie_name' value='' $enter></label>
       <label>Telefon: <input type='text' size='16' name='telefon' value='' $enter></label>
       <button type='submit' class='button' name='person' value='frei' id='person_frei' onclick='return person_frei_pruefen( this.form );'>Weiter</button>";
