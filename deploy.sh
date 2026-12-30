@@ -114,6 +114,7 @@ chmod 644 test/Dockerfile
 chmod 644 test/README.md
 chmod 644 test/apache.conf
 chmod 644 test/compose.yml
+chmod 644 test/dienst_person_test.php
 chmod 644 test/dienstplan_test.php
 chmod 644 test/erechnung_beispiel.xml
 chmod 644 test/erechnung_test.js

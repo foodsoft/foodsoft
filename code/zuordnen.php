@@ -873,17 +873,20 @@ function set_password( $gruppen_id, $gruppen_pwd ) {
 //
 ////////////////////////////////////
 
+// Je Dienst, Gruppe, Tag und Name gibt es einen Eintrag. Ein vorhandener Eintrag behaelt seinen Namen,
+// denn Buchungen und Abrechnungen verweisen darauf; ergaenzt werden nur Telefon und Notiz.
+//
 function dienstkontrollblatt_eintrag( $dienstkontrollblatt_id, $gruppen_id, $dienst, $name, $telefon, $notiz, $datum = '', $zeit = '' ) {
   global $db_handle;
   $notiz = mysqli_real_escape_string($db_handle, $notiz);
   $telefon = mysqli_real_escape_string($db_handle, $telefon);
   $name = mysqli_real_escape_string($db_handle, $name);
+  $ergaenzen = "
+        telefon = " . ( $telefon ? "'$telefon'" : "telefon" ) . "
+      , notiz = " . ( $notiz ? "IF( notiz IN ( '', '$notiz' ), '$notiz', CONCAT( notiz, ' --- ', '$notiz' ) )" : "notiz" );
   if( $dienstkontrollblatt_id ) {
     doSql( "
-      UPDATE dienstkontrollblatt SET
-        name = " . ( $name ? "'$name'" : "name" ) . "
-      , telefon = " . ( $telefon ? "'$telefon'" : "telefon" ) . "
-      , notiz = " . ( $notiz ? "IF( notiz = '$notiz', notiz, CONCAT( notiz, ' --- $notiz' ) )" : "notiz" ) . "
+      UPDATE dienstkontrollblatt SET $ergaenzen
       WHERE id='$dienstkontrollblatt_id'
     ", LEVEL_ALL, "Eintrag im Dienstkontrollblatt fehlgeschlagen: "
     );
@@ -907,10 +910,7 @@ function dienstkontrollblatt_eintrag( $dienstkontrollblatt_id, $gruppen_id, $die
         , " . ( $datum ? "'$datum'" :  "CURDATE()" ) . "
         , " . ( $zeit ? "'$zeit'" :  "CURTIME()" ) . "
       )
-      ON DUPLICATE KEY UPDATE
-          name = " . ( $name ? "'$name'" : "name" ) . "
-        , telefon = " . ( $telefon ? "'$telefon'" : "telefon" ) . "
-        , notiz = CONCAT( notiz, ' --- ', '$notiz' )
+      ON DUPLICATE KEY UPDATE $ergaenzen
         , zeit = CURTIME()
         , id = LAST_INSERT_ID(id)
     ", LEVEL_ALL, "Eintrag im Dienstkontrollblatt fehlgeschlagen: "
@@ -947,6 +947,7 @@ function sql_dienstkontrollblatt( $from_id = 0, $to_id = 0, $gruppen_id = 0, $di
     , dienstkontrollblatt.notiz as notiz
     , dienstkontrollblatt.zeit as zeit
     , dienstkontrollblatt.datum as datum
+    , ( dienstkontrollblatt.datum = CURDATE() ) as von_heute
     , dienstkontrollblatt.dienst as dienst
     FROM dienstkontrollblatt
     INNER JOIN bestellgruppen ON ( bestellgruppen.id = dienstkontrollblatt.gruppen_id )
@@ -5925,6 +5926,12 @@ function update_database( $version ) {
       sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 48 ) );
       logger( 'update_database: update to version 48 successful' );
     case 48:
+      logger( 'starting update_database: from version 48' );
+      patch_database_49();
+    schema_49:
+      sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 49 ) );
+      logger( 'update_database: update to version 49 successful' );
+    case 49:
       break;
     default:
       error( "update_database: no update path known from version $version" );
@@ -5976,6 +5983,15 @@ function patch_database_48() {
           , ADD COLUMN `verteilstand_basarmenge` decimal(13,6) null default null
           , ADD COLUMN `verteilstand_dienstkontrollblatt_id` int(11) not null default 0
           , ADD COLUMN `verteilstand_zeit` datetime null default null" );
+}
+
+function patch_database_49() {
+  // ein Eintrag je Person statt je Gruppe, damit sich mehrere Mitglieder am selben Tag nicht ueberschreiben
+  doSql( "UPDATE `dienstkontrollblatt` SET `name` = LEFT( `name`, 100 ) WHERE CHAR_LENGTH( `name` ) > 100" );
+  doSql( "ALTER TABLE `dienstkontrollblatt`
+            MODIFY COLUMN `name` varchar(100) not null
+          , DROP INDEX `secondary`
+          , ADD UNIQUE INDEX `secondary` (`dienst`, `gruppen_id`, `datum`, `name`)" );
 }
 
 function wikiLink( $topic, $text, $head = false ) {

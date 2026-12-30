@@ -21,11 +21,16 @@ assert( $angemeldet ) or exit();
 
 setWikiHelpTopic( "foodsoft:bestellen" );
 
-if( hat_dienst(4) ) {
+$fuer_basar = hat_dienst(4);
+if( $fuer_basar ) {
   $gruppen_id = $basar_id;
   $kontostand = $basar_budget;
   $festgelegt = 0.0;
+  // ganze Seite einfaerben, damit niemand versehentlich fuer den Basar statt fuer die eigene Gruppe bestellt:
+  open_javascript( "document.getElementById('payload').className += ' basarbestellung';" );
   echo "<h1>Bestellen f&uuml;r den Basar</h1>";
+  div_msg( 'alert', "Du bist mit Dienst 4 angemeldet: Diese Bestellung geht an den <b>Basar</b>, nicht an deine Gruppe ($login_gruppen_name)."
+    . " Um f&uuml;r deine Gruppe zu bestellen, melde dich bitte ohne Dienst an." );
 } else {
   $gruppen_id = $login_gruppen_id;  // ...alle anderen fuer sich selbst!
   $kontostand = kontostand( $gruppen_id );
@@ -81,6 +86,15 @@ switch( $action ) {
     sql_insert_bestellvorschlag( $produkt_id, $bestell_id );
     break;
   case 'bestellen':
+    // Das Formular nennt sein Ziel; der Dienst kann inzwischen in einem anderen Tab gewechselt haben:
+    get_http_var( 'bestellen_fuer', 'u', 0 );
+    if( $bestellen_fuer != $gruppen_id ) {
+      div_msg( 'warn', 'Die Bestellung wurde NICHT gespeichert: Das Formular war f&uuml;r '
+        . ( $bestellen_fuer == $basar_id ? 'den Basar' : ( $bestellen_fuer ? 'eine Gruppe' : 'ein unbekanntes Ziel' ) )
+        . ' ge&ouml;ffnet, inzwischen bestellst du f&uuml;r ' . ( $fuer_basar ? 'den Basar' : "Gruppe $login_gruppen_name" )
+        . '. Bitte die Mengen pr&uuml;fen und neu eingeben.' );
+      break;
+    }
     $gesamtpreis = 0;
     $bestellungen = array();
     foreach( sql_bestellung_produkte( ['bestell_id' => $bestell_id] ) as $produkt ) {
@@ -162,7 +176,8 @@ if( ! $readonly || hat_dienst( 4 ) )
 // $festgelegt = gruppenkontostand_festgelegt( $gruppen_id );
 
 if( ! $readonly ) {
-  $bestellform_id = open_form( '', 'action=bestellen' );
+  $bestellform_id = open_form( array( 'attr' => "onsubmit='return bestellung_pruefen();'" )
+  , array( 'action' => 'bestellen', 'bestellen_fuer' => $gruppen_id ) );
 
   ?>
   <script type="text/javascript">
@@ -383,7 +398,7 @@ if( ! $readonly ) {
         konto_rest.style.color = '#000000';
         document.getElementById('submit').style.color = '#000000';
         document.getElementById('submit').className = 'button';
-        document.getElementById('submit').firstChild.nodeValue = 'Bestellung Speichern';
+        document.getElementById('submit').firstChild.nodeValue = '<?php echo $fuer_basar ? 'Für den Basar bestellen' : 'Bestellung Speichern'; ?>';
       }
 
       if( ! init ) {
@@ -468,10 +483,20 @@ if( ! $readonly ) {
       }
       zuteilung_berechnen( produkt, false );
     }
-    function bestellung_submit( produkt ) {
-      if( gesamtpreis > kontostand ) {
+    function bestellung_pruefen() {
+      if( ( gesamtpreis > 0.005 ) && ( gesamtpreis > kontostand ) ) {
         alert( 'Kontostand nicht ausreichend!' );
-      } else {
+        return false;
+      }
+      <?php if( $fuer_basar ) { ?>
+      return confirm( 'Wirklich für den BASAR bestellen, nicht für deine Gruppe?' );
+      <?php } else { ?>
+      return true;
+      <?php } ?>
+    }
+    function bestellung_submit( produkt ) {
+      // submit() ruft onsubmit nicht auf:
+      if( bestellung_pruefen() ) {
         document.forms['form_<?php echo $bestellform_id; ?>'].submit();
       }
     }
@@ -490,7 +515,7 @@ if( ! $readonly ) {
           open_div( '', 'id="konto_rest" style="display:inline"', sprintf( '%.2lf', $kontostand ) );
         close_div();
         open_div( 'alert right td' );
-          echo "<a class='button' id='submit' href='javascript:bestellung_submit();'>Speichern</a>";
+          echo "<a class='button' id='submit' href='javascript:bestellung_submit();'>" . ( $fuer_basar ? 'Für den Basar bestellen' : 'Speichern' ) . "</a>";
           echo " ", fc_link( 'self', 'class=button,text=Abbrechen' );
         close_div();
       close_div(); // tr
@@ -518,7 +543,7 @@ open_table( 'list hfill' );  // bestelltabelle
     open_th( '', "colspan='1' title='Einzelpreis (mit Pfand, MWSt und ggf. Aufschlag)'", 'Preis' );
     open_th( '', "colspan='3'" );
       open_div();
-      open_span( 'floatleft', "title='Bestellmenge deiner Gruppe'", 'deine Bestellung' );
+      open_span( 'floatleft', $fuer_basar ? '' : "title='Bestellmenge deiner Gruppe'", $fuer_basar ? 'Bestellung f&uuml;r den Basar' : 'deine Bestellung' );
       open_span( 'quad floatright', "title='Falls Produkt nicht kommt: automatisch vormerken für nächste Bestellung?'", "vormerken" );
       close_div();
     open_th( '', "title='maximale (bei voller Zuteilung) Kosten f&uuml;r deine Gruppe'", 'Kosten' );
