@@ -59,12 +59,14 @@ function verteilrest_toleranz( verteilmult, anzahl ) {
   return Math.max( 0.55, verteilmult / 2000 + anzahl * 0.05 );
 }
 
-// Vorschlag fuer die Notiz zu einem unklaren Produkt. zeile: Beschriftung der Zeile, in der die Taste gedrueckt wurde
+// Vorschlag fuer die Notiz zu einem unklaren Produkt. zeile: Beschriftung der Zeile, in der die Taste gedrueckt wurde.
+// Fragen zu mehreren Gruppen stehen mit Strichpunkt hintereinander.
 function verteilnotiz_vorschlag( notiz, zeile ) {
   zeile = zeile.trim().replace( /:$/, '' );
-  if( ! zeile || notiz.indexOf( zeile + ':' ) >= 0 )
+  var teile = notiz.split( '; ' ).filter( function( teil ) { return teil.trim(); } );
+  if( ! zeile || teile.filter( function( teil ) { return teil.indexOf( zeile + ':' ) === 0; } ).length )
     return notiz;
-  return ( notiz ? notiz + '; ' : '' ) + zeile + ': ';
+  return teile.concat( zeile + ': ' ).join( '; ' );
 }
 
 // Text der offenen Fragen fuer das Verteilteam
@@ -140,7 +142,7 @@ var verteilliste = {
     }, true );
     document.addEventListener( 'DOMContentLoaded', function() { self.stand_zeigen(); } );
     window.addEventListener( 'beforeunload', function( ev ) {
-      if( self.laufend )
+      if( self.laufend || self.produkte.some( function( p ) { return self.notiz_offen( p ); } ) )
         ev.preventDefault();
     } );
 
@@ -448,13 +450,14 @@ var verteilliste = {
     bereich.appendChild( document.createTextNode( 'Was ist unklar? ' ) );
     feld.type = 'text';
     feld.size = 60;
-    feld.maxLength = 300;
+    feld.maxLength = 500;
     bereich.appendChild( feld );
     var merken = function() {
       self.unklar_merken( p );
     };
     var abbrechen = function() {
       bereich.style.display = 'none';
+      self.zeigen( p );
       self.springen( p );
     };
     knopf( 'Merken und weiter (Enter)', merken );
@@ -472,28 +475,47 @@ var verteilliste = {
     zelle.appendChild( bereich );
   },
 
+  notiz_offen: function( p ) {
+    return p.notiz_bereich.style.display !== 'none';
+  },
+
+  // Eine abweichende Basarmenge wird nicht gespeichert, also wenigstens notieren
+  basar_notieren: function( p ) {
+    if( ! this.basar_offen( p ) || isNaN( p.basar_ziel ) )
+      return;
+    var text = verteilbasar_text( p.basar_ziel, p.basar_rechnerisch, p.rechner.mTotal, p.einheit );
+    var notiz = p.notiz_feld.value;
+    if( p.basar_notiz && notiz.indexOf( p.basar_notiz ) >= 0 )
+      p.notiz_feld.value = notiz.split( p.basar_notiz ).join( text ); // inzwischen geaendert
+    else if( notiz.indexOf( text ) < 0 )
+      p.notiz_feld.value = ( notiz ? notiz.replace( /[;\s]*$/, '; ' ) : '' ) + text;
+    p.basar_notiz = text;
+  },
+
+  // Jeder weitere Aufruf ergaenzt die offene Notiz um die naechste Zeile.
   // zeile: Beschriftung der Zeile, um die es wohl geht
   unklar_fragen: function( p, zeile ) {
-    if( p.notiz_bereich.style.display === 'none' ) {
-      var notiz = p.stand.notiz;
-      if( this.basar_offen( p ) && ! isNaN( p.basar_ziel ) ) // wird nicht gespeichert, also wenigstens notieren
-        notiz += ( notiz ? '; ' : '' ) + verteilbasar_text( p.basar_ziel, p.basar_rechnerisch, p.rechner.mTotal, p.einheit );
-      else
-        notiz = verteilnotiz_vorschlag( notiz, zeile );
-      p.notiz_feld.value = notiz;
+    if( ! this.notiz_offen( p ) ) {
+      p.notiz_feld.value = p.stand.notiz;
+      p.basar_notiz = '';
       p.notiz_bereich.style.display = '';
     }
+    this.basar_notieren( p );
+    p.notiz_feld.value = verteilnotiz_vorschlag( p.notiz_feld.value, zeile );
+    this.zeigen( p );
     p.notiz_feld.focus();
     p.notiz_feld.setSelectionRange( p.notiz_feld.value.length, p.notiz_feld.value.length );
   },
 
   unklar_merken: function( p ) {
     var ziel = p.basar_ziel;
+    this.basar_notieren( p );
     p.basar_ziel = null;
-    if( this.fertig( p, VERTEILSTAND.unklar, p.notiz_feld.value.trim().replace( /:$/, '' ) ) )
-      return;
+    if( this.fertig( p, VERTEILSTAND.unklar, p.notiz_feld.value.trim().replace( /[:;]$/, '' ) ) )
+      return true;
     p.basar_ziel = ziel;
     this.zeigen( p );
+    return false;
   },
 
   // Prototype ersetzt Array.reduce()
@@ -527,7 +549,7 @@ var verteilliste = {
       p.rest = Math.round( ( p.basar_rechnerisch - ziel ) * 1000 ) / 1000;
     p.basar_feld.classList.toggle( 'verteil_unlesbar', ziel !== null && isNaN( ziel ) );
     p.verwerfen_knopf.style.display = ziel === null ? 'none' : '';
-    p.fertig_knopf.disabled = ziel !== null;
+    p.fertig_knopf.disabled = ziel !== null || this.notiz_offen( p );
     if( ziel === null && ! p.problem ) {
       p.meldung.textContent = '';
       p.meldung.className = '';
@@ -702,6 +724,8 @@ var verteilliste = {
   // liefert false, wenn vorher noch etwas zu korrigieren ist
   fertig: function( p, stand, notiz ) {
     var self = this;
+    if( ! stand && this.notiz_offen( p ) )
+      return this.unklar_merken( p ); // Enter in einem Mengenfeld: die offene Frage nicht verlieren
     stand = stand || VERTEILSTAND.geprueft;
     var unlesbar = this.felder( p ).filter( function( feld ) { return ! self.deuten( p, feld ); } );
     p.rechner.handleChangedDistribution();
@@ -717,6 +741,7 @@ var verteilliste = {
     if( this.gestoert )
       return false;
     p.notiz_bereich.style.display = 'none';
+    p.fertig_knopf.disabled = false;
     p.meldung.textContent = '';
     p.meldung.className = '';
     p.problem = false;
