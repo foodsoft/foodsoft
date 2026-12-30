@@ -18,6 +18,8 @@ echo "<a href='http://github.com/foodsoft/foodsoft/commits/$COMMIT_FULL'>$BRANCH
 
 chmod 644 .gitattributes
 chmod 644 .gitignore
+chmod 644 BACKLOG.md
+chmod 644 CLAUDE.md
 chmod 644 GITHOOKS
 chmod 644 INSTALL
 chmod 644 LICENSE.md
