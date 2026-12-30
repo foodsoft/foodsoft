@@ -114,16 +114,33 @@ if( $action == 'uebernehmen' ) {
 }
 
 ?>
+<link rel='stylesheet' type='text/css' href='<?php echo $foodsoftdir . '/' . mit_version( 'css/erechnung.css' ); ?>'>
 <style type='text/css'>
+  /* links der Vergleich, rechts die Rechnung; in schmalen Fenstern darunter */
+  #abgleich_beleg { display:none; box-sizing:border-box; }
+  #abgleich_beleg.sichtbar { display:flex; flex-direction:column; height:90vh; margin-top:1em; }
+  #abgleich_beleg .kopfzeile { padding-bottom:0.5em; }
+  #abgleich_beleg .kopfzeile select { max-width:100%; }
+  #abgleich_beleg .blatt { flex:1 1 0; min-height:0; overflow:auto; border:1px solid #808080; }
+  #abgleich_beleg iframe { display:block; width:100%; height:100%; border:none; }
+  #abgleich_beleg .erechnung { padding:0 1em; }
+  @media screen and (min-width:1500px) {
+    #abgleich_spalten { display:flex; gap:1.5em; align-items:flex-start; }
+    #abgleich_links { flex:3 1 0; min-width:0; }
+    #abgleich_beleg.sichtbar { flex:2 1 0; min-width:0; position:sticky; top:1ex; height:calc( 100vh - 2ex ); margin-top:0; }
+  }
   #abgleich_ausgabe > * { margin:0.7em 0; }
   #abgleich_ausgabe .abweichend { background-color:#ffffa0; }
   #abgleich_ausgabe input.button { margin-left:1em; }
   #abgleich_ausgabe td input.button { display:block; margin:0.3em 0 0 0; }
   #abgleich_ausgabe textarea { display:block; width:50em; max-width:95%; }
   #abgleich_ausgabe label.haken { margin-right:1em; }
-  @media print { .auswahl, #abgleich_ausgabe input, #abgleich_ausgabe label.haken { display:none !important; } }
+  @media print { .auswahl, #abgleich_beleg.sichtbar, #abgleich_ausgabe input, #abgleich_ausgabe label.haken { display:none !important; } }
 </style>
 <?php
+
+open_div( '', "id='abgleich_spalten'" );
+open_div( '', "id='abgleich_links'" );
 
 echo '<h1>Rechnung vergleichen: ' . sql_lieferant_name( $bestellung['lieferanten_id'] ) . '</h1>';
 
@@ -220,12 +237,17 @@ open_div( 'auswahl' );
   ?>
     <label>Rechnungsdatei (E-Rechnung als XML, Terra-Rechnung oder einfache Tabelle als PDF):
       <input type='file' id='abgleich_datei' accept='.xml,.pdf,text/xml,application/xml,application/pdf' multiple></label>
-    <div class='small'>Die Datei wird nur in deinem Browser gelesen, nicht hochgeladen oder gespeichert. In der Foodsoft ändert
-      sich nur etwas, wenn du einen Wert mit seinem Knopf übernimmst.</div>
+    <div class='small'>Die Datei wird nur in deinem Browser gelesen, nicht hochgeladen. Er merkt sie sich, bis du
+      dieses Fenster schließt. In der Foodsoft ändert sich nur etwas, wenn du einen Wert mit seinem Knopf übernimmst.</div>
   <?php
 close_div();
 open_div( '', "id='abgleich_ausgabe'" );
 close_div();
+
+close_div();  // abgleich_links
+open_div( '', "id='abgleich_beleg'" );
+close_div();
+close_div();  // abgleich_spalten
 
 if( $editable ) {
   $uebernahme_form_id = open_form( '', 'action=uebernehmen,art=,bestell_id=,produkt_id=,wert=,alt=,stueck=0' );
@@ -316,6 +338,7 @@ open_javascript( "
   var abgleich_optionen = $js_optionen;
   abgleich_optionen.auswahl = document.getElementById( 'abgleich_datei' );
   abgleich_optionen.ausgabe = document.getElementById( 'abgleich_ausgabe' );
+  abgleich_optionen.beleg = document.getElementById( 'abgleich_beleg' );
   Rechnungsabgleich.starten( abgleich_optionen );
 " );
 

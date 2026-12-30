@@ -656,7 +656,7 @@ var ERechnung = (function() {
     });
   }
 
-  return { lesen: lesen, pruefen: pruefen, pufferLesen: pufferLesen, dateiAnzeigen: dateiAnzeigen };
+  return { lesen: lesen, pruefen: pruefen, pufferLesen: pufferLesen, anzeigen: anzeigen, dateiAnzeigen: dateiAnzeigen };
 })();
 
 if (typeof module !== 'undefined')
