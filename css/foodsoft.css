@@ -1177,6 +1177,17 @@ th.verteil_geprueft > div::before {
   font-size:1.5em;
   margin-right:1ex;
 }
+th.verteil_unklar {
+  background-color:#ffe080 !important;
+}
+.verteil_notiz {
+  margin-top:0.5ex;
+}
+.verteil_fragen {
+  max-height:40vh;
+  overflow:auto;
+  padding-bottom:0.5ex;
+}
 .verteil_kontrolle td {
   padding:0.5ex;
 }

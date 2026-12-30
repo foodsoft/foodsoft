@@ -16,7 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-// db version 10004
+// db version 10005
 
 $tables = [
   'bankkonten' => [
@@ -228,9 +228,33 @@ $tables = [
       , 'extra' => ''
       ]
     , 'liefermenge' => [
-        'type' =>  "decimal(10,3)"
+        'type' =>  "decimal(13,6)"
       , 'null' => 'NO'
-      , 'default' => '0.000'
+      , 'default' => '0.000000'
+      , 'extra' => ''
+      ]
+    , 'verteilstand' => [
+        'type' =>  "tinyint(1)"
+      , 'null' => 'NO'
+      , 'default' => '0'
+      , 'extra' => ''
+      ]
+    , 'verteilstand_notiz' => [
+        'type' =>  "varchar(2000)"
+      , 'null' => 'NO'
+      , 'default' => ''
+      , 'extra' => ''
+      ]
+    , 'verteilstand_dienstkontrollblatt_id' => [
+        'type' =>  "int(11)"
+      , 'null' => 'NO'
+      , 'default' => '0'
+      , 'extra' => ''
+      ]
+    , 'verteilstand_zeit' => [
+        'type' =>  "datetime"
+      , 'null' => 'YES'
+      , 'default' => null
       , 'extra' => ''
       ]
     ]
@@ -261,9 +285,9 @@ $tables = [
       , 'extra' => ''
       ]
     , 'menge' => [
-        'type' =>  "decimal(10,3)"
+        'type' =>  "decimal(13,6)"
       , 'null' => 'NO'
-      , 'default' => '0.000'
+      , 'default' => '0.000000'
       , 'extra' => ''
       ]
     , 'art' => [

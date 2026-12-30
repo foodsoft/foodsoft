@@ -19,8 +19,8 @@
 const fs = require('fs');
 const path = require('path');
 const quelle = fs.readFileSync(path.join(__dirname, '../js/verteilliste.js'), 'utf8');
-const { deuten, auffaellig, rest, basar, basartext, toleranz } = new Function(quelle
-  + '\nreturn { deuten: verteilmenge_deuten, auffaellig: verteilmenge_auffaellig, rest: verteilrest_text, basar: verteilrest_basar, basartext: verteilbasar_text, toleranz: verteilrest_toleranz };')();
+const { deuten, auffaellig, rest, basar, basartext, toleranz, vorschlag, fragen } = new Function(quelle
+  + '\nreturn { deuten: verteilmenge_deuten, auffaellig: verteilmenge_auffaellig, rest: verteilrest_text, basar: verteilrest_basar, basartext: verteilbasar_text, toleranz: verteilrest_toleranz, vorschlag: verteilnotiz_vorschlag, fragen: verteilfragen_text };')();
 
 let fehler = 0;
 function gleich(was, ist, soll) {
@@ -66,4 +66,10 @@ gleich('Rundungsrest', rest(-1, 13500, 0, 'g', 0, toleranz(1500, 8)), 'Summe sti
 gleich('mehr als Rundung', rest(-10, 13500, 0, 'g', 0, toleranz(1500, 8)), '10 g (0.1 %) mehr verteilt als geliefert.');
 gleich('ein Stück ist nie Rundung', rest(1, 4, 0, 'ST', 0, toleranz(1, 40)), '1 ST (25.0 %) übrig, bleibt im Basar.');
 gleich('Rundung der Datenbank nicht zeigen', rest(100.02, 300, 0, 'g', 0, 0.05), '100 g (33.3 %) übrig, bleibt im Basar.');
+gleich('Notiz beginnt mit der Zeile', vorschlag('', '\n2 Gruppe 2 '), '2 Gruppe 2: ');
+gleich('Beschriftung mit Doppelpunkt', vorschlag('', 'Müll:'), 'Müll: ');
+gleich('zweite Frage', vorschlag('2 Gruppe 2: 3 oder 9?', '3 Gruppe 3'), '2 Gruppe 2: 3 oder 9?; 3 Gruppe 3: ');
+gleich('Zeile schon genannt', vorschlag('2 Gruppe 2: 3 oder 9?', '2 Gruppe 2'), '2 Gruppe 2: 3 oder 9?');
+gleich('Fragen als Text', fragen('Testhof', [{ name: 'Möhren', stand: { notiz: '3 oder 9?' } }, { name: 'Kohl', stand: { notiz: '' } }]),
+  'Offene Fragen zur Verteilung „Testhof“:\n- Möhren: 3 oder 9?\n- Kohl');
 process.exit(fehler ? 1 : 0);

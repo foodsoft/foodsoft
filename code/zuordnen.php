@@ -2828,6 +2828,9 @@ function identity( $x ) {
   return $x;
 }
 
+// Kleinere Reste (in V-Einheiten) entstehen nur durch Runden, z.B. wenn 10 kg als 6.667 x 1500 g gespeichert sind:
+define( 'BASAR_MINDESTMENGE', '0.001' );
+
 /**
  * select_basar:
  * produkte im basar (differenz aus liefer- und verteilmengen) berechnen:
@@ -2889,6 +2892,7 @@ inventur AS (
 
 SQL;
   $zuteilungen = BESTELLZUORDNUNG_ART_ZUTEILUNGEN;
+  $mindestmenge = BASAR_MINDESTMENGE;
   return <<<SQL
 WITH geliefert AS (
   SELECT gesamtbestellung_id, produkt_id, liefermenge AS menge FROM bestellvorschlaege
@@ -2912,7 +2916,7 @@ WITH geliefert AS (
   LEFT JOIN zugeordnet
          ON zugeordnet.gesamtbestellung_id = geliefert.gesamtbestellung_id
         AND zugeordnet.produkt_id = geliefert.produkt_id
-     HAVING menge <> 0
+     HAVING ABS( menge ) >= $mindestmenge
 )
 
 SQL . ($with_inventur ? ', ' . $inventur_cte : '') . <<<'SQL'
@@ -3204,6 +3208,47 @@ function sql_change_verteilmenge( $bestell_id, $produkt_id, $gruppen_id, $menge 
   , 'gruppenbestellung_id' => $gruppenbestellung_id
   , 'art' => BESTELLZUORDNUNG_ART_ZUTEILUNG
   ) );
+}
+
+// Stand je Produkt beim Uebertragen der Verteilliste. Die Notiz bleibt nach dem Klaeren stehen.
+//
+define( 'VERTEILSTAND_OFFEN', 0 );
+define( 'VERTEILSTAND_GEPRUEFT', 1 );
+define( 'VERTEILSTAND_UNKLAR', 2 );
+
+// $notiz: null laesst die vorhandene unveraendert
+//
+function sql_change_verteilstand( $bestell_id, $produkt_id, $stand, $notiz = null ) {
+  global $mysqljetzt, $dienstkontrollblatt_id;
+  need( sql_bestellung_status( $bestell_id ) < STATUS_ABGERECHNET, "Aenderung nicht mehr moeglich: Bestellung ist abgerechnet!" );
+  $werte = array(
+    'verteilstand' => $stand
+  , 'verteilstand_dienstkontrollblatt_id' => (int) $dienstkontrollblatt_id
+  , 'verteilstand_zeit' => $mysqljetzt
+  );
+  if( $notiz !== null )
+    $werte['verteilstand_notiz'] = $notiz;
+  return sql_update( 'bestellvorschlaege', array( 'produkt_id' => $produkt_id, 'gesamtbestellung_id' => $bestell_id ), $werte );
+}
+
+// $stand: nur Produkte mit diesem Stand, sonst alle
+//
+function sql_verteilstaende( $bestell_id, $stand = false ) {
+  return mysql2array( doSql( "
+    SELECT bestellvorschlaege.produkt_id
+         , produkte.name AS produkt_name
+         , bestellvorschlaege.verteilstand AS stand
+         , bestellvorschlaege.verteilstand_notiz AS notiz
+         , DATE_FORMAT( bestellvorschlaege.verteilstand_zeit, '%d.%m. %H:%i' ) AS zeit
+         , IFNULL( dienstkontrollblatt.name, '' ) AS wer
+      FROM bestellvorschlaege
+      JOIN produkte ON produkte.id = bestellvorschlaege.produkt_id
+      JOIN produktgruppen ON produktgruppen.id = produkte.produktgruppen_id
+      LEFT JOIN dienstkontrollblatt ON dienstkontrollblatt.id = bestellvorschlaege.verteilstand_dienstkontrollblatt_id
+     WHERE bestellvorschlaege.gesamtbestellung_id = $bestell_id
+       " . ( $stand === false ? '' : "AND bestellvorschlaege.verteilstand = $stand" ) . "
+     ORDER BY produktgruppen.name, produkte.name
+  " ) );
 }
 
 function sql_basar2group( $gruppen_id, $produkt_id, $bestell_id, $menge ) {
@@ -4876,7 +4921,7 @@ function sql_bestellung_lieferpreis_setzen( $bestell_id, $produkt_id, $lieferpre
     $verhaeltnis = $soll['lv_faktor'] / $alt['lv_faktor'];
     $soll['gebindegroesse'] = round( $alt['gebindegroesse'] * $verhaeltnis );
     need( $soll['gebindegroesse'] >= 1, 'keine gültige Gebindegröße' );
-    $liefermenge = round( $alt['liefermenge'] * $verhaeltnis, 3 );
+    $liefermenge = round( $alt['liefermenge'] * $verhaeltnis, 6 );
   }
   $soll['lieferpreis'] = $lieferpreis;
   list( $preis_id, $neu ) = sql_produktpreis_ab( $produkt_id, $soll, $liefertag );
@@ -4963,7 +5008,7 @@ function sql_lieferung_aufnehmen( $bestell_id, $produkt, $preis, $menge, $vertei
   }
   list( $preis_id, $neu ) = sql_produktpreis_ab( $produkt_id, $preis, $liefertag );
   sql_insert_bestellvorschlag( $produkt_id, $bestell_id, $preis_id );
-  sql_change_liefermenge( $bestell_id, $produkt_id, round( $menge * $preis['lv_faktor'], 3 ) );
+  sql_change_liefermenge( $bestell_id, $produkt_id, round( $menge * $preis['lv_faktor'], 6 ) );
 
   foreach( $verteilung as $z ) {
     // Gruppen, die inzwischen inaktiv sind, haben schon eine Gruppenbestellung:
@@ -4977,7 +5022,7 @@ function sql_lieferung_aufnehmen( $bestell_id, $produkt, $preis, $menge, $vertei
     sql_insert( 'bestellzuordnung', array(
       'produkt_id' => $produkt_id
     , 'gruppenbestellung_id' => $gb_id
-    , 'menge' => round( $z['menge'], 3 )
+    , 'menge' => round( $z['menge'], 6 )
     , 'art' => $z['art']
     ) );
   }
@@ -5163,6 +5208,11 @@ function optionen_einheiten( $selected ) {
 
 function mult2string( $mult ) {
   return (string) roundAmount($mult);
+}
+
+// Menge fuer die Eingabefelder der Verteilliste: so genau, dass sie zur gespeicherten passt, aber ohne deren Rundungsrest
+function verteilmenge2string( $menge ) {
+  return (string) ( round( $menge, abs( $menge ) < 10 ? 3 : 1 ) + 0 );
 }
 
 function price2string( $price, $decimals = 2 ) {
@@ -6022,9 +6072,15 @@ function update_database( $version ) {
       logger( 'update_database: update to version 47 successful' );
     case 47:
       logger( 'starting update_database: from version 47' );
+      patch_database_48();
+    schema_48:
+      sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 48 ) );
+      logger( 'update_database: update to version 48 successful' );
+    case 48:
+      logger( 'starting update_database: from version 48' );
       patch_database_41();
       patch_database_42();
-      goto schema_10004;
+      goto schema_10005;
     schema_10000:
       sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 10000 ) );
       logger( 'update_database: update to version 10000 successful' );
@@ -6053,6 +6109,12 @@ function update_database( $version ) {
       sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 10004 ) );
       logger( 'update_database: update to version 10004 successful' );
     case 10004:
+      logger( 'starting update_database: from version 10004' );
+      patch_database_48();
+    schema_10005:
+      sql_update( 'leitvariable', array( 'name' => 'database_version' ), array( 'value' => 10005 ) );
+      logger( 'update_database: update to version 10005 successful' );
+    case 10005:
       break;
     default:
       error( "update_database: no update path known from version $version" );
@@ -6101,6 +6163,18 @@ function patch_database_47() {
   doSql( "UPDATE `pfandverpackungen`
           SET `artikelnummer` = SUBSTRING_INDEX( `name`, ' ', 1 ), `name` = TRIM( SUBSTRING( `name`, LOCATE( ' ', `name` ) + 1 ) )
           WHERE `name` REGEXP '^[0-9]{5,6} +[^ ]'" );
+}
+
+function patch_database_48() {
+  // Mengen genauer speichern: drei Nachkommastellen waren bei einer V-Einheit von 1500 g Schritte von 1.5 g
+  doSql( "ALTER TABLE `bestellzuordnung` MODIFY COLUMN `menge` decimal(13,6) not null default 0" );
+  // Stand beim Uebertragen der Verteilliste, siehe sql_change_verteilstand()
+  doSql( "ALTER TABLE `bestellvorschlaege`
+            MODIFY COLUMN `liefermenge` decimal(13,6) not null default 0
+          , ADD COLUMN `verteilstand` tinyint(1) not null default 0
+          , ADD COLUMN `verteilstand_notiz` varchar(2000) not null default ''
+          , ADD COLUMN `verteilstand_dienstkontrollblatt_id` int(11) not null default 0
+          , ADD COLUMN `verteilstand_zeit` datetime null default null" );
 }
 
 function wikiLink( $topic, $text, $head = false ) {

@@ -101,7 +101,7 @@ foreach( sql_basar( [ 'lieferanty' => true, 'inventur' => $nur_inventur ] ) as $
   $ean = $produkt['ean_einzeln'];
   $produkt_daten = [
     'produkt_name' => html_entity_decode( $produkt['produkt_name'], ENT_QUOTES, 'UTF-8' )
-  , 'basarmenge' => $basarmenge
+  , 'basarmenge' => verteilmenge2string( $basarmenge * $verteilmult ) / $verteilmult  // ohne Rundungsrest
   , 'verteileinheit' => $produkt['kan_verteileinheit']
   , 'verteilmult' => $verteilmult
   , 'endpreis' => $produkt['endpreis']
@@ -113,7 +113,8 @@ foreach( sql_basar( [ 'lieferanty' => true, 'inventur' => $nur_inventur ] ) as $
   , 'ean' => $ean
   ];
   if( $nur_inventur ) {
-    $produkt_daten['inventur_menge'] = $produkt['inventur_menge'];
+    $produkt_daten['inventur_menge'] = is_null( $produkt['inventur_menge'] ) ? null
+      : verteilmenge2string( $produkt['inventur_menge'] * $verteilmult ) / $verteilmult;
     $produkt_daten['inventur_zeitpunkt'] = $produkt['inventur_zeitpunkt'];
     $produkt_daten['inventur_gruppen_id'] = $produkt['inventur_gruppen_id'];
   }
@@ -811,7 +812,7 @@ function pickDelivery( id, index ) {
 function openCheckRemaining() {
   let verteilmult = currentProduct.verteilmult;
   $('check-remaining-produkt_name').textContent = currentProduct.produkt_name;
-  dom_restmenge.value = currentProduct.basarmenge * verteilmult;
+  dom_restmenge.value = mult_view( currentProduct.basarmenge * verteilmult );
   dom_restmenge.min = 0;
   dom_restmenge.step = verteilmult;
   $('check-remaining-verteileinheit').textContent = currentProduct.verteileinheit;
@@ -1066,7 +1067,7 @@ function onDomReady() {
   $('button_plus').observe('click', () => {
     dom_kaufmenge.value = parseFloat(dom_kaufmenge.value) + currentProduct.verteilmult;
     if (dom_kaufmenge.value > currentProduct.basarmenge * currentProduct.verteilmult)
-      dom_kaufmenge.value = currentProduct.basarmenge * currentProduct.verteilmult;
+      dom_kaufmenge.value = mult_view( currentProduct.basarmenge * currentProduct.verteilmult );
     dom_kaufmenge.fire('kaufmenge:change');
   });
 

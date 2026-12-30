@@ -18,7 +18,11 @@
 //
 // Enter speichert das Produkt, merkt es als geprueft und springt zum naechsten. Unter jedem Produkt steht, was von der
 // Liefermenge uebrig ist oder fehlt, mit Knoepfen fuer die ueblichen Wege, eine Wiegedifferenz auszugleichen.
-// Welche Produkte geprueft sind, merkt sich nur dieser Browser.
+// Ist etwas auf dem Zettel unklar, haelt Taste U die Frage fest, und es geht mit dem naechsten Produkt weiter.
+// Der Stand je Produkt (offen, geprueft, unklar) liegt auf dem Server. Jede Antwort bringt auch mit, was andere inzwischen
+// geprueft haben.
+
+var VERTEILSTAND = { offen: 0, geprueft: 1, unklar: 2 }; // wie in code/zuordnen.php
 
 // Eingabe deuten. Bei Produkten in g oder ml ist eine kleine Zahl mit Komma meist vom Zettel in kg abgeschrieben (1,97 -> 1970).
 // erwartet: bisher eingetragene Menge, 0 oder undefined falls unbekannt
@@ -47,9 +51,27 @@ function verteilzahl( x ) {
   return String( Math.round( x * faktor ) / faktor + 0 );
 }
 
-// Jede Menge wird auf 1/1000 V-Einheit gerundet gespeichert. So viel kann die Summe allein dadurch abweichen:
+// So viel kann die Summe allein durch Runden abweichen: Aeltere Liefermengen sind auf 1/1000 V-Einheit gerundet gespeichert, die
+// Mengen der Gruppen werden gerundet angezeigt (verteilmenge2string() in code/zuordnen.php). Bruchteile von g und ml zaehlen nicht.
 function verteilrest_toleranz( verteilmult, anzahl ) {
-  return verteilmult / 1000 * Math.max( 1, anzahl ) / 2 + 0.0005;
+  if( verteilmult < 10 )
+    return verteilmult / 2000 + ( anzahl + 1 ) * 0.0005;
+  return Math.max( 0.55, verteilmult / 2000 + anzahl * 0.05 );
+}
+
+// Vorschlag fuer die Notiz zu einem unklaren Produkt. zeile: Beschriftung der Zeile, in der die Taste gedrueckt wurde
+function verteilnotiz_vorschlag( notiz, zeile ) {
+  zeile = zeile.trim().replace( /:$/, '' );
+  if( ! zeile || notiz.indexOf( zeile + ':' ) >= 0 )
+    return notiz;
+  return ( notiz ? notiz + '; ' : '' ) + zeile + ': ';
+}
+
+// Text der offenen Fragen fuer das Verteilteam
+function verteilfragen_text( bestellung, produkte ) {
+  return [ 'Offene Fragen zur Verteilung „' + bestellung + '“:' ].concat( produkte.map( function( p ) {
+    return '- ' + p.name + ( p.stand.notiz ? ': ' + p.stand.notiz : '' );
+  } ) ).join( '\n' );
 }
 
 // Wie viel vom Rest hat der Basar selbst bestellt? Das ist kein Ueberschuss und wird nicht verteilt oder weggeworfen.
@@ -84,7 +106,6 @@ function verteilbasar_text( ziel, basar, liefermenge, einheit ) {
 
 var verteilliste = {
   produkte: [],
-  geprueft: {},
   erwartet: {},
   kette: Promise.resolve(),
   laufend: 0,
@@ -94,10 +115,8 @@ var verteilliste = {
     var self = this;
     this.url = einstellungen.url;
     this.bestell_id = einstellungen.bestell_id;
-    this.speicher = 'verteilliste_geprueft_' + this.bestell_id;
-    try {
-      this.geprueft = JSON.parse( localStorage.getItem( this.speicher ) ) || {};
-    } catch( e ) { }
+    this.bestellung = einstellungen.bestellung;
+    this.staende = einstellungen.staende;
 
     // capture: vor den Handlern der Felder, damit diese schon mit der gedeuteten Zahl rechnen
     document.addEventListener( 'change', function( ev ) {
@@ -146,6 +165,11 @@ var verteilliste = {
     p.rechner = window[ 'magicCalculator_' + p.schluessel ];
     p.form = document.getElementById( 'form_' + p.form_id );
     p.kopf = document.getElementById( 'produkt_' + p.schluessel );
+    p.wartet = 0; // noch nicht beantwortete Speicherungen
+    p.server = this.staende[ p.id ] || { stand: VERTEILSTAND.offen, notiz: '' };
+    p.stand = p.server;
+    p.info = document.createElement( 'div' );
+    p.kopf.firstElementChild.appendChild( p.info );
     this.produkte.push( p );
 
     this.felder( p ).forEach( function( feld ) {
@@ -214,7 +238,7 @@ var verteilliste = {
     this.deuten( p, feld );
     // nach Enter meldet der Browser die schon gespeicherte Eingabe noch einmal, wenn das Feld den Fokus verliert
     if( feld.value !== feld.geprueft )
-      this.merken( p, false );
+      this.wieder_offen( p );
   },
 
   deuten: function( p, feld ) {
@@ -245,7 +269,8 @@ var verteilliste = {
   taste: function( p, ev ) {
     if( ev.ctrlKey || ev.altKey || ev.metaKey )
       return false;
-    var knopf = { g: p.glatt_knopf, '/': p.glatt_knopf, m: p.muell_knopf, '*': p.muell_knopf, escape: p.verwerfen_knopf }[ ev.key.toLowerCase() ];
+    var knopf = { g: p.glatt_knopf, '/': p.glatt_knopf, m: p.muell_knopf, '*': p.muell_knopf, escape: p.verwerfen_knopf,
+      u: p.unklar_knopf, '+': p.unklar_knopf }[ ev.key.toLowerCase() ];
     if( ! knopf )
       return false;
     ev.preventDefault();
@@ -260,6 +285,8 @@ var verteilliste = {
     }
     if( knopf === p.verwerfen_knopf && ev.target === p.basar_feld )
       this.basar_verwerfen( p ); // auch wenn die Eingabe noch nicht uebernommen ist
+    else if( knopf === p.unklar_knopf )
+      this.unklar_fragen( p, /^(basar)?menge_/.test( ev.target.name || '' ) ? ev.target.closest( 'tr' ).cells[0].textContent : '' );
     else if( knopf.style.display !== 'none' )
       knopf.click();
     return true;
@@ -348,7 +375,7 @@ var verteilliste = {
       this.zeigen( p );
     }
     if( this.basar_offen( p ) )
-      this.merken( p, false );
+      this.wieder_offen( p );
   },
 
   basar_verwerfen: function( p ) {
@@ -369,7 +396,7 @@ var verteilliste = {
     p.basar_feld.focus();
     p.basar_feld.select();
     p.meldung.className = 'warn';
-    p.meldung.textContent = 'Noch nicht gespeichert: Bitte erst die Abweichung beim Basar ausgleichen (G, M oder Esc).';
+    p.meldung.textContent = 'Noch nicht gespeichert: Bitte erst die Abweichung beim Basar ausgleichen (G, M oder Esc) oder als unklar merken (U).';
   },
 
   kontrolle_bauen: function( p ) {
@@ -394,9 +421,79 @@ var verteilliste = {
       self.basar_verwerfen( p );
     } );
     p.fertig_knopf = knopf( 'Geprüft (Enter)', 'Produkt speichern und weiter zum nächsten', function() { self.fertig( p ); } );
+    p.unklar_knopf = knopf( 'Unklar (U)', 'Frage notieren und weiter zum nächsten Produkt. Taste U oder +', function() {
+      self.unklar_fragen( p, '' );
+    } );
     zelle.addEventListener( 'keydown', function( ev ) { self.taste( p, ev ); } );
+    this.notiz_bauen( p, zelle );
     p.meldung = document.createElement( 'div' );
     zelle.appendChild( p.meldung );
+  },
+
+  notiz_bauen: function( p, zelle ) {
+    var self = this;
+    var bereich = document.createElement( 'div' );
+    var feld = document.createElement( 'input' );
+    var knopf = function( text, aktion ) {
+      var k = document.createElement( 'button' );
+      k.type = 'button';
+      k.textContent = text;
+      k.addEventListener( 'click', aktion );
+      bereich.appendChild( k );
+    };
+    p.notiz_bereich = bereich;
+    p.notiz_feld = feld; // ohne Namen, wird nicht mit dem Formular abgeschickt
+    bereich.className = 'verteil_notiz';
+    bereich.style.display = 'none';
+    bereich.appendChild( document.createTextNode( 'Was ist unklar? ' ) );
+    feld.type = 'text';
+    feld.size = 60;
+    feld.maxLength = 300;
+    bereich.appendChild( feld );
+    var merken = function() {
+      self.unklar_merken( p );
+    };
+    var abbrechen = function() {
+      bereich.style.display = 'none';
+      self.springen( p );
+    };
+    knopf( 'Merken und weiter (Enter)', merken );
+    knopf( 'Abbrechen (Esc)', abbrechen );
+    bereich.addEventListener( 'keydown', function( ev ) {
+      ev.stopPropagation(); // hier sind G, M und U normale Buchstaben
+      if( ev.target !== feld && ev.key !== 'Escape' )
+        return;
+      if( ev.key === 'Enter' || ev.key === 'Escape' ) {
+        ev.preventDefault();
+        if( ! ev.repeat )
+          ( ev.key === 'Enter' ? merken : abbrechen )();
+      }
+    } );
+    zelle.appendChild( bereich );
+  },
+
+  // zeile: Beschriftung der Zeile, um die es wohl geht
+  unklar_fragen: function( p, zeile ) {
+    if( p.notiz_bereich.style.display === 'none' ) {
+      var notiz = p.stand.notiz;
+      if( this.basar_offen( p ) && ! isNaN( p.basar_ziel ) ) // wird nicht gespeichert, also wenigstens notieren
+        notiz += ( notiz ? '; ' : '' ) + verteilbasar_text( p.basar_ziel, p.basar_rechnerisch, p.rechner.mTotal, p.einheit );
+      else
+        notiz = verteilnotiz_vorschlag( notiz, zeile );
+      p.notiz_feld.value = notiz;
+      p.notiz_bereich.style.display = '';
+    }
+    p.notiz_feld.focus();
+    p.notiz_feld.setSelectionRange( p.notiz_feld.value.length, p.notiz_feld.value.length );
+  },
+
+  unklar_merken: function( p ) {
+    var ziel = p.basar_ziel;
+    p.basar_ziel = null;
+    if( this.fertig( p, VERTEILSTAND.unklar, p.notiz_feld.value.trim().replace( /:$/, '' ) ) )
+      return;
+    p.basar_ziel = ziel;
+    this.zeigen( p );
   },
 
   // Prototype ersetzt Array.reduce()
@@ -457,49 +554,105 @@ var verteilliste = {
   auf_muell: function( p ) {
     var feld = document.getElementById( 'menge_' + p.schluessel + '_' + p.muell_id );
     var r = p.rechner;
-    var menge = Math.round( ( r.storedValue( parseFloat( feld.value ) ) + p.rest ) * 1000 ) / 1000;
-    // ganze Zahl, wenn sie genauso gespeichert wird:
-    if( r.storedValue( Math.round( menge ) ) === r.storedValue( menge ) )
+    var menge = Math.round( ( parseFloat( feld.value ) + p.rest ) * 1000 ) / 1000;
+    if( r.mDistMult >= 10 ) // keine Bruchteile von g und ml
       menge = Math.round( menge );
     feld.value = String( menge );
     feld.dispatchEvent( new Event( 'change', { bubbles: true } ) );
     p.fertig_knopf.focus();
   },
 
-  merken: function( p, geprueft ) {
-    if( geprueft )
-      this.geprueft[ p.id ] = 1;
-    else
-      delete this.geprueft[ p.id ];
-    try {
-      localStorage.setItem( this.speicher, JSON.stringify( this.geprueft ) );
-    } catch( e ) { }
+  // nach einer Aenderung ist ein gepruefter Stand hinfaellig; auf dem Server bleibt er, bis die Aenderung gespeichert ist
+  wieder_offen: function( p ) {
+    if( p.stand.stand === VERTEILSTAND.geprueft )
+      this.stand_setzen( p, VERTEILSTAND.offen );
+  },
+
+  stand_setzen: function( p, stand, notiz ) {
+    p.stand = { stand: stand, notiz: notiz === undefined ? p.stand.notiz : notiz };
     this.stand_zeigen();
+  },
+
+  // Antwort des Servers nach dem Speichern von "gespeichert": bringt auch mit, was andere inzwischen gemacht haben
+  staende_uebernehmen: function( staende, gespeichert ) {
+    var self = this;
+    this.produkte.forEach( function( p ) {
+      if( p.wartet )
+        return; // hier schon weiter als die Antwort
+      var neu = staende[ p.id ] || { stand: VERTEILSTAND.offen, notiz: '' };
+      var gleich = JSON.stringify( neu ) === JSON.stringify( p.server );
+      p.server = neu;
+      if( p === gespeichert )
+        p.fremd = false;
+      else if( gleich )
+        return;
+      else
+        p.fremd = true;
+      p.stand = neu;
+      if( neu.stand === VERTEILSTAND.geprueft && self.ungespeichert( p ) )
+        p.stand = { stand: VERTEILSTAND.offen, notiz: neu.notiz };
+    } );
+    this.stand_zeigen();
+  },
+
+  ungespeichert: function( p ) {
+    return this.basar_offen( p ) || this.felder( p ).filter( function( feld ) { return feld.value !== feld.defaultValue; } ).length > 0;
+  },
+
+  offene: function() {
+    return this.produkte.filter( function( p ) { return p.stand.stand === VERTEILSTAND.offen; } );
+  },
+
+  unklare: function() {
+    return this.produkte.filter( function( p ) { return p.stand.stand === VERTEILSTAND.unklar; } );
+  },
+
+  info_zeigen: function( p ) {
+    var s = p.stand;
+    p.kopf.classList.toggle( 'verteil_geprueft', s.stand === VERTEILSTAND.geprueft );
+    p.kopf.classList.toggle( 'verteil_unklar', s.stand === VERTEILSTAND.unklar );
+    var text = s.stand === VERTEILSTAND.unklar ? 'Unklar' + ( s.notiz ? ': ' + s.notiz : '' )
+      : ( s.stand === VERTEILSTAND.geprueft ? 'Geprüft' : '' ) + ( s.notiz ? ( s.stand ? '. ' : '' ) + 'Notiz: ' + s.notiz : '' );
+    if( s.wer && s.stand !== VERTEILSTAND.offen )
+      text += ' (' + s.wer + ', ' + s.zeit + ')';
+    if( p.fremd )
+      text += ' Inzwischen von jemand anderem bearbeitet, aktuelle Mengen erst nach dem Neuladen der Seite.';
+    p.info.textContent = text;
+  },
+
+  link: function( text, klasse, aktion ) {
+    var link = document.createElement( 'a' );
+    link.href = '#';
+    link.className = klasse;
+    link.textContent = text;
+    link.addEventListener( 'click', function( ev ) { ev.preventDefault(); aktion(); } );
+    return link;
   },
 
   stand_zeigen: function() {
     var self = this;
-    var offen = this.produkte.filter( function( p ) { return ! self.geprueft[ p.id ]; } );
-    this.produkte.forEach( function( p ) { p.kopf.classList.toggle( 'verteil_geprueft', !! self.geprueft[ p.id ] ); } );
+    var offen = this.offene();
+    var unklar = this.unklare();
+    this.produkte.forEach( this.info_zeigen, this );
     var stand = document.getElementById( 'verteil_stand' );
-    stand.textContent = ( this.produkte.length - offen.length ) + ' von ' + this.produkte.length + ' Produkten geprüft. ';
-    if( offen.length ) {
-      var link = document.createElement( 'a' );
-      link.href = '#';
-      link.className = 'href';
-      link.textContent = 'Zum nächsten offenen';
-      link.addEventListener( 'click', function( ev ) { ev.preventDefault(); self.springen( offen[0] ); } );
-      stand.appendChild( link );
+    stand.textContent = '';
+    if( this.fragen_offen && unklar.length )
+      stand.appendChild( this.fragen_bauen( unklar ) );
+    stand.appendChild( document.createTextNode( ( this.produkte.length - offen.length - unklar.length ) + ' von ' + this.produkte.length
+      + ' Produkten geprüft' + ( unklar.length ? ', ' + unklar.length + ' unklar. ' : '. ' ) ) );
+    if( offen.length )
+      stand.appendChild( this.link( 'Zum nächsten offenen', 'href', function() { self.springen( offen[0] ); } ) );
+    if( unklar.length ) {
+      stand.appendChild( document.createTextNode( ' ' ) );
+      stand.appendChild( this.link( this.fragen_offen ? 'Offene Fragen ausblenden' : 'Offene Fragen zeigen', 'href', function() {
+        self.fragen_offen = ! self.fragen_offen;
+        self.stand_zeigen();
+      } ) );
     }
     this.produkte.forEach( function( p ) {
       if( ! p.problem )
         return;
-      var link = document.createElement( 'a' );
-      link.href = '#';
-      link.className = 'warn';
-      link.textContent = p.name + ': nicht alles gespeichert';
-      link.addEventListener( 'click', function( ev ) { ev.preventDefault(); self.springen( p ); } );
-      stand.appendChild( link );
+      stand.appendChild( self.link( p.name + ': nicht alles gespeichert', 'warn', function() { self.springen( p ); } ) );
     } );
     if( this.gestoert ) {
       var warnung = document.createElement( 'div' );
@@ -509,6 +662,35 @@ var verteilliste = {
     }
   },
 
+  // Liste der unklaren Produkte, zum Anspringen und zum Kopieren fuer das Verteilteam
+  fragen_bauen: function( unklar ) {
+    var self = this;
+    var liste = document.createElement( 'div' );
+    liste.className = 'verteil_fragen';
+    unklar.forEach( function( p ) {
+      var zeile = document.createElement( 'div' );
+      zeile.appendChild( self.link( p.name, 'href', function() { self.springen( p ); } ) );
+      zeile.appendChild( document.createTextNode( p.stand.notiz ? ': ' + p.stand.notiz : '' ) );
+      liste.appendChild( zeile );
+    } );
+    var knopf = document.createElement( 'button' );
+    knopf.type = 'button';
+    knopf.textContent = 'Als Text kopieren';
+    knopf.addEventListener( 'click', function() {
+      // navigator.clipboard gibt es nur mit https
+      var feld = document.createElement( 'textarea' );
+      feld.value = verteilfragen_text( self.bestellung, unklar );
+      liste.appendChild( feld );
+      feld.select();
+      var kopiert = document.execCommand( 'copy' );
+      if( kopiert )
+        liste.removeChild( feld );
+      knopf.textContent = kopiert ? 'Kopiert' : 'Bitte mit Strg+C kopieren';
+    } );
+    liste.appendChild( knopf );
+    return liste;
+  },
+
   springen: function( p ) {
     var felder = this.felder( p ).filter( function( feld ) { return /^menge_/.test( feld.name ) && feld.tabIndex >= 0; } );
     p.kopf.scrollIntoView( { block: 'start' } ); // Abstand nach oben: scroll-margin in css/foodsoft.css
@@ -516,42 +698,49 @@ var verteilliste = {
     felder[0].select();
   },
 
-  fertig: function( p ) {
+  // Produkt speichern und weiter zum naechsten offenen; stand: geprueft, wenn nicht angegeben
+  // liefert false, wenn vorher noch etwas zu korrigieren ist
+  fertig: function( p, stand, notiz ) {
     var self = this;
+    stand = stand || VERTEILSTAND.geprueft;
     var unlesbar = this.felder( p ).filter( function( feld ) { return ! self.deuten( p, feld ); } );
     p.rechner.handleChangedDistribution();
     if( unlesbar.length ) {
       unlesbar[0].focus();
       unlesbar[0].select();
-      return;
+      return false;
     }
     if( this.basar_offen( p ) ) {
       this.basar_nachfragen( p );
-      return;
+      return false;
     }
     if( this.gestoert )
-      return;
+      return false;
+    p.notiz_bereich.style.display = 'none';
     p.meldung.textContent = '';
     p.meldung.className = '';
     p.problem = false;
     this.felder( p ).forEach( function( feld ) { feld.geprueft = feld.value; } );
-    this.merken( p, true );
+    this.stand_setzen( p, stand, notiz );
+    p.wartet++;
     this.laufend++;
-    this.kette = this.kette.then( function() { return self.speichern( p ); } ).then( function() { self.laufend--; } );
+    this.kette = this.kette.then( function() { return self.speichern( p, stand, notiz ); } ).then( function() { self.laufend--; } );
 
     var start = this.produkte.indexOf( p );
     var reihe = this.produkte.slice( start + 1 ).concat( this.produkte.slice( 0, start ) );
-    var naechstes = reihe.filter( function( q ) { return ! self.geprueft[ q.id ]; } )[0];
+    var naechstes = reihe.filter( function( q ) { return q.stand.stand === VERTEILSTAND.offen; } )[0];
     if( naechstes )
       this.springen( naechstes );
     else
       p.fertig_knopf.focus();
+    return true;
   },
 
-  speichern: function( p ) {
+  speichern: function( p, neuer_stand, notiz ) {
     var self = this;
+    p.wartet--;
     if( this.gestoert ) {
-      this.merken( p, false );
+      this.stand_setzen( p, VERTEILSTAND.offen );
       return;
     }
     var gesendet = {};
@@ -559,18 +748,20 @@ var verteilliste = {
       if( feld.value !== feld.defaultValue )
         gesendet[ feld.name ] = feld.value;
     } );
-    if( ! Object.keys( gesendet ).length )
-      return;
-
     var ausgang = p.form.elements[ 'ausgangswerte_' + p.schluessel ];
     var neue = p.form.elements[ 'neue_gruppen_' + p.schluessel ];
     var daten = new URLSearchParams();
     daten.append( 'action', 'produkt_speichern' );
     daten.append( 'nur_produkt_id', p.id );
     daten.append( 'itan', p.form.elements.itan.value );
-    daten.append( ausgang.name, ausgang.value );
-    if( neue && neue.value )
-      daten.append( neue.name, neue.value );
+    daten.append( 'verteilstand', neuer_stand );
+    if( notiz !== undefined )
+      daten.append( 'verteilstand_notiz', notiz );
+    if( Object.keys( gesendet ).length ) {
+      daten.append( ausgang.name, ausgang.value );
+      if( neue && neue.value )
+        daten.append( neue.name, neue.value );
+    }
     Object.keys( gesendet ).forEach( function( name ) { daten.append( name, gesendet[ name ] ); } );
 
     return fetch( this.url, { method: 'POST', body: daten, credentials: 'same-origin' } ).then( function( antwort ) {
@@ -580,13 +771,13 @@ var verteilliste = {
         throw new Error( 'keine neue iTAN' );
       p.form.elements.itan.value = json.next_itan;
       if( ! json.success ) {
-        self.merken( p, false );
+        self.stand_setzen( p, VERTEILSTAND.offen );
         self.melden( p, [ 'Nicht gespeichert: ' + ( json.comment || json.reason ) ] );
         return;
       }
       self.gespeichert( p, json.werte, gesendet );
+      self.staende_uebernehmen( json.staende, p );
       if( json.konflikte.length ) {
-        self.merken( p, false );
         self.melden( p, [ 'Nicht gespeichert, weil jemand anderes die Menge inzwischen geändert hat. Bitte prüfen:' ]
           .concat( json.konflikte ) );
       }
@@ -594,7 +785,7 @@ var verteilliste = {
       // Ob gespeichert wurde, ist unklar, und die iTAN ist womoeglich verbraucht: nicht noch einmal senden.
       self.gestoert = 'Speichern von „' + p.name + '“ fehlgeschlagen. Bitte die Seite neu laden (falls nötig neu anmelden) und '
         + 'dieses Produkt prüfen. Bis dahin wird nichts mehr gespeichert.';
-      self.merken( p, false );
+      self.stand_setzen( p, VERTEILSTAND.offen );
     } );
   },
 

@@ -331,6 +331,20 @@ if( $lieferant['anzahl_pfandverpackungen'] > 0 ) {
       if( $teil_abrechnung ) {
         open_td( 'italic small', "colspan='5'", 'Abschluss bitte in Gesamtabrechnung durchfuehren' );
       } else {
+        foreach( $bestell_id_set as $b_id ) {
+          if( ! ( $unklar = sql_verteilstaende( $b_id, VERTEILSTAND_UNKLAR ) ) )
+            continue;
+          open_td( 'warn', "colspan='5'" );
+            echo 'Vor dem Abschluss zu klären in der '
+              . fc_link( 'verteilliste', "bestell_id=$b_id,text=Verteilliste,class=href" );
+            if( $bestell_id_count > 1 )
+              echo ' ' . sql_bestellung( $b_id )['name'];
+            echo ':<ul>';
+            foreach( $unklar as $u )
+              echo "<li>{$u['produkt_name']}" . ( $u['notiz'] !== '' ? ": {$u['notiz']}" : '' ) . '</li>';
+            echo '</ul>';
+          open_tr();
+        }
         if( hat_dienst(4) ) {
           if( abs( $warenwert_basar_brutto ) < 0.05 ) {
             open_td( 'medskip right', "colspan='4' style='border-right:none;'"
