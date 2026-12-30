@@ -96,9 +96,12 @@ if( $action == 'nummer_zurueck' || $action == 'nummer_setzen' ) {
   action_ausgeborgte_produkte( $action, $lieferanten_id );
 }
 
+// fremde Bestellnummern gehen nur die Dienste etwas an
 $ausgeborgt = array();
-foreach( sql_ausgeborgte_produkte( array( 'lieferanten_id' => $lieferanten_id ) ) as $p )
-  $ausgeborgt[ $p['produkt_id'] ] = $p;
+if( ! hat_dienst(0) ) {
+  foreach( sql_ausgeborgte_produkte( array( 'lieferanten_id' => $lieferanten_id ) ) as $p )
+    $ausgeborgt[ $p['produkt_id'] ] = $p;
+}
 if( $ausgeborgt ) {
   ausgeborgte_produkte_view( $ausgeborgt, $lieferanten_id, $editable );
   bigskip();

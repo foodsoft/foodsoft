@@ -35,7 +35,7 @@ function wert( $sql ) {
 }
 
 function http( $url, $post = null ) {
-  static $curl = null;
+  global $curl;
   $curl ??= curl_init();
   curl_setopt_array( $curl, [ CURLOPT_URL => $url, CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEFILE => ''
   , CURLOPT_USERAGENT => 'Mozilla/5.0 (Test)' ] );
@@ -78,5 +78,12 @@ function gleich( $was, $ist, $soll ) {
   pruefe( "$was: $ist" . ( $ist == $soll ? '' : " statt $soll" ), abs( $ist - $soll ) < 0.0001 );
 }
 
-$login = formular( http( URL ), 'passwort' );
-http( URL, [ 'login' => 'login', 'login_gruppen_id' => 1, 'passwort' => 'test', 'dienst' => 4, 'coopie_name' => 'Test' ] + $login );
+// neue Sitzung, 0 = ohne Dienst
+function anmelden( $dienst ) {
+  global $curl;
+  $curl = null;
+  $login = formular( http( URL ), 'passwort' );
+  http( URL, [ 'login' => 'login', 'login_gruppen_id' => 1, 'passwort' => 'test', 'dienst' => $dienst, 'coopie_name' => 'Test' ] + $login );
+}
+
+anmelden( 4 );

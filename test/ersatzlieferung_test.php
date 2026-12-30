@@ -226,6 +226,14 @@ geborgt( '2026-02-02' );
 $html = http( PRODUKTE );
 pruefe( 'wird angezeigt', str_contains( $html, 'wieder 5003 bestellen' ) && str_contains( $html, 'wird als 5999 statt 5003 bestellt' ) );
 pruefe( 'nicht im Katalog: Nummer setzen und Suche', str_contains( $html, '5999 als Artikelnummer setzen' ) && str_contains( $html, 'im Katalog suchen...' ) );
+foreach( [ 0 => 'ohne Dienst nicht zu sehen', 1 => 'Dienst 1 sieht es, aber ohne Knöpfe' ] as $dienst => $was ) {
+  anmelden( $dienst );
+  $html = http( PRODUKTE );
+  pruefe( $was, str_contains( $html, 'Käse' ) && ! str_contains( $html, 'wieder 5003 bestellen' )
+    && str_contains( $html, 'Unter fremder Nummer bestellt' ) == ( $dienst > 0 )
+    && str_contains( $html, 'wird als 5999 statt 5003 bestellt' ) == ( $dienst > 0 ) );
+}
+anmelden( 4 );
 nummer( 'nummer_zurueck' );
 text_gleich( 'zurück ab heute, ohne Katalog zum alten Preis', aktueller(), "5003 19 $heute 00:00:00" );
 geborgt( "$heute 23:59:00" );
