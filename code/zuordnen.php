@@ -3079,26 +3079,33 @@ define( 'VERTEILSTAND_GEPRUEFT', 1 );
 define( 'VERTEILSTAND_UNKLAR', 2 );
 
 // $notiz: null laesst die vorhandene unveraendert
+// $basarmenge: bei unklaren Produkten die Menge im Basar laut Zettel (vor Basarkaeufen, in V-Einheiten), falls sie von der
+//   rechnerischen abweicht. Dient nur der Klaerung, der Basarbestand wird weiter berechnet.
 //
-function sql_change_verteilstand( $bestell_id, $produkt_id, $stand, $notiz = null ) {
-  global $mysqljetzt, $dienstkontrollblatt_id;
+function sql_change_verteilstand( $bestell_id, $produkt_id, $stand, $notiz = null, $basarmenge = null ) {
+  global $mysqljetzt, $dienstkontrollblatt_id, $db_handle;
   need( sql_bestellung_status( $bestell_id ) < STATUS_ABGERECHNET, "Aenderung nicht mehr moeglich: Bestellung ist abgerechnet!" );
   $werte = array(
-    'verteilstand' => $stand
+    'verteilstand' => (int) $stand
+  , 'verteilstand_basarmenge' => ( $basarmenge === null ? 'NULL' : (float) $basarmenge )
   , 'verteilstand_dienstkontrollblatt_id' => (int) $dienstkontrollblatt_id
-  , 'verteilstand_zeit' => $mysqljetzt
+  , 'verteilstand_zeit' => "'$mysqljetzt'"
   );
   if( $notiz !== null )
-    $werte['verteilstand_notiz'] = $notiz;
-  return sql_update( 'bestellvorschlaege', array( 'produkt_id' => $produkt_id, 'gesamtbestellung_id' => $bestell_id ), $werte );
+    $werte['verteilstand_notiz'] = "'" . mysqli_real_escape_string( $db_handle, $notiz ) . "'";
+  // selbst maskiert, weil sql_update() kein NULL kennt
+  return sql_update( 'bestellvorschlaege', array( 'produkt_id' => (int) $produkt_id, 'gesamtbestellung_id' => (int) $bestell_id ), $werte, false );
 }
 
 // $stand: nur Produkte mit diesem Stand, sonst alle
+// 'basarmenge' (oder null) ist umgerechnet in 'einheit'
 //
 function sql_verteilstaende( $bestell_id, $stand = false ) {
-  return mysql2array( doSql( "
+  $staende = mysql2array( doSql( "
     SELECT bestellvorschlaege.produkt_id
          , produkte.name AS produkt_name
+         , bestellvorschlaege.verteilstand_basarmenge AS basarmenge
+         , produktpreise.verteileinheit
          , bestellvorschlaege.verteilstand AS stand
          , bestellvorschlaege.verteilstand_notiz AS notiz
          , DATE_FORMAT( bestellvorschlaege.verteilstand_zeit, '%d.%m. %H:%i' ) AS zeit
@@ -3106,11 +3113,19 @@ function sql_verteilstaende( $bestell_id, $stand = false ) {
       FROM bestellvorschlaege
       JOIN produkte ON produkte.id = bestellvorschlaege.produkt_id
       JOIN produktgruppen ON produktgruppen.id = produkte.produktgruppen_id
+      JOIN produktpreise ON produktpreise.id = bestellvorschlaege.produktpreise_id
       LEFT JOIN dienstkontrollblatt ON dienstkontrollblatt.id = bestellvorschlaege.verteilstand_dienstkontrollblatt_id
      WHERE bestellvorschlaege.gesamtbestellung_id = $bestell_id
        " . ( $stand === false ? '' : "AND bestellvorschlaege.verteilstand = $stand" ) . "
      ORDER BY produktgruppen.name, produkte.name
   " ) );
+  foreach( $staende as $key => $s ) {
+    if( $s['basarmenge'] === null )
+      continue;
+    list( $mult, $staende[$key]['einheit'] ) = kanonische_einheit( $s['verteileinheit'] );
+    $staende[$key]['basarmenge'] = verteilmenge2string( $s['basarmenge'] * $mult );
+  }
+  return $staende;
 }
 
 function sql_basar2group( $gruppen_id, $produkt_id, $bestell_id, $menge ) {
@@ -5958,6 +5973,7 @@ function patch_database_48() {
             MODIFY COLUMN `liefermenge` decimal(13,6) not null default 0
           , ADD COLUMN `verteilstand` tinyint(1) not null default 0
           , ADD COLUMN `verteilstand_notiz` varchar(2000) not null default ''
+          , ADD COLUMN `verteilstand_basarmenge` decimal(13,6) null default null
           , ADD COLUMN `verteilstand_dienstkontrollblatt_id` int(11) not null default 0
           , ADD COLUMN `verteilstand_zeit` datetime null default null" );
 }

@@ -72,6 +72,6 @@ gleich('zweite Frage', vorschlag('2 Gruppe 2: 3 oder 9?', '3 Gruppe 3'), '2 Grup
 gleich('Gruppe 1 ist nicht Gruppe 11', vorschlag('11 Süd: 3 oder 9?', '1 Süd'), '11 Süd: 3 oder 9?; 1 Süd: ');
 gleich('Strichpunkt am Ende', vorschlag('allgemein; ', '1 Süd'), 'allgemein; 1 Süd: ');
 gleich('Zeile schon genannt', vorschlag('2 Gruppe 2: 3 oder 9?', '2 Gruppe 2'), '2 Gruppe 2: 3 oder 9?');
-gleich('Fragen als Text', fragen('Testhof', [{ name: 'Möhren', stand: { notiz: '3 oder 9?' } }, { name: 'Kohl', stand: { notiz: '' } }]),
+gleich('Fragen als Text', fragen('Testhof', [{ name: 'Möhren', frage: '3 oder 9?' }, { name: 'Kohl', frage: '' }]),
   'Offene Fragen zur Verteilung „Testhof“:\n- Möhren: 3 oder 9?\n- Kohl');
 process.exit(fehler ? 1 : 0);

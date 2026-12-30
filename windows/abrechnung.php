@@ -341,7 +341,8 @@ if( $lieferant['anzahl_pfandverpackungen'] > 0 ) {
               echo ' ' . sql_bestellung( $b_id )['name'];
             echo ':<ul>';
             foreach( $unklar as $u )
-              echo "<li>{$u['produkt_name']}" . ( $u['notiz'] !== '' ? ": {$u['notiz']}" : '' ) . '</li>';
+              echo "<li>{$u['produkt_name']}" . ( $u['notiz'] !== '' ? ": {$u['notiz']}" : '' )
+                . ( $u['basarmenge'] !== null ? " (Basar laut Zettel: {$u['basarmenge']} {$u['einheit']})" : '' ) . '</li>';
             echo '</ul>';
           open_tr();
         }
