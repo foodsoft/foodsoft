@@ -600,7 +600,7 @@ var Rechnungsabgleich = (function() {
         nummern = liste;
       const sichtbar = nummern.length > 0 && ! versteckt;
       element.className = sichtbar ? 'sichtbar' : '';
-      document.documentElement.classList.toggle( 'mit_beleg', sichtbar );  // haelt in schmalen Fenstern unten Platz frei
+      document.documentElement.classList.toggle( 'mit_beleg', sichtbar );  // teilt das Fenster auf
       if( ! sichtbar ) {
         element.textContent = '';
         gezeigt = null;
