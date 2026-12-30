@@ -580,8 +580,10 @@ var Rechnungsabgleich = (function() {
         adresse = URL.createObjectURL( new Blob( [ bytes ], { type: 'application/pdf' } ) );
         const f = b.appendChild( knoten( 'iframe' ) );
         f.title = 'Rechnung ' + nr;
-        // ohne Seitenleiste, die sonst die Rechnung verdeckt, und in Spaltenbreite (Firefox: pagemode, zoom; Chrome: navpanes, view)
-        f.src = adresse + '#pagemode=none&navpanes=0&zoom=page-width&view=FitH';
+        // ohne Seitenleiste, die sonst die Rechnung verdeckt (Firefox: pagemode, Chrome: navpanes). Neben dem Vergleich in
+        // Spaltenbreite, darunter (Grenze wie in windows/rechnungsabgleich.php) in 100 %, sonst passt nur der Briefkopf hin
+        f.src = adresse + '#pagemode=none&navpanes=0&'
+                + ( matchMedia( '(min-width:1500px)' ).matches ? 'zoom=page-width&view=FitH' : 'zoom=100' );
       } else {
         try {
           ERechnung.anzeigen( ERechnung.pufferLesen( bytes.buffer ), b, datei.name, true );
@@ -952,7 +954,7 @@ var Rechnungsabgleich = (function() {
         merken();
         zeigen();
       } ) );
-      kopf.appendChild( haken( 'Rechnung daneben zeigen', ! beleg.versteckt(), an => beleg.verstecken( ! an ) ) ).style.marginLeft = '1em';
+      kopf.appendChild( haken( 'Rechnung anzeigen', ! beleg.versteckt(), an => beleg.verstecken( ! an ) ) ).style.marginLeft = '1em';
 
       nummern.forEach( function( nr ) {
         if( rechnungen[nr].hinweise.length )

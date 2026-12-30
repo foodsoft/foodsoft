@@ -128,7 +128,7 @@ if( $action == 'uebernehmen' ) {
     #abgleich_beleg.sichtbar { position:fixed; left:0; right:0; bottom:0; height:50vh; z-index:10; padding:0.5ex 1ex;
                                background:#ffffff; border-top:3px solid #808080; }
     html.mit_beleg { scroll-padding-bottom:50vh; }
-    html.mit_beleg body { padding-bottom:50vh; }
+    html.mit_beleg #abgleich_spalten { padding-bottom:calc( 50vh + 1em ); }
   }
   @media screen and (min-width:1500px) {
     #abgleich_spalten { display:flex; gap:1.5em; align-items:flex-start; }
