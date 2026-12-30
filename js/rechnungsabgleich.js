@@ -17,8 +17,8 @@
 // rechnungsabgleich.js --- Rechnung des Lieferanten mit den Liefermengen und Preisen der Foodsoft vergleichen, auf Knopfdruck Werte uebernehmen
 //
 // Laeuft vollstaendig im Browser, die Datei wird nicht uebertragen. Verwendet von windows/rechnungsabgleich.php.
-// Liest E-Rechnungen (js/erechnung.js) sowie Terra-Rechnungen und einfache Tabellen als PDF (js/terra_lesen.js). Der Browser-Tab merkt sich die
-// gelesenen Positionen (nicht die Datei), damit nach Korrekturen in der Foodsoft neu verglichen werden kann.
+// Liest E-Rechnungen (js/erechnung.js) sowie Terra-Rechnungen und einfache Tabellen als PDF (js/terra_lesen.js). Der Browser-Tab merkt sich
+// Positionen und Datei, damit nach Korrekturen in der Foodsoft neu verglichen und die Rechnung daneben gezeigt werden kann.
 //
 // Prototype 1.7 ersetzt Array.from(), reduce(), filter() u. a. durch eigene Fassungen: Array.from() und reduce() hier nicht
 // benutzen, und bei filter() usw. nur die ersten beiden Parameter (Wert, Index).
@@ -523,10 +523,128 @@ var Rechnungsabgleich = (function() {
     } ) );
   }
 
-  // o: { auswahl (Dateifeld), ausgabe (Element), abrechnung_id, bestellungen: { id: Name }, produkte, weitere, gemerkt, adressen }
+  // Die Rechnung selbst neben dem Vergleich zeigen: PDF im Betrachter des Browsers, E-Rechnung wie in windows/erechnung.php.
+  // Die Dateien liegen im sessionStorage, also nur in diesem Browser-Tab und nur, bis er geschlossen wird.
+  function belegspalte( element, merkname ) {
+    const dateiname = nr => merkname + '_datei_' + nr;
+    let gezeigt = null, adresse = '', versteckt = false, nummern = [];
+    try {
+      versteckt = localStorage.getItem( 'rechnungsabgleich_beleg' ) === 'aus';
+    } catch( e ) { /* dann eben sichtbar */ }
+
+    // Dateien, die nicht in den Speicher passen, bleiben bis zum naechsten Laden der Seite sichtbar
+    const imFenster = {};
+    function holen( nr ) {
+      try {
+        return imFenster[nr] || JSON.parse( sessionStorage.getItem( dateiname( nr ) ) );
+      } catch( e ) {
+        return null;
+      }
+    }
+
+    // daten: ArrayBuffer
+    function ablegen( nr, name, daten ) {
+      const bytes = new Uint8Array( daten );
+      let text = '';
+      for( let i = 0; i < bytes.length; i += 8192 )
+        text += String.fromCharCode.apply( null, bytes.subarray( i, i + 8192 ) );
+      imFenster[nr] = { name: name, daten: btoa( text ) };
+      try {
+        sessionStorage.setItem( dateiname( nr ), JSON.stringify( imFenster[nr] ) );
+      } catch( e ) { /* zu gross */ }
+      if( gezeigt === nr )
+        gezeigt = null;
+    }
+
+    function entfernen( liste ) {
+      liste.forEach( function( nr ) {
+        delete imFenster[nr];
+        sessionStorage.removeItem( dateiname( nr ) );
+      } );
+      gezeigt = null;
+    }
+
+    function blatt( nr ) {
+      const b = knoten( 'div', 'blatt' ), datei = holen( nr );
+      if( adresse )
+        URL.revokeObjectURL( adresse );
+      adresse = '';
+      if( ! datei ) {
+        b.appendChild( knoten( 'div', 'kommentar', 'Die Datei liegt nicht mehr vor. Wähle sie links noch einmal aus, um sie hier zu sehen.' ) );
+        return b;
+      }
+      const text = atob( datei.daten ), bytes = new Uint8Array( text.length );
+      for( let i = 0; i < text.length; ++i )
+        bytes[i] = text.charCodeAt( i );
+      if( text.slice( 0, 5 ) === '%PDF-' ) {
+        adresse = URL.createObjectURL( new Blob( [ bytes ], { type: 'application/pdf' } ) );
+        const f = b.appendChild( knoten( 'iframe' ) );
+        f.title = 'Rechnung ' + nr;
+        f.src = adresse;
+      } else {
+        try {
+          ERechnung.anzeigen( ERechnung.pufferLesen( bytes.buffer ), b, datei.name );
+        } catch( e ) {
+          b.appendChild( knoten( 'div', 'warn', e.message ) );
+        }
+      }
+      return b;
+    }
+
+    // Beim Neuzeichnen des Vergleichs bleibt die Rechnung stehen, sonst spraenge sie jedesmal auf die erste Seite
+    function zeigen( liste ) {
+      if( liste )
+        nummern = liste;
+      const sichtbar = nummern.length > 0 && ! versteckt;
+      element.className = sichtbar ? 'sichtbar' : '';
+      if( ! sichtbar ) {
+        element.textContent = '';
+        gezeigt = null;
+        return;
+      }
+      const nr = nummern.indexOf( gezeigt ) >= 0 ? gezeigt : nummern[0];
+      const kopf = knoten( 'div', 'kopfzeile', nummern.length > 1 ? 'Rechnung ' : '' );
+      if( nummern.length > 1 ) {
+        const wahl = kopf.appendChild( knoten( 'select' ) );
+        nummern.forEach( function( n ) {
+          const x = wahl.appendChild( knoten( 'option', '', n ) );
+          x.value = n;
+          x.selected = n === nr;
+        } );
+        wahl.addEventListener( 'change', function() {
+          element.replaceChild( blatt( wahl.value ), element.lastChild );
+          gezeigt = wahl.value;
+        } );
+      }
+      if( nr === gezeigt && element.childNodes.length === 2 ) {
+        element.replaceChild( kopf, element.firstChild );
+        return;
+      }
+      element.textContent = '';
+      element.appendChild( kopf );
+      element.appendChild( blatt( nr ) );
+      gezeigt = nr;
+    }
+
+    return {
+      ablegen: ablegen, entfernen: entfernen, zeigen: zeigen
+    , vorhanden: nr => !! holen( nr )
+    , versteckt: () => versteckt
+    , verstecken: function( ja ) {
+        versteckt = ja;
+        try {
+          localStorage.setItem( 'rechnungsabgleich_beleg', ja ? 'aus' : 'an' );
+        } catch( e ) { /* gilt dann nur bis zum naechsten Laden */ }
+        zeigen();
+      }
+    };
+  }
+
+  // o: { auswahl (Dateifeld), ausgabe (Element), beleg (Element), abrechnung_id, bestellungen: { id: Name }, produkte, weitere, gemerkt, adressen }
   // Fuer die Links zu Preis und Verteilung gibt es Elemente mit id "abgleich_<bestell_id>_<produkt_id>" und "verteilung_...".
   function starten( o ) {
     const merkname = 'rechnungsabgleich_' + o.abrechnung_id;
+    const beleg = belegspalte( o.beleg, merkname );
     let rechnungen = {};      // nach Rechnungsnummer
     let ausgewaehlt = null;   // Lieferscheine, null: Vorauswahl
     let alleZeigen = false;
@@ -805,6 +923,7 @@ var Rechnungsabgleich = (function() {
     function zeigen() {
       const nummern = Object.keys( rechnungen );
       o.ausgabe.textContent = '';
+      beleg.zeigen( nummern );
       if( ! nummern.length )
         return;
       let positionen = [], zusatz = 0;
@@ -823,6 +942,7 @@ var Rechnungsabgleich = (function() {
       const kopf = o.ausgabe.appendChild( knoten( 'div', '', nummern.map( nr => 'Rechnung ' + nr + ' vom ' + rechnungen[nr].datum ).join( ', ' ) + ' ' ) );
       kopf.appendChild( knopf( 'Neu vergleichen', () => { location.href = location.href; } ) ).title = 'nach Korrekturen in der Foodsoft';
       kopf.appendChild( knopf( 'Rechnung entfernen', function() {
+        beleg.entfernen( Object.keys( rechnungen ) );
         rechnungen = {};
         ausgewaehlt = null;
         nachfragen = {};
@@ -830,6 +950,7 @@ var Rechnungsabgleich = (function() {
         merken();
         zeigen();
       } ) );
+      kopf.appendChild( haken( 'Rechnung daneben zeigen', ! beleg.versteckt(), an => beleg.verstecken( ! an ) ) ).style.marginLeft = '1em';
 
       nummern.forEach( function( nr ) {
         if( rechnungen[nr].hinweise.length )
@@ -893,8 +1014,7 @@ var Rechnungsabgleich = (function() {
             + ': verteilt ' + zahl( p.verteilt ) + ', geliefert ' + zahl( p.menge ) + ' × ' + p.anzeige ] ) ) ) ] ) );
     }
 
-    async function lesen( datei ) {
-      const daten = await datei.arrayBuffer();
+    async function lesen( daten ) {
       const anfang = String.fromCharCode.apply( null, new Uint8Array( daten, 0, Math.min( 5, daten.byteLength ) ) );
       if( anfang === '%PDF-' )
         return ausTerra( await terraLesen( daten, o.adressen, 'waren' ) );
@@ -907,7 +1027,13 @@ var Rechnungsabgleich = (function() {
       o.ausgabe.textContent = 'Rechnung wird gelesen ...';
       for( const datei of dateien ) {
         try {
-          const r = await lesen( datei );
+          const daten = await datei.arrayBuffer(), kopie = daten.slice( 0 );  // der Worker uebernimmt daten
+          const r = await lesen( daten );
+          const fehlte = ! beleg.vorhanden( r.nummer );
+          if( fehlte )
+            beleg.ablegen( r.nummer, datei.name, kopie );
+          if( rechnungen[ r.nummer ] && fehlte )
+            continue;
           if( rechnungen[ r.nummer ] )
             meldungen.push( datei.name + ': Rechnung ' + r.nummer + ' ist schon dabei.' );
           else {

@@ -26,23 +26,8 @@ setWikiHelpTopic( 'foodsoft:erechnung' );
 setWindowSubtitle( 'E-Rechnung anzeigen' );
 
 ?>
+<link rel='stylesheet' type='text/css' href='<?php echo $foodsoftdir . '/' . mit_version( 'css/erechnung.css' ); ?>'>
 <style type='text/css'>
-  .erechnung h1 { font-size:1.4em; margin:1em 0 0.5em 0; }
-  .erechnung .parteien { display:flex; flex-wrap:wrap; gap:1em 3em; margin:1em 0; }
-  .erechnung .partei { max-width:22em; }
-  /* Betraege rechts, buendig unter der Netto-Spalte: */
-  .erechnung .abschluss { align-items:flex-start; }
-  .erechnung .abschluss table.list { margin-left:auto; }
-  .erechnung .abschluss caption { caption-side:bottom; text-align:right; }
-  .erechnung table.angaben td { padding:0.1ex 1em 0.1ex 0; vertical-align:top; overflow-wrap:anywhere; }
-  .erechnung .bemerkung { white-space:pre-line; margin:0.5em 0; }
-  .erechnung table.positionen { width:100%; margin:1em 0; }
-  .erechnung table.positionen tbody th { text-align:left; }
-  .erechnung tr { break-inside:avoid; }
-  .erechnung .fuss { margin-top:2em; }
-  .erechnung table.positionen th { white-space:nowrap; }
-  .erechnung table.positionen th:nth-child(3) { width:60%; }
-  .erechnung .zusatz { white-space:nowrap; }
   @media print {
     #header, .auswahl, .erechnung .ok { display:none !important; }
     /* kompakt, damit je Position moeglichst eine Zeile reicht: */
