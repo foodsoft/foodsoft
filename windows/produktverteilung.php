@@ -50,10 +50,13 @@ if( $action === 'produkt_speichern' ) {
   need( in_array( $verteilstand, [ VERTEILSTAND_GEPRUEFT, VERTEILSTAND_UNKLAR ] ), 'unbekannter Stand' );
   if( ! get_http_var( 'verteilstand_notiz', 'H' ) )
     $verteilstand_notiz = null;
+  $basarmenge = null;
+  if( $verteilstand == VERTEILSTAND_UNKLAR && get_http_var( 'verteilstand_basarmenge', 'f' ) )
+    $basarmenge = $verteilstand_basarmenge / sql_produkt( [ 'bestell_id' => $bestell_id, 'produkt_id' => $nur_produkt_id ] )['kan_verteilmult'];
   $ergebnis = update_distribution( $bestell_id, $nur_produkt_id );
   if( $ergebnis['konflikte'] && $verteilstand == VERTEILSTAND_GEPRUEFT )
     $verteilstand = VERTEILSTAND_OFFEN;
-  sql_change_verteilstand( $bestell_id, $nur_produkt_id, $verteilstand, $verteilstand_notiz );
+  sql_change_verteilstand( $bestell_id, $nur_produkt_id, $verteilstand, $verteilstand_notiz, $basarmenge );
   echo json_encode( [
     'success' => true
   , 'werte' => (object) $ergebnis['werte']
@@ -204,6 +207,7 @@ function verteilstaende_json( $bestell_id ) {
     $staende[$s['produkt_id']] = [
       'stand' => (int) $s['stand']
     , 'notiz' => html_entity_decode( $s['notiz'], ENT_QUOTES, 'UTF-8' )
+    , 'basar' => $s['basarmenge'] === null ? null : (float) $s['basarmenge']
     , 'wer' => html_entity_decode( $s['wer'], ENT_QUOTES, 'UTF-8' )
     , 'zeit' => $s['zeit']
     ];

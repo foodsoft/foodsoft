@@ -245,6 +245,12 @@ $tables = [
       , 'default' => ''
       , 'extra' => ''
       ]
+    , 'verteilstand_basarmenge' => [
+        'type' =>  "decimal(13,6)"
+      , 'null' => 'YES'
+      , 'default' => null
+      , 'extra' => ''
+      ]
     , 'verteilstand_dienstkontrollblatt_id' => [
         'type' =>  "int(11)"
       , 'null' => 'NO'

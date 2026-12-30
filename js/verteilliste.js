@@ -72,7 +72,7 @@ function verteilnotiz_vorschlag( notiz, zeile ) {
 // Text der offenen Fragen fuer das Verteilteam
 function verteilfragen_text( bestellung, produkte ) {
   return [ 'Offene Fragen zur Verteilung „' + bestellung + '“:' ].concat( produkte.map( function( p ) {
-    return '- ' + p.name + ( p.stand.notiz ? ': ' + p.stand.notiz : '' );
+    return '- ' + p.name + ( p.frage ? ': ' + p.frage : '' );
   } ) ).join( '\n' );
 }
 
@@ -150,8 +150,8 @@ var verteilliste = {
     var alle_speichern = window.submit_form;
     window.submit_form = function( form_id ) {
       self.kette.then( function() {
-        // eine Basarmenge wird nicht gespeichert, sondern ueber Muell oder Glattziehen ausgeglichen
-        var offen = self.produkte.filter( function( p ) { return self.basar_offen( p ); } )[0];
+        // eine abweichende Basarmenge wird nur mit "unklar" gespeichert, sonst ueber Muell oder Glattziehen ausgeglichen
+        var offen = self.produkte.filter( function( p ) { return self.basar_ungespeichert( p ); } )[0];
         if( offen )
           self.basar_nachfragen( offen );
         else if( ! self.gestoert )
@@ -288,7 +288,7 @@ var verteilliste = {
     if( knopf === p.verwerfen_knopf && ev.target === p.basar_feld )
       this.basar_verwerfen( p ); // auch wenn die Eingabe noch nicht uebernommen ist
     else if( knopf === p.unklar_knopf )
-      this.unklar_fragen( p, /^(basar)?menge_/.test( ev.target.name || '' ) ? ev.target.closest( 'tr' ).cells[0].textContent : '' );
+      this.unklar_fragen( p, ev.target === p.basar_feld || /^(basar)?menge_/.test( ev.target.name || '' ) ? ev.target.closest( 'tr' ).cells[0].textContent : '' );
     else if( knopf.style.display !== 'none' )
       knopf.click();
     return true;
@@ -306,7 +306,7 @@ var verteilliste = {
     var self = this;
     var anzeige = document.getElementById( 'menge_' + p.schluessel + '_' + p.basar_id );
     var feld = document.createElement( 'input' );
-    p.basar_ziel = null;
+    p.basar_ziel = this.basar_gespeichert( p );
     p.basar_feld = feld;
     feld.type = 'text';
     feld.inputMode = 'decimal';
@@ -326,7 +326,7 @@ var verteilliste = {
       }
     } );
     $( p.form ).observe( 'form:afterReset', function() {
-      p.basar_ziel = null;
+      p.basar_ziel = self.basar_gespeichert( p );
       self.zeigen( p );
     } );
     // das Symbol des Zauberstabs tut dasselbe wie "Glattziehen"
@@ -390,6 +390,17 @@ var verteilliste = {
   // weicht die eingetragene Basarmenge noch vom rechnerischen Ergebnis ab?
   basar_offen: function( p ) {
     return p.basar_ziel !== null;
+  },
+
+  // mit "unklar" gespeicherte Basarmenge, sonst null
+  basar_gespeichert: function( p ) {
+    return p.stand.stand === VERTEILSTAND.unklar && typeof p.stand.basar === 'number' ? p.stand.basar : null;
+  },
+
+  basar_ungespeichert: function( p ) {
+    var gespeichert = this.basar_gespeichert( p );
+    // der Server rundet zur Anzeige auf eine Nachkommastelle
+    return this.basar_offen( p ) && ( gespeichert === null || ! ( Math.abs( p.basar_ziel - gespeichert ) < 0.06 ) );
   },
 
   // Enter heisst immer nur "geprueft" und bucht nichts; ausgeglichen wird mit einer eigenen Taste, siehe taste()
@@ -479,28 +490,13 @@ var verteilliste = {
     return p.notiz_bereich.style.display !== 'none';
   },
 
-  // Eine abweichende Basarmenge wird nicht gespeichert, also wenigstens notieren
-  basar_notieren: function( p ) {
-    if( ! this.basar_offen( p ) || isNaN( p.basar_ziel ) )
-      return;
-    var text = verteilbasar_text( p.basar_ziel, p.basar_rechnerisch, p.rechner.mTotal, p.einheit );
-    var notiz = p.notiz_feld.value;
-    if( p.basar_notiz && notiz.indexOf( p.basar_notiz ) >= 0 )
-      p.notiz_feld.value = notiz.split( p.basar_notiz ).join( text ); // inzwischen geaendert
-    else if( notiz.indexOf( text ) < 0 )
-      p.notiz_feld.value = ( notiz ? notiz.replace( /[;\s]*$/, '; ' ) : '' ) + text;
-    p.basar_notiz = text;
-  },
-
   // Jeder weitere Aufruf ergaenzt die offene Notiz um die naechste Zeile.
   // zeile: Beschriftung der Zeile, um die es wohl geht
   unklar_fragen: function( p, zeile ) {
     if( ! this.notiz_offen( p ) ) {
       p.notiz_feld.value = p.stand.notiz;
-      p.basar_notiz = '';
       p.notiz_bereich.style.display = '';
     }
-    this.basar_notieren( p );
     p.notiz_feld.value = verteilnotiz_vorschlag( p.notiz_feld.value, zeile );
     this.zeigen( p );
     p.notiz_feld.focus();
@@ -508,14 +504,14 @@ var verteilliste = {
   },
 
   unklar_merken: function( p ) {
-    var ziel = p.basar_ziel;
-    this.basar_notieren( p );
-    p.basar_ziel = null;
-    if( this.fertig( p, VERTEILSTAND.unklar, p.notiz_feld.value.trim().replace( /[:;]$/, '' ) ) )
-      return true;
-    p.basar_ziel = ziel;
-    this.zeigen( p );
-    return false;
+    return this.fertig( p, VERTEILSTAND.unklar, p.notiz_feld.value.trim().replace( /[:;]$/, '' ) );
+  },
+
+  // Frage samt abweichender Basarmenge, fuer Anzeige und Liste
+  frage: function( p ) {
+    var basar = this.basar_offen( p ) && ! isNaN( p.basar_ziel )
+      ? verteilbasar_text( p.basar_ziel, p.basar_rechnerisch, p.rechner.mTotal, p.einheit ) : '';
+    return [ p.stand.notiz, basar ].filter( function( teil ) { return teil; } ).join( '; ' );
   },
 
   // Prototype ersetzt Array.reduce()
@@ -566,6 +562,7 @@ var verteilliste = {
       ? 'verdorben oder zu wenig da: die ganze FC trägt den Rest. Taste M oder *'
       : 'großzügige Lieferung: Gruppen zahlen ihre Menge, der Überschuss kommt der ganzen FC zugute. Taste M oder *';
     this.felder( p ).forEach( this.faerben, this );
+    this.info_zeigen( p );
   },
 
   // Vorschlag des Zauberstabs; uebernommen wird er erst mit dessen Knopf "OK"
@@ -590,8 +587,8 @@ var verteilliste = {
       this.stand_setzen( p, VERTEILSTAND.offen );
   },
 
-  stand_setzen: function( p, stand, notiz ) {
-    p.stand = { stand: stand, notiz: notiz === undefined ? p.stand.notiz : notiz };
+  stand_setzen: function( p, stand, notiz, basar ) {
+    p.stand = { stand: stand, notiz: notiz === undefined ? p.stand.notiz : notiz, basar: basar === undefined ? null : basar };
     this.stand_zeigen();
   },
 
@@ -610,7 +607,12 @@ var verteilliste = {
         return;
       else
         p.fremd = true;
+      var basar_folgt = p !== gespeichert && ! self.basar_ungespeichert( p );
       p.stand = neu;
+      if( basar_folgt ) {
+        p.basar_ziel = self.basar_gespeichert( p );
+        self.zeigen( p );
+      }
       if( neu.stand === VERTEILSTAND.geprueft && self.ungespeichert( p ) )
         p.stand = { stand: VERTEILSTAND.offen, notiz: neu.notiz };
     } );
@@ -618,7 +620,7 @@ var verteilliste = {
   },
 
   ungespeichert: function( p ) {
-    return this.basar_offen( p ) || this.felder( p ).filter( function( feld ) { return feld.value !== feld.defaultValue; } ).length > 0;
+    return this.basar_ungespeichert( p ) || this.felder( p ).filter( function( feld ) { return feld.value !== feld.defaultValue; } ).length > 0;
   },
 
   offene: function() {
@@ -633,7 +635,7 @@ var verteilliste = {
     var s = p.stand;
     p.kopf.classList.toggle( 'verteil_geprueft', s.stand === VERTEILSTAND.geprueft );
     p.kopf.classList.toggle( 'verteil_unklar', s.stand === VERTEILSTAND.unklar );
-    var text = s.stand === VERTEILSTAND.unklar ? 'Unklar' + ( s.notiz ? ': ' + s.notiz : '' )
+    var text = s.stand === VERTEILSTAND.unklar ? 'Unklar' + ( this.frage( p ) ? ': ' + this.frage( p ) : '' )
       : ( s.stand === VERTEILSTAND.geprueft ? 'Geprüft' : '' ) + ( s.notiz ? ( s.stand ? '. ' : '' ) + 'Notiz: ' + s.notiz : '' );
     if( s.wer && s.stand !== VERTEILSTAND.offen )
       text += ' (' + s.wer + ', ' + s.zeit + ')';
@@ -692,7 +694,7 @@ var verteilliste = {
     unklar.forEach( function( p ) {
       var zeile = document.createElement( 'div' );
       zeile.appendChild( self.link( p.name, 'href', function() { self.springen( p ); } ) );
-      zeile.appendChild( document.createTextNode( p.stand.notiz ? ': ' + p.stand.notiz : '' ) );
+      zeile.appendChild( document.createTextNode( self.frage( p ) ? ': ' + self.frage( p ) : '' ) );
       liste.appendChild( zeile );
     } );
     var knopf = document.createElement( 'button' );
@@ -701,7 +703,9 @@ var verteilliste = {
     knopf.addEventListener( 'click', function() {
       // navigator.clipboard gibt es nur mit https
       var feld = document.createElement( 'textarea' );
-      feld.value = verteilfragen_text( self.bestellung, unklar );
+      feld.value = verteilfragen_text( self.bestellung, unklar.map( function( p ) {
+        return { name: p.name, frage: self.frage( p ) };
+      } ) );
       liste.appendChild( feld );
       feld.select();
       var kopiert = document.execCommand( 'copy' );
@@ -734,7 +738,7 @@ var verteilliste = {
       unlesbar[0].select();
       return false;
     }
-    if( this.basar_offen( p ) ) {
+    if( this.basar_offen( p ) && ( stand !== VERTEILSTAND.unklar || isNaN( p.basar_ziel ) ) ) {
       this.basar_nachfragen( p );
       return false;
     }
@@ -746,10 +750,11 @@ var verteilliste = {
     p.meldung.className = '';
     p.problem = false;
     this.felder( p ).forEach( function( feld ) { feld.geprueft = feld.value; } );
-    this.stand_setzen( p, stand, notiz );
+    var basar = p.basar_ziel;
+    this.stand_setzen( p, stand, notiz, basar );
     p.wartet++;
     this.laufend++;
-    this.kette = this.kette.then( function() { return self.speichern( p, stand, notiz ); } ).then( function() { self.laufend--; } );
+    this.kette = this.kette.then( function() { return self.speichern( p, stand, notiz, basar ); } ).then( function() { self.laufend--; } );
 
     var start = this.produkte.indexOf( p );
     var reihe = this.produkte.slice( start + 1 ).concat( this.produkte.slice( 0, start ) );
@@ -761,7 +766,7 @@ var verteilliste = {
     return true;
   },
 
-  speichern: function( p, neuer_stand, notiz ) {
+  speichern: function( p, neuer_stand, notiz, basar ) {
     var self = this;
     p.wartet--;
     if( this.gestoert ) {
@@ -782,6 +787,8 @@ var verteilliste = {
     daten.append( 'verteilstand', neuer_stand );
     if( notiz !== undefined )
       daten.append( 'verteilstand_notiz', notiz );
+    if( basar !== null )
+      daten.append( 'verteilstand_basarmenge', basar );
     if( Object.keys( gesendet ).length ) {
       daten.append( ausgang.name, ausgang.value );
       if( neue && neue.value )
