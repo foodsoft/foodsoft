@@ -149,6 +149,28 @@ var Rechnungsabgleich = (function() {
            , fremd: m[0] !== mass && ( m[0] === 'g' || mass === 'g' || mass === 'ml' ) };
   }
 
+  // Text fuer die Auswahl der Zuordnung: Preis in der Einheit der Rechnung, damit er sich direkt vergleichen laesst, dahinter der je
+  // Liefereinheit, wenn die anders ist; bei bestellten Produkten auch die Liefermenge.
+  // eintraege: dasselbe Produkt, mehrfach nur bei zusammengefassten Bestellungen
+  function produktText( eintraege, position ) {
+    const q = eintraege[0], mass = massProdukt( q );
+    const gross = { g: 'kg', ml: 'l' };
+    const einheit = x => mass && x >= 1000 ? zahl( x / 1000 ) + ' ' + gross[ mass ] : zahl( x ) + ' ' + q.einheit;
+    const je = ( preis, e ) => preisText( preis ) + ' / ' + e.replace( /^1 /, '' );
+    let text = je( q.preis, einheit( q.mass ) );
+    if( mass && mass === massVon( position.einheit ) ) {
+      const basis = MASSE[ position.einheit.toUpperCase() ][1];
+      if( Math.abs( q.mass - basis ) > 0.0005 )
+        text = je( q.preis * basis / q.mass, einheit( basis ) ) + ' (' + text + ')';
+    }
+    text = q.name + ': ' + text;
+    if( q.menge === undefined )
+      return text;
+    let menge = 0;
+    eintraege.forEach( p => { menge += p.menge * p.mass; } );
+    return text + ', Liefermenge ' + ( mass ? zahl( menge / 1000 ) + ' ' + gross[ mass ] : zahl( menge ) + ' ' + q.einheit );
+  }
+
   // Rechnungspositionen den Produkten zuordnen und vergleichen.
   // positionen: [ { nummer, name, menge, einheit, preis, summe, mwst, bemerkung, lieferschein } ]
   // produkte: je Bestellung und Produkt { id, bestell_id, nummer, bestellnummer, name, menge und verteilt (in Liefereinheiten),
@@ -687,7 +709,7 @@ var Rechnungsabgleich = (function() {
             og.label = titel;
             liste.slice().sort( ( a, b ) => a.name.localeCompare( b.name, 'de' ) ).forEach( function( q ) {
               if( ! schon[ q.id ] )
-                dazu( og, q.id, q.name + ' (' + q.anzeige + ', ' + preisText( q.preis ) + ')' );
+                dazu( og, q.id, produktText( liste.filter( x => x.id === q.id ), p ) );
               schon[ q.id ] = true;
             } );
             if( og.firstChild )
@@ -696,7 +718,8 @@ var Rechnungsabgleich = (function() {
           gruppe( 'in dieser Bestellung', o.produkte );
           gruppe( 'nicht bestellt', o.weitere );
           wahl.addEventListener( 'change', () => { if( wahl.value !== '' ) namenMerken( [ { schluessel: e.schluessel, id: Number( wahl.value ) } ] ); } );
-          t.appendChild( reihe( 'td', [ [ p.name ], [ zahl( p.menge ) + ' ' + einheitText( p.einheit ), 'number' ], [ preisText( p.preis ), 'number' ]
+          t.appendChild( reihe( 'td', [ [ p.name ], [ zahl( p.menge ) + ' ' + einheitText( p.einheit ), 'number' ]
+          , [ preisText( p.preis ) + ' / ' + einheitText( p.einheit ), 'number' ]
           , [ wahl, e.art ? '' : 'abweichend' ] ] ) );
         } );
       }
@@ -915,7 +938,7 @@ var Rechnungsabgleich = (function() {
   }
 
   return { starten: starten, vergleichen: vergleichen, passendeLieferscheine: passendeLieferscheine, weitereLieferungen: weitereLieferungen, nummerFehlt: nummerFehlt
-         , rueckfrage: rueckfrage, ausERechnung: ausERechnung, ausTerra: ausTerra };
+         , rueckfrage: rueckfrage, produktText: produktText, ausERechnung: ausERechnung, ausTerra: ausTerra };
 })();
 
 if( typeof module !== 'undefined' )

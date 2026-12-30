@@ -267,7 +267,6 @@ foreach( sql_produkte_letzte_einheit( $bestellung['lieferanten_id'] ) as $p ) {
   , 'name' => trim( html_entity_decode( $p['name'], ENT_QUOTES, 'UTF-8' ) )
   , 'einheit' => $einheit[1]
   , 'mass' => (float) $einheit[0]
-  , 'anzeige' => "{$einheit[0]} {$einheit[1]}"
   , 'preis' => (float) $p['lieferpreis']
   );
 }
