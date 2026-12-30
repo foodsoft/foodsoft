@@ -1452,7 +1452,7 @@ $tables = [
     , 'by_zeitstart' => [ 'unique' => 0, 'collist' => 'produkt_id, zeitstart' ]
     ]
   ]
-, 'rechnungsnamen' => [
+, 'lieferanten_produktnamen' => [
     'updownload' => true
   , 'cols' => [
       'id' => [

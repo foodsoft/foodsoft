@@ -36,7 +36,7 @@ if( $action == 'zusammenfassen' && hat_dienst(4) && ! $readonly ) {
 $namen_editable = ( hat_dienst(4) and ! $readonly );
 if( $action == 'namen' && $namen_editable ) {
   need_http_var( 'zuordnungen', 'R' );
-  sql_rechnungsnamen_merken( sql_bestellung_lieferant_id( $abrechnung_id ), json_decode( $zuordnungen, true ) );
+  sql_lieferanten_produktnamen_merken( sql_bestellung_lieferant_id( $abrechnung_id ), json_decode( $zuordnungen, true ) );
   div_msg( 'ok', 'Zuordnung gemerkt. Sie gilt für alle, auch bei den nächsten Rechnungen dieses Lieferanten.' );
 }
 
@@ -290,7 +290,7 @@ if( $namen_editable ) {
 $js_optionen = json_encode( array(
   'abrechnung_id' => (int) $abrechnung_id
 , 'namen_form_id' => $namen_editable ? (int) $namen_form_id : 0
-, 'gemerkt' => (object) sql_rechnungsnamen( $bestellung['lieferanten_id'] )
+, 'gemerkt' => (object) sql_lieferanten_produktnamen( $bestellung['lieferanten_id'] )
 , 'weitere' => $js_weitere
 , 'form_id' => $editable ? (int) $uebernahme_form_id : 0
 , 'aufnahme_form_id' => $editable ? (int) $aufnahme_form_id : 0

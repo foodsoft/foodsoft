@@ -1910,14 +1910,14 @@ function sql_produkte_letzte_einheit( $lieferanten_id ) {
 }
 
 // Namen auf Rechnungen ohne Artikelnummern: schluessel => produkt_id
-function sql_rechnungsnamen( $lieferanten_id ) {
+function sql_lieferanten_produktnamen( $lieferanten_id ) {
   return array_map( 'intval', array_column( mysql2array( doSql( "
-    SELECT schluessel, produkt_id FROM rechnungsnamen WHERE lieferanten_id = $lieferanten_id ORDER BY id
+    SELECT schluessel, produkt_id FROM lieferanten_produktnamen WHERE lieferanten_id = $lieferanten_id ORDER BY id
   " ) ), 'produkt_id', 'schluessel' ) );
 }
 
 // zuordnungen: [ [ 'schluessel', 'name' (nicht maskiert), 'id' (Produkt) ] ]; fruehere mit demselben Schluessel werden ersetzt
-function sql_rechnungsnamen_merken( $lieferanten_id, $zuordnungen ) {
+function sql_lieferanten_produktnamen_merken( $lieferanten_id, $zuordnungen ) {
   need( is_array( $zuordnungen ) && $zuordnungen, 'keine Zuordnungen' );
   $namen = array();
   foreach( $zuordnungen as $z ) {
@@ -1929,10 +1929,10 @@ function sql_rechnungsnamen_merken( $lieferanten_id, $zuordnungen ) {
   }
   foreach( $zuordnungen as $i => $z ) {
     $name = htmlspecialchars( $z['name'], ENT_QUOTES, 'UTF-8' );
-    sql_insert( 'rechnungsnamen', array(
+    sql_insert( 'lieferanten_produktnamen', array(
       'lieferanten_id' => $lieferanten_id, 'schluessel' => $z['schluessel'], 'name' => $name, 'produkt_id' => $z['id']
     ), true );
-    logger( "Lieferant $lieferanten_id: Rechnungsname '$name' gehört zu Produkt {$z['id']} ({$namen[$i]})" );
+    logger( "Lieferant $lieferanten_id: Name auf Rechnungen '$name' gehört zu Produkt {$z['id']} ({$namen[$i]})" );
   }
 }
 
@@ -1959,7 +1959,7 @@ function sql_delete_produkt( $produkt_id ) {
   $count = references_produkt( $produkt_id );
   need( $count == 0, 'Produkteintrag nicht löschbar, da in Bestellungen oder -vorlagen benutzt!' );
   doSql( "DELETE FROM produktpreise WHERE produkt_id=$produkt_id" );
-  doSql( "DELETE FROM rechnungsnamen WHERE produkt_id=$produkt_id" );
+  doSql( "DELETE FROM lieferanten_produktnamen WHERE produkt_id=$produkt_id" );
   doSql( "DELETE FROM produkte WHERE id=$produkt_id" );
 }
 
@@ -6368,7 +6368,7 @@ function patch_database_50() {
 
 function patch_database_51() {
   // welches Produkt der Lieferant auf Rechnungen ohne Artikelnummern wie nennt; siehe windows/rechnungsabgleich.php
-  doSql( "CREATE TABLE `rechnungsnamen` ("
+  doSql( "CREATE TABLE `lieferanten_produktnamen` ("
           . "  `id` int(11) not null auto_increment primary key"
           . ", `lieferanten_id` int(11) not null default 0"
           . ", `schluessel` varchar(160) not null default ''"  // vereinfachter Name und Art der Einheit, siehe js/rechnungsabgleich.js
