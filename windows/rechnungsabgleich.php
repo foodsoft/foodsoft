@@ -116,18 +116,24 @@ if( $action == 'uebernehmen' ) {
 ?>
 <link rel='stylesheet' type='text/css' href='<?php echo $foodsoftdir . '/' . mit_version( 'css/erechnung.css' ); ?>'>
 <style type='text/css'>
-  /* links der Vergleich, rechts die Rechnung; in schmalen Fenstern darunter */
+  /* links der Vergleich, rechts die Rechnung; in schmalen Fenstern oben und unten, je zur Haelfte und getrennt zu scrollen */
   #abgleich_beleg { display:none; box-sizing:border-box; }
-  #abgleich_beleg.sichtbar { display:flex; flex-direction:column; height:90vh; margin-top:1em; }
+  #abgleich_beleg.sichtbar { display:flex; flex-direction:column; }
   #abgleich_beleg .kopfzeile { padding-bottom:0.5em; }
   #abgleich_beleg .kopfzeile select { max-width:100%; }
   #abgleich_beleg .blatt { flex:1 1 0; min-height:0; overflow:auto; border:1px solid #808080; }
   #abgleich_beleg iframe { display:block; width:100%; height:100%; border:none; }
   #abgleich_beleg .erechnung { padding:0 1em; }
+  @media screen and (max-width:1499.98px) {
+    #abgleich_beleg.sichtbar { position:fixed; left:0; right:0; bottom:0; height:50vh; z-index:10; padding:0.5ex 1ex;
+                               background:#ffffff; border-top:3px solid #808080; }
+    html.mit_beleg { scroll-padding-bottom:50vh; }
+    html.mit_beleg body { padding-bottom:50vh; }
+  }
   @media screen and (min-width:1500px) {
     #abgleich_spalten { display:flex; gap:1.5em; align-items:flex-start; }
     #abgleich_links { flex:3 1 0; min-width:0; }
-    #abgleich_beleg.sichtbar { flex:2 1 0; min-width:0; position:sticky; top:1ex; height:calc( 100vh - 2ex ); margin-top:0; }
+    #abgleich_beleg.sichtbar { flex:2 1 0; min-width:0; position:sticky; top:1ex; height:calc( 100vh - 2ex ); }
   }
   #abgleich_ausgabe > * { margin:0.7em 0; }
   #abgleich_ausgabe .abweichend { background-color:#ffffa0; }
