@@ -16,3 +16,7 @@
 .erechnung table.positionen th { white-space:nowrap; }
 .erechnung table.positionen th:nth-child(3) { width:60%; }
 .erechnung .zusatz { white-space:nowrap; }
+/* In schmalen Spalten ragt die Positionstabelle hinaus. Dann alles so breit machen wie sie, damit die Summen darunter buendig bleiben: */
+@media screen {
+  .erechnung { box-sizing:border-box; min-width:min-content; }
+}
