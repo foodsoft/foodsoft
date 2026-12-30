@@ -1,0 +1,50 @@
+#
+# htaccess.sample: Foodsoft ohne eigenen <VirtualHost> betreiben, z.B. auf Shared Hosting
+#
+# Alternative zu apache.sample.conf. Voraussetzung: Apache 2.4 mit mod_rewrite und mod_env, .htaccess-Dateien sind erlaubt.
+# Es werden zwei Dateien namens .htaccess gebraucht, hier am Beispiel dieser Verzeichnisse:
+#
+#  /home/fc/.htaccess                  Teil 1: Zugangsdaten und Pfade
+#  /home/fc/html                       DocumentRoot
+#  /home/fc/html/foodsoft/.htaccess    Teil 2: Zugriffsregeln
+#  /home/fc/html/wiki                  DokuWiki (optional)
+#
+
+########################################################################
+# Teil 1: in das Verzeichnis _oberhalb_ der DocumentRoot, ohne die Kommentarzeichen vor SetEnv.
+#
+# Dort ist die Datei nicht per HTTP erreichbar und liegt nicht im git-Verzeichnis, das Passwort kann also nicht versehentlich
+# veroeffentlicht werden. Die Werte gelten auch fuer das DokuWiki, wenn es die Anmeldung der Foodsoft benutzt.
+# Liest der Server oberhalb der DocumentRoot keine .htaccess, dann Teil 1 in die DocumentRoot legen.
+#
+#SetEnv mysql_db_server   127.0.0.1
+#SetEnv mysql_db_name     DATENBANK
+#SetEnv mysql_db_user     BENUTZER
+#SetEnv mysql_db_password "PASSWORT"
+#
+# foodsoftbase: Adresse der Foodsoft auf dem Server, "<foodsoftbase>/css/foodsoft.css" muss das Stylesheet finden:
+#SetEnv foodsoftbase      /foodsoft
+#
+# nur fuer das DokuWiki: Adresse des Wikis und Verzeichnis der Foodsoft im Dateisystem
+#SetEnv wikibase          /wiki
+#SetEnv foodsoftpath      /home/fc/html/foodsoft
+#
+# nur falls der Webserver pdflatex (Bestellfax) sonst nicht findet:
+#SetEnv pdflatex          /usr/bin/pdflatex
+
+########################################################################
+# Teil 2: als .htaccess in das Verzeichnis der Foodsoft
+#
+Require all granted
+DirectoryIndex index.php
+AddDefaultCharset utf-8
+#
+# nur diese Dateien ausliefern, alles andere (auch .git) sperren:
+#
+RewriteEngine on
+RewriteRule ^$ - [L]
+RewriteRule ^index\.php$ - [L]
+# nur zur Installation und Konfiguration, siehe INSTALL (d):
+#RewriteRule ^setup\.php$ - [L]
+RewriteRule \.(js|css|png|gif|ico|woff2)$ - [L]
+RewriteRule ^ - [F]

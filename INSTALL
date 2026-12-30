@@ -9,6 +9,9 @@ Installation der Foodosoft:
       apache.sample.conf
     enthaelt eine (etwas paranoide) Beispielkonfiguration eines solchen
     virtuellen Servers fuer den Apache Webserver.
+    Koennt Ihr keinen virtuellen Server einrichten (z.B. auf Shared Hosting),
+    dann nehmt stattdessen .htaccess-Dateien nach der Vorlage
+      htaccess.sample
     Mit einer simpleren default-Konfiguration sollte es notfalls auch klappen;
     php muss der Server natuerlich unterstuetzen, mindestens Version 8.1
     - Stellt sicher, dass in php.ini (z.B. /etc/php8/apache2/php.ini) der Wert
@@ -38,7 +41,8 @@ Installation der Foodosoft:
       Schreiben, und Anlegen und Veraendern von Tabellen),
     - das Passwort dieses Users
     Diese Daten werden am besten in der Webserverkonfiguration untergebracht
-    (siehe apache.sample.conf), alternativ koennt Ihr sie in der Datei
+    (siehe apache.sample.conf bzw. htaccess.sample), alternativ koennt Ihr
+    sie in der Datei
       code/config.php
     eintragen.
     - Bis Oktober 2022 galt:
@@ -56,6 +60,8 @@ Installation der Foodosoft:
       code/config.php
     die IP Adresse eintragen, von der die weitere Konfiguration erfolgen
     soll (diese Adresse solltet Ihr spaeter wieder loeschen).
+    Bei Verwendung von htaccess.sample muss dort ausserdem die Zeile fuer
+    setup.php aktiviert werden.
     Dann in einem Browser die Adresse
       http://euer.server.name/foodsoft/setup.php
     aufrufen.

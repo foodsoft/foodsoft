@@ -65,6 +65,7 @@ chmod 755 git-hooks/post-commit
 chmod 755 git-hooks/post-merge
 chmod 755 git-hooks/pre-commit
 chmod 644 head.php
+chmod 644 htaccess.sample
 chmod 644 img/arrow.down.blue.png
 chmod 644 img/arrow.up.blue.png
 chmod 644 img/b_browse.png
