@@ -6066,16 +6066,18 @@ function get_tmp_working_dir( $base = '/tmp' ) {
 }
 
 function tex2pdf( $tex ) {
+  global $pdflatex; // aus code/config.php
   $tex = preg_replace( '/@@macros_prettytables@@/', file_get_contents( 'templates/prettytables.tex' ), $tex );
   $cwd = getcwd();
   need( $tmpdir = get_tmp_working_dir() );
   need( chdir( $tmpdir ) );
   file_put_contents( 'tex2pdf.tex', $tex );
-  exec( 'pdflatex tex2pdf.tex', /* & */ $output, /* & */ $rv );
+  exec( escapeshellcmd( $pdflatex ?: 'pdflatex' ) . ' tex2pdf.tex', /* & */ $output, /* & */ $rv );
   if( ! $rv ) {
     $pdf = file_get_contents( 'tex2pdf.pdf' );
     // open_div( 'ok', '', 'ok: '.  implode( ' ', $output ) );
   } else {
+    open_div( 'warn', '', 'tmpdir: '. $tmpdir );
     open_div( 'warn', '', 'error: '. file_get_contents( 'tex2pdf.log' ) );
     open_div( 'warn', '', 'tex: ' . file_get_contents( 'tex2pdf.tex' ) );
     $pdf = false;
