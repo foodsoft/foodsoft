@@ -89,6 +89,7 @@ class auth_plugin_authfoodsoft_authentication extends DokuWiki_Auth_Plugin {
     public function trustExternal($user, $pass, $sticky = false) {
         global $USERINFO, $angemeldet, $login_gruppen_name, $login_gruppen_id;
         global $from_dokuwiki;
+        global $wiki_admin_gruppe;
         global $conf;
         $sticky ? $sticky = true : $sticky = false; //sanity check
 
@@ -106,7 +107,8 @@ class auth_plugin_authfoodsoft_authentication extends DokuWiki_Auth_Plugin {
             $USERINFO['mail'] = 'n/a';
             $USERINFO['grps'] = array();
             $USERINFO['grps'][0] = 'user';
-            if ( $login_gruppen_id == 1 ) {
+            // leitvariable der Foodsoft; aeltere Fassungen kennen sie nicht:
+            if ( $login_gruppen_id == ( $wiki_admin_gruppe ?? 1 ) ) {
               $USERINFO['grps'][1] = 'admin';
             }
             $_SERVER['REMOTE_USER'] = $login_gruppen_name;

@@ -178,6 +178,38 @@ $leitvariable = array(
   , 'runtime_editable' => 1
   , 'cols' => '4'
   )
+, 'dienstplan_personen_1' => array(
+    'meaning' => 'Dienstplan: Personen je Termin f&uuml;r Dienst 1/2'
+  , 'default' => '2'
+  , 'comment' => 'Vorgabe beim Erstellen neuer Dienste, kann dort ge&auml;ndert werden'
+  , 'local' => false
+  , 'runtime_editable' => 1
+  , 'cols' => '2'
+  )
+, 'dienstplan_personen_3' => array(
+    'meaning' => 'Dienstplan: Personen je Termin f&uuml;r Dienst 3'
+  , 'default' => '1'
+  , 'comment' => 'Vorgabe beim Erstellen neuer Dienste, kann dort ge&auml;ndert werden'
+  , 'local' => false
+  , 'runtime_editable' => 1
+  , 'cols' => '2'
+  )
+, 'dienstplan_personen_4' => array(
+    'meaning' => 'Dienstplan: Personen je Termin f&uuml;r Dienst 4'
+  , 'default' => '2'
+  , 'comment' => 'Vorgabe beim Erstellen neuer Dienste, kann dort ge&auml;ndert werden'
+  , 'local' => false
+  , 'runtime_editable' => 1
+  , 'cols' => '2'
+  )
+, 'wiki_admin_gruppe' => array(
+    'meaning' => 'Nummer der Gruppe mit Adminrechten im DokuWiki'
+  , 'default' => '1'
+  , 'comment' => 'Nur von Bedeutung, wenn das DokuWiki die Anmeldung der Foodsoft benutzt (dokuwiki_auth_plugin)'
+  , 'local' => false
+  , 'runtime_editable' => 1
+  , 'cols' => '4'
+  )
 , 'database_version' => array(
     'meaning' => 'Version der Datenbank'
   , 'default' => '10005'

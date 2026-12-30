@@ -27,6 +27,10 @@ $db_user   =  getenv( 'mysql_db_user' );     // user to connect as
 $db_pwd    =  getenv( 'mysql_db_password' ); // password to authenticate with
 $foodsoftbase = getenv( 'foodsoftbase' );    // path relative to DocumentRoot: http://<DOMAIN>/$foodsoftbase/css/foodsoft.css must find the css
 
+// programm fuer bestellfaxe; bei bedarf mit vollem pfad, falls der webserver es sonst nicht findet:
+//
+$pdflatex = getenv( 'pdflatex' );            // nicht gesetzt: "pdflatex" im suchpfad
+
 // set time zone
 // date_default_timezone_set("Europe/Berlin");
 
@@ -37,6 +41,7 @@ $foodsoftbase = getenv( 'foodsoftbase' );    // path relative to DocumentRoot: h
 // $db_user   = "INSERT_NAME_OF_DATABASE_USER";
 // $db_pwd    = "INSERT_PASSWORD";
 // $foodsoftbase = "/foodsoft";
+// $pdflatex = "/usr/bin/pdflatex";
 
 // $allow_setup_from = '141.89.116.*'; // allow to run setup.php from these IPs
 $allow_setup_from = false;       // uncomment this after installation!
