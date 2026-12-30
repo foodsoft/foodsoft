@@ -300,8 +300,24 @@ $db->query( 'UPDATE gesamtbestellungen SET rechnungsstatus = 40 WHERE id = 1' );
 merken( [ $gut ] );
 $db->query( 'UPDATE gesamtbestellungen SET rechnungsstatus = 30 WHERE id = 1' );
 text_gleich( 'auch bei abgeschlossener Abrechnung', namen(), "$soll 1:x|g:x:1" );
-anmelden( 1 );
-pruefe( 'Dienst 1 kann nichts merken', ! str_contains( http( FENSTER ), "name='zuordnungen'" ) );
+
+echo "-- Rechnungen sind Sache von Dienst 4\n";
+const ABRECHNUNG = URL . '?window=abrechnung&window_id=abrechnung&abrechnung_id=1';
+const ERECHNUNG = URL . '?window=erechnung&window_id=erechnung';
+$gesperrt = fn( $url ) => str_contains( $html = http( $url ), 'Keine Berechtigung' ) && ! str_contains( $html, "type='file'" );
+// -1: Seite nicht angezeigt
+$verlinkt = fn() => str_contains( $html = http( ABRECHNUNG ), 'zum Lieferschein...' )
+  ? preg_match_all( '/window=(rechnungsabgleich|erechnung)\b/', $html ) : -1;
+$post = [ 'zuordnungen' => json_encode( [ [ 'schluessel' => 'z|g', 'name' => 'z', 'id' => 1 ] ] ) ] + formular( http( FENSTER ), 'zuordnungen' );
+gleich( 'Dienst 4: beide Links in der Abrechnung', $verlinkt(), 2 );
+pruefe( 'Dienst 4: beide Fenster offen', ! $gesperrt( FENSTER ) && ! $gesperrt( ERECHNUNG ) );
+$soll = namen();
+foreach( [ 0, 1, 3, 5 ] as $dienst ) {
+  anmelden( $dienst );
+  pruefe( "Dienst $dienst: Fenster gesperrt, keine Links", $gesperrt( FENSTER ) && $gesperrt( ERECHNUNG ) && $verlinkt() === 0 );
+}
+http( FENSTER, $post );
+text_gleich( 'auch nicht per POST', namen(), $soll );
 anmelden( 4 );
 
 echo $fehler ? "\n$fehler Fehler\n" : "\nalles in Ordnung\n";

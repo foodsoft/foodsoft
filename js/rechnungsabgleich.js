@@ -659,7 +659,7 @@ var Rechnungsabgleich = (function() {
     }
 
     // Produkte merkt sich die Foodsoft fuer alle; "keins davon" gilt nur hier, naechstes Mal kann es bestellt sein.
-    // Ohne Dienst 4 bleibt auch die Wahl eines Produkts vorlaeufig.
+    // Ist die Foodsoft schreibgeschuetzt, bleibt auch die Wahl eines Produkts vorlaeufig.
     function namenMerken( zuordnungen ) {
       const dauerhaft = [];
       zuordnungen.forEach( function( z ) {
