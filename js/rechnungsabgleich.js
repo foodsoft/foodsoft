@@ -580,7 +580,8 @@ var Rechnungsabgleich = (function() {
         adresse = URL.createObjectURL( new Blob( [ bytes ], { type: 'application/pdf' } ) );
         const f = b.appendChild( knoten( 'iframe' ) );
         f.title = 'Rechnung ' + nr;
-        f.src = adresse;
+        // ohne Seitenleiste, die sonst die Rechnung verdeckt, und in Spaltenbreite (Firefox: pagemode, zoom; Chrome: navpanes, view)
+        f.src = adresse + '#pagemode=none&navpanes=0&zoom=page-width&view=FitH';
       } else {
         try {
           ERechnung.anzeigen( ERechnung.pufferLesen( bytes.buffer ), b, datei.name );
