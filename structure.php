@@ -16,7 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-// db version 10005
+// db version 10008
 
 $tables = [
   'bankkonten' => [
@@ -1450,6 +1450,46 @@ $tables = [
       'PRIMARY' => [ 'unique' => 1, 'collist' => 'id' ]
     , 'secondary' => [ 'unique' => 0, 'collist' => 'produkt_id, zeitende' ]
     , 'by_zeitstart' => [ 'unique' => 0, 'collist' => 'produkt_id, zeitstart' ]
+    ]
+  ]
+, 'rechnungsnamen' => [
+    'updownload' => true
+  , 'cols' => [
+      'id' => [
+        'type' =>  "int(11)"
+      , 'null' => 'NO'
+      , 'default' => null
+      , 'extra' => 'auto_increment'
+      ]
+    , 'lieferanten_id' => [
+        'type' =>  "int(11)"
+      , 'null' => 'NO'
+      , 'default' => '0'
+      , 'extra' => ''
+      ]
+    , 'schluessel' => [
+        'type' =>  "varchar(160)"
+      , 'null' => 'NO'
+      , 'default' => ''
+      , 'extra' => ''
+      ]
+    , 'name' => [
+        'type' =>  "text"
+      , 'null' => 'NO'
+      , 'default' => null
+      , 'extra' => ''
+      ]
+    , 'produkt_id' => [
+        'type' =>  "int(11)"
+      , 'null' => 'NO'
+      , 'default' => '0'
+      , 'extra' => ''
+      ]
+    ]
+  , 'indices' => [
+      'PRIMARY' => [ 'unique' => 1, 'collist' => 'id' ]
+    , 'secondary' => [ 'unique' => 1, 'collist' => 'lieferanten_id, schluessel' ]
+    , 'produkt_id' => [ 'unique' => 0, 'collist' => 'produkt_id' ]
     ]
   ]
 , 'sessions' => [

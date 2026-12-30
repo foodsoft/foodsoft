@@ -88,6 +88,7 @@ $regeln = [
   , 'verband' => 'behalten', 'herkunft' => 'behalten', 'hersteller' => 'behalten', 'bemerkung' => 'behalten'
   , 'ean_einzeln' => 'behalten'
   ]
+, 'rechnungsnamen' => [ 'schluessel' => 'behalten', 'name' => 'behalten' ]
 ];
 
 // Leitvariable: Zahlen werden übernommen, von den übrigen nur diese:
