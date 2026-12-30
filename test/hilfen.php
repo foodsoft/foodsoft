@@ -79,11 +79,11 @@ function gleich( $was, $ist, $soll ) {
 }
 
 // neue Sitzung, 0 = ohne Dienst
-function anmelden( $dienst ) {
+function anmelden( $dienst, $angaben = [] ) {
   global $curl;
   $curl = null;
   $login = formular( http( URL ), 'passwort' );
-  http( URL, [ 'login' => 'login', 'login_gruppen_id' => 1, 'passwort' => 'test', 'dienst' => $dienst, 'coopie_name' => 'Test' ] + $login );
+  return http( URL, $angaben + [ 'login' => 'login', 'login_gruppen_id' => 1, 'passwort' => 'test', 'dienst' => $dienst, 'coopie_name' => 'Test' ] + $login );
 }
 
 anmelden( 4 );

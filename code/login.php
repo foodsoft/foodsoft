@@ -72,13 +72,14 @@ function logout() {
 }
 
 init_login();
-global $login;
+global $login, $from_dokuwiki, $readonly;  // im DokuWiki laeuft dieses Skript innerhalb einer Funktion
 
 $problems = '';
 
 $telefon ='';
 $name ='';
 $notiz ='';
+$eintrag_von_heute = true;
 
 $login_lifetime_seconds = login_lifetime();
 
@@ -107,7 +108,10 @@ if( isset( $_COOKIE['foodsoftkeks'] ) && ( strlen( $_COOKIE['foodsoftkeks'] ) > 
     if( $dienstkontrollblatt_id > 0 ) {
       ( $row =  current( sql_dienstkontrollblatt( $dienstkontrollblatt_id ) ) )
         or $problems = $problems .  "<div class='warn'>Dienstkontrollblatt-Eintrag nicht gefunden</div>";
-      $coopie_name = $row['name'];
+      if( $row ) {
+        $coopie_name = $row['name'];
+        $eintrag_von_heute = $row['von_heute'];
+      }
     } else {
       $problems = $problems .  "<div class='warn'>interner fehler: ungueltige dienstkontrollblatt_id</div>";
     }
@@ -137,8 +141,11 @@ switch( $login ) {
 
     if( $dienst != 0 ) {
       get_http_var( 'coopie_name', 'H', '' );
+      $coopie_name = trim( $coopie_name );
       if( ! $coopie_name || ( strlen( $coopie_name ) < 2 ) ) {
         $problems = $problems . "<div class='warn'>FEHLER: kein Name angegeben</div>";
+      } elseif( strlen( $coopie_name ) > 100 ) {
+        $problems = $problems . "<div class='warn'>FEHLER: Name ist zu lang</div>";
       }
       get_http_var( 'telefon', 'H', '' );
       get_http_var( 'notiz', 'H', '' );
@@ -173,6 +180,7 @@ switch( $login ) {
       $keks = $session_id.'_'.$cookie;
       need( set_foodsoftkeks( $keks, $login_lifetime_seconds ), "setcookie() fehlgeschlagen" );
       $angemeldet = TRUE;
+      $eintrag_von_heute = true;
       logger( "successful login. client: {$_SERVER['HTTP_USER_AGENT']} {$activate_mozilla_kludges} {$activate_safari_kludges} {$activate_exploder_kludges}" );
     }
     break;
@@ -181,15 +189,26 @@ switch( $login ) {
   case 'silentlogout':
     // ggf. noch  dienstkontrollblatt-Eintrag aktualisieren:
     if( $login_dienst > 0 and $dienstkontrollblatt_id > 0 ) {
-      need_http_var('coopie_name','H');
       need_http_var('telefon','H');
       need_http_var('notiz','H');
       dienstkontrollblatt_eintrag(
         $dienstkontrollblatt_id, $login_gruppen_id, $login_dienst, $coopie_name, $telefon, $notiz
       );
+      // nicht ins Anmeldeformular fuer die naechste Person uebernehmen:
+      $telefon = $notiz = '';
     }
     logout();
     break;
+}
+
+// Anmeldung laeuft ueber Mitternacht hinaus: neuer Eintrag im Dienstkontrollblatt fuer dieselbe Person.
+// Erst nach der Abmeldung oben, damit deren Notiz beim alten Tag landet; reines Lesen im Wiki ist kein Dienst.
+//
+if( $angemeldet && ! $eintrag_von_heute && ! $from_dokuwiki && ! $readonly ) {
+  $dienstkontrollblatt_id = dienstkontrollblatt_eintrag(
+    false, $login_gruppen_id, $login_dienst, $coopie_name, $row['telefon'], ''
+  );
+  sql_update( 'sessions', $session_id, array( 'dienstkontrollblatt_id' => $dienstkontrollblatt_id ) );
 }
 
 if( $angemeldet ) {
@@ -295,9 +314,9 @@ open_form( "url=$foodsoftdir/index.php", 'login=login' );
       open_fieldset( 'small_form', '', ( $FC_acronym == 'LS' ? 'Kontrollblatt' : 'Dienstkontrollblatt' ) );
         open_div( 'newfield' );
           ?> <label>Dein Name:</label>
-             <input type='text' size='20' name='coopie_name' value='<?php echo $coopie_name; ?>'>
+             <input type='text' size='20' name='coopie_name' id='coopie_name' maxlength='50' value='<?php echo $coopie_name; ?>'>
              <label style='padding-left:4em;'>Telefon:</label>
-             <input type='text' size='20' name='telefon' value='<?php $telefon; ?>'> <?php
+             <input type='text' size='20' name='telefon' value='<?php echo $telefon; ?>'> <?php
         close_div();
         open_div( 'newfield' );
           ?> <label>Notiz fuers Dienstkontrollblatt:</label>
@@ -322,8 +341,22 @@ open_javascript( "
     document.getElementById('dienstform').style.display = 'none';
     document.getElementById('nodienstform').style.display = 'block';
   }
-  \$('$login_form_id').onsubmit = pick_login_text;
-  document.observe('dom:loaded', pick_login_text);
+  // der Browser merkt sich den zuletzt eingetragenen Namen; ohne localStorage bleibt das Feld eben leer
+  function name_merken() {
+    var name = \$('coopie_name').value.strip();
+    try {
+      if( name && document.getElementById('dienstform').style.display != 'none' )
+        window.localStorage.setItem( 'foodsoft_coopie_name', name );
+    } catch( e ) {}
+  }
+  function name_vorschlagen() {
+    try {
+      if( ! \$('coopie_name').value )
+        \$('coopie_name').value = window.localStorage.getItem( 'foodsoft_coopie_name' ) || '';
+    } catch( e ) {}
+  }
+  \$('$login_form_id').onsubmit = function() { pick_login_text(); name_merken(); };
+  document.observe('dom:loaded', function() { pick_login_text(); name_vorschlagen(); } );
 " );
 
 function nur_fuer_dienst() {

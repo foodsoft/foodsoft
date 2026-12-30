@@ -459,7 +459,7 @@ $tables = [
       , 'extra' => ''
       ]
     , 'name' => [
-        'type' =>  "text"
+        'type' =>  "varchar(100)"
       , 'null' => 'NO'
       , 'default' => null
       , 'extra' => ''
@@ -479,7 +479,7 @@ $tables = [
     ]
   , 'indices' => [
       'PRIMARY' => [ 'unique' => 1, 'collist' => 'id' ]
-    , 'secondary' => [ 'unique' => 1, 'collist' => 'dienst, gruppen_id, datum' ]
+    , 'secondary' => [ 'unique' => 1, 'collist' => 'dienst, gruppen_id, datum, name' ]
     ]
   ]
 , 'gesamtbestellungen' => [
