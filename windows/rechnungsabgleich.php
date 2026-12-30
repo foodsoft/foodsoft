@@ -124,16 +124,25 @@ if( $action == 'uebernehmen' ) {
   #abgleich_beleg .blatt { flex:1 1 0; min-height:0; overflow:auto; border:1px solid #808080; }
   #abgleich_beleg iframe { display:block; width:100%; height:100%; border:none; }
   #abgleich_beleg .erechnung { padding:0 1em; }
-  @media screen and (max-width:1499.98px) {
-    #abgleich_beleg.sichtbar { position:fixed; left:0; right:0; bottom:0; height:50vh; z-index:10; padding:0.5ex 1ex;
-                               background:#ffffff; border-top:3px solid #808080; }
-    html.mit_beleg { scroll-padding-bottom:50vh; }
-    html.mit_beleg #abgleich_spalten { padding-bottom:calc( 50vh + 1em ); }
+  /* mit Rechnung fuellt die Seite genau das Fenster, gescrollt wird nur in den beiden Bereichen */
+  @media screen {
+    html.mit_beleg body { display:flex; flex-direction:column; height:100vh; box-sizing:border-box; overflow:hidden; }
+    html.mit_beleg #header { flex:none; }
+    html.mit_beleg #payload { flex:1 1 0; min-height:0; display:flex; flex-direction:column; overflow:auto; }
+    html.mit_beleg #payload > * { flex-shrink:0; }
+    html.mit_beleg #abgleich_spalten { flex:1 1 0; min-height:20em; display:flex; flex-direction:column; gap:1ex; }
+    html.mit_beleg #abgleich_links, #abgleich_beleg.sichtbar { flex:1 1 0; min-width:0; min-height:0; }
+    html.mit_beleg #abgleich_links { overflow:auto; }
+    #abgleich_beleg.sichtbar { border-top:3px solid #808080; padding-top:1ex; }
   }
   @media screen and (min-width:1500px) {
-    #abgleich_spalten { display:flex; gap:1.5em; align-items:flex-start; }
-    #abgleich_links { flex:3 1 0; min-width:0; }
-    #abgleich_beleg.sichtbar { flex:2 1 0; min-width:0; position:sticky; top:1ex; height:calc( 100vh - 2ex ); }
+    html.mit_beleg #abgleich_spalten { flex-direction:row; gap:1em; }
+    html.mit_beleg #abgleich_links { flex-grow:2; }  /* die Tabelle braucht gut 1000 Pixel */
+    #abgleich_beleg.sichtbar { border-top:none; padding-top:0; }
+  }
+  @media screen and (min-width:1750px) {
+    html.mit_beleg #abgleich_links { flex-grow:3; }
+    #abgleich_beleg.sichtbar { flex-grow:2; }
   }
   #abgleich_ausgabe > * { margin:0.7em 0; }
   #abgleich_ausgabe .abweichend { background-color:#ffffa0; }
