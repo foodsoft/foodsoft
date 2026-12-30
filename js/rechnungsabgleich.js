@@ -524,7 +524,7 @@ var Rechnungsabgleich = (function() {
   }
 
   // o: { auswahl (Dateifeld), ausgabe (Element), abrechnung_id, bestellungen: { id: Name }, produkte, weitere, gemerkt, adressen }
-  // Fuer die Links zu den Produkten gibt es Elemente mit id "abgleich_<bestell_id>_<produkt_id>".
+  // Fuer die Links zu Preis und Verteilung gibt es Elemente mit id "abgleich_<bestell_id>_<produkt_id>" und "verteilung_...".
   function starten( o ) {
     const merkname = 'rechnungsabgleich_' + o.abrechnung_id;
     let rechnungen = {};      // nach Rechnungsnummer
@@ -561,9 +561,10 @@ var Rechnungsabgleich = (function() {
       return knoten( 'label', 'haken', [ f, ' ' + text ] );
     }
 
-    function preisLink( p, text ) {
-      const vorlage = document.getElementById( 'abgleich_' + p.bestell_id + '_' + p.id );
-      if( ! vorlage )
+    // art: 'abgleich' (Preis) oder 'verteilung'
+    function produktLink( art, p, text ) {
+      const vorlage = document.getElementById( art + '_' + p.bestell_id + '_' + p.id );
+      if( ! vorlage || ! vorlage.firstElementChild )
         return text;
       const a = vorlage.firstElementChild.cloneNode( true );
       a.textContent = text;
@@ -575,10 +576,10 @@ var Rechnungsabgleich = (function() {
       if( ! z.produkte.length )
         return knoten( 'td', '', z.name );
       if( Object.keys( o.bestellungen ).length < 2 )
-        return knoten( 'td', '', preisLink( z.produkte[0], z.name ) );
+        return knoten( 'td', '', produktLink( 'abgleich', z.produkte[0], z.name ) );
       const td = knoten( 'td', '', z.name );
       z.produkte.forEach( function( p ) {
-        td.appendChild( knoten( 'div', 'small', [ preisLink( p, o.bestellungen[ p.bestell_id ] ), ': '
+        td.appendChild( knoten( 'div', 'small', [ produktLink( 'abgleich', p, o.bestellungen[ p.bestell_id ] ), ': '
         , knoten( 'span', z.preisFalsch.indexOf( p.bestell_id ) >= 0 ? 'abweichend' : ''
                 , zahl( p.menge ) + ' × ' + preisText( p.preis ) ) ] ) );
       } );
@@ -887,8 +888,9 @@ var Rechnungsabgleich = (function() {
       const zuviel = o.produkte.filter( p => ( p.verteilt - p.menge ) * p.lv_faktor > 0.01 );
       if( zuviel.length )
         o.ausgabe.appendChild( knoten( 'div', 'warn', [ 'Mehr verteilt als geliefert, bitte in der Verteilliste prüfen:'
-        , knoten( 'ul', '', zuviel.map( p => knoten( 'li', '', p.name + ': verteilt ' + zahl( p.verteilt ) + ', geliefert '
-                                                     + zahl( p.menge ) + ' × ' + p.anzeige ) ) ) ] ) );
+        , knoten( 'ul', '', zuviel.map( p => knoten( 'li', '', [ produktLink( 'verteilung', p, p.name )
+          , ( Object.keys( o.bestellungen ).length > 1 ? ' (' + o.bestellungen[ p.bestell_id ] + ')' : '' )
+            + ': verteilt ' + zahl( p.verteilt ) + ', geliefert ' + zahl( p.menge ) + ' × ' + p.anzeige ] ) ) ) ] ) );
     }
 
     async function lesen( datei ) {
