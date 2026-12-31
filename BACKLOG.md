@@ -177,6 +177,16 @@ Alle durch Lesen des Codes gefunden. Nur bei A1 ist die Ursache nachgestellt (Da
 - [ ] **C1 Unterschiede als Konfiguration** (M): Dienst 6, Zwischenstatus der Abrechnung, Rechte von Dienst 3, zweites
       Schwarzes Brett, Basarkauf und Kontoimport als Leitvariablen statt als Branches.
 - [ ] **C2 Dienste als Tabelle statt `enum`** (M): Name, Rechte und Teilnahme am Rotationsplan je Coop einstellbar.
+- [ ] **C4 Dienst im Dienstplan = Dienst bei der Anmeldung** (S–M je Schritt, nach C1): In der `guteluise` steht der Bestelldienst als Dienst 3 im
+      Dienstplan, muss sich aber mit Dienst IV anmelden, weil Bestellungen, Kataloge, Preise und Bestellen für den Basar nur dort gehen. Im
+      Dienstkontrollblatt sind Bestelldienst und Abrechnung darum nicht zu unterscheiden, und III heißt in der Auswahl „Kellerdienst“.
+      - **Die Leute sind daran gewöhnt**: Nummern bleiben, niemandem wird etwas weggenommen, IV darf weiter alles.
+      - **Schritt 1**: Aufgabe neben der Nummer anzeigen, bei Anmeldung, Wechsel und im Dienstplan („III Bestellen“, „IV Abrechnung“). Texte je
+        Coop als Leitvariable. Hilft sofort, solange dort auch steht, dass zum Bestellen noch IV nötig ist.
+      - **Schritt 2**: III darf zusätzlich, was der Bestelldienst braucht. Statt `hat_dienst(4)` an den betroffenen Stellen ein benanntes
+        Recht prüfen (z. B. „bestellungen“, „basarbestellung“, „kataloge“), Zuordnung Recht → Dienste je Coop einstellbar (C2).
+      - **Vorsicht**: Mit IV bestellt man für den Basar; III müsste sich genauso verhalten, samt blauer Seite. Bei der `nahrungskette`
+        bedeutet Dienst 3 etwas anderes (Basar, Pfandzettel, Vorbereitung der Abrechnung), also nicht fest einbauen.
 - [ ] **C3 Ein gemeinsamer Versionsraum für das Schema** (M): Versionen 45, 10002 und 20002 zusammenführen und auf nummerierte
       Migrationsdateien umstellen, bewusst beim Deployment ausgeführt.
 
