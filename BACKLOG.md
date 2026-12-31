@@ -398,20 +398,22 @@ Ausgewertet an 19 gescannten Blättern einer Woche (fünf Lieferanten, nicht im 
       - Danach Schwund laufend zeigen: Bestand gegen letzte Zählung, älteste Reste zuerst. Erst sinnvoll, wenn kaum noch Papier aussteht.
       - Für Leute ohne Smartphone einfache Ansicht am Rechner im Raum.
 
-- [ ] **V11 Ziffernfeld im Basarkauf** (S–M, `guteluise`, `windows/basar_kauf.php`): Gewichte einzugeben ist unbequem: in das kleine Feld tippen,
-      alte Zahl löschen, Systemtastatur verdeckt die Seite. Plus und Minus springen um eine Verteileinheit (z. B. 100 g) und nützen bei
-      Wiegeware meist nichts.
-      - Großes 3×4-Ziffernfeld fest auf dem Schirm (Ziffern, Rücktaste, Löschen), Systemtastatur bleibt zu (`inputmode="none"`).
-      - Bei Gewicht (g, kg) Ziffernfeld statt Plus/Minus, Menge anfangs leer, „Zahlen“ erst nach einer Eingabe. Bei Stückware Plus/Minus
-        behalten, Ziffernfeld erst beim Tippen auf die Menge.
-      - Gramm als ganze Zahl; die Waage zeigt kg mit drei Nachkommastellen, also genügt es, die Ziffern abzutippen. Preis und Umrechnung
-        („285 g = 0.285 kg“) laufend mitzeigen.
-      - Heute prüft weder Browser noch Server, ob mehr gekauft wird, als im Basar ist. Dann nachfragen („Im Basar sind nur 1200 g. Trotzdem
-        2850 g?“), nicht verbieten: Der Bestand stimmt nicht immer.
-      - Als eigener Baustein, den auch Inventur und Verteilmodus (V4) benutzen; hier zuerst erproben.
-      - Text statt Symbole kommt besser an. Übrig sind die grünen Pfeile in Produkt- und Lieferungsliste und der blaue Haken der Inventur.
-      - Die abgeschaltete Frage nach der Restmenge nach dem Kauf (`withInventory = false`) verwirrte viele. Code entfernen, soweit ihn die
-        Inventur nicht braucht.
+- [x] **V11 Ziffernfeld im Basarkauf** (S–M, `guteluise`, `windows/basar_kauf.php`; gebaut 2026-12-31): Gewichte einzugeben war unbequem: in das
+      kleine Feld tippen, alte Zahl löschen, Systemtastatur verdeckt die Seite.
+      - Baustein `js/ziffernfeld.js` (3×4-Ziffernfeld, Plus/Minus, Umrechnung „285 g = 0.285 kg“) für Kauf und Inventur, gedacht auch für
+        den Verteilmodus (V4). Die Systemtastatur bleibt zu, eine echte Tastatur geht weiter.
+      - Wiegeware: Ziffernfeld sofort offen, Menge leer. Als Wiegeware gilt Ware in g, deren V-Einheit von der L-Einheit abweicht oder
+        1000 g ist; das trifft 714 der 725 krummen Basarkäufe in g. Packungen (150 g / 150 g) und Stückware behalten Plus/Minus,
+        das Ziffernfeld kommt dort beim Tippen auf die Menge.
+      - Mehr als im Basar: Der Browser fragt nach, der Server verbietet nichts. Er kennt den Bestand vom Laden der Seite.
+      - Inventur: zeigt den Unterschied zum Bestand; nur noch mit Dienst 4.
+      - Nebenbei behoben: Nach einem Kauf sank der Bestand nur in einer der beiden Listen (Barcode oder Suche).
+- [ ] **V12 Laufende Inventur beim Kauf** (S–M, `guteluise`, offen, ob gewünscht): Nach jedem Kauf fragte der Basarkauf früher „Wieviel ist
+      noch übrig?“. Das verwirrte viele und war zuletzt abgeschaltet, manche vermissen es aber. Falls es wiederkommt, dann verbessert, z. B. nur
+      bei wenig Rest oder lange nicht gezählter Ware, und klar als freiwillig erkennbar.
+      - Mit V11 aus dem Code entfernt. Nachschlagen: `git show afec5fa:windows/basar_kauf.php`, dort `withInventory`,
+        `openCheckRemaining()` und der Bereich `check-remaining`.
+      - Zum Wiedereinführen: `openEnterAmount()` für die Zählung nach dem Kauf mitbenutzen, die Aktion `inventur` wieder für Dienst 0 zulassen.
 
 ## G. Rechnungen und Pfand
 
