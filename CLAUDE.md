@@ -42,6 +42,7 @@ Skript **ohne** HTML-Kopf (für PDF, CSV und JSON).
 | `js/terra_lesen.js` | Ruft `js/terra_worker.js` von der Seite aus auf |
 | `js/rechnungsabgleich.js` | Rechnung (XML, Terra-PDF oder PDF-Tabelle) mit der Bestellung vergleichen, Werte auf Knopfdruck übernehmen; Fenster `windows/rechnungsabgleich.php` |
 | `js/verteilliste.js` | Verteilzettel übertragen: je Produkt speichern, Summenkontrolle, Wiegedifferenzen; Fenster `windows/produktverteilung.php` |
+| `js/ziffernfeld.js` | Menge eingeben mit 3×4-Ziffernfeld statt Systemtastatur (ab `guteluise`); Fenster `windows/basar_kauf.php` |
 | `js/pfand_tabelle.js` | Pfandzettel sortieren, Einträge auf eine Position verschieben |
 | `js/pfand_vorfuellen.js` | Pfandzettel aus Terra-Rechnung vorausfüllen (`windows/pfandverpackungen.php`), nur im Browser |
 | `structure.php` | Soll-Schema als PHP-Array, genutzt von `setup.php` |
@@ -141,7 +142,7 @@ ausgegeben werden. Jede Antwort liefert `next_itan` für den Folge-Request.
 ## Entwickeln und Prüfen
 
 Lokale Testumgebung mit Docker und erste automatische Tests: [test/README.md](test/README.md) (`test/umgebung.sh start | daten | test`).
-Die Tests decken nur Verteilliste, Zauberstab, E-Rechnung, Pfand, Rechnungsabgleich, Ersatzlieferungen, Sammelrechnungen, Dienstkontrollblatt, Dienstwechsel, Rückweg ins Wiki und Bestellziel (Basar/Gruppe) ab, CI gibt es nicht. Mindestprüfung nach Änderungen:
+Die Tests decken nur Verteilliste, Zauberstab, E-Rechnung, Pfand, Rechnungsabgleich, Ersatzlieferungen, Sammelrechnungen, Dienstkontrollblatt, Dienstwechsel, Rückweg ins Wiki, Bestellziel (Basar/Gruppe) und (ab `guteluise`) Basarkauf ab, CI gibt es nicht. Mindestprüfung nach Änderungen:
 
 ```sh
 git diff --name-only | grep '\.php$' | xargs -r -n1 php -l
