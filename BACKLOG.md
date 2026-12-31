@@ -382,6 +382,21 @@ Ausgewertet an 19 gescannten Blättern einer Woche (fünf Lieferanten, nicht im 
       - Danach Schwund laufend zeigen: Bestand gegen letzte Zählung, älteste Reste zuerst. Erst sinnvoll, wenn kaum noch Papier aussteht.
       - Für Leute ohne Smartphone einfache Ansicht am Rechner im Raum.
 
+- [ ] **V11 Ziffernfeld im Basarkauf** (S–M, `guteluise`, `windows/basar_kauf.php`): Gewichte einzugeben ist unbequem: in das kleine Feld tippen,
+      alte Zahl löschen, Systemtastatur verdeckt die Seite. Plus und Minus springen um eine Verteileinheit (z. B. 100 g) und nützen bei
+      Wiegeware meist nichts.
+      - Großes 3×4-Ziffernfeld fest auf dem Schirm (Ziffern, Rücktaste, Löschen), Systemtastatur bleibt zu (`inputmode="none"`).
+      - Bei Gewicht (g, kg) Ziffernfeld statt Plus/Minus, Menge anfangs leer, „Zahlen“ erst nach einer Eingabe. Bei Stückware Plus/Minus
+        behalten, Ziffernfeld erst beim Tippen auf die Menge.
+      - Gramm als ganze Zahl; die Waage zeigt kg mit drei Nachkommastellen, also genügt es, die Ziffern abzutippen. Preis und Umrechnung
+        („285 g = 0.285 kg“) laufend mitzeigen.
+      - Heute prüft weder Browser noch Server, ob mehr gekauft wird, als im Basar ist. Dann nachfragen („Im Basar sind nur 1200 g. Trotzdem
+        2850 g?“), nicht verbieten: Der Bestand stimmt nicht immer.
+      - Als eigener Baustein, den auch Inventur und Verteilmodus (V4) benutzen; hier zuerst erproben.
+      - Text statt Symbole kommt besser an. Übrig sind die grünen Pfeile in Produkt- und Lieferungsliste und der blaue Haken der Inventur.
+      - Die abgeschaltete Frage nach der Restmenge nach dem Kauf (`withInventory = false`) verwirrte viele. Code entfernen, soweit ihn die
+        Inventur nicht braucht.
+
 ## G. Rechnungen und Pfand
 
 Heute gleicht Dienst 4 Liefermengen, Preise und Pfand von Hand ab (`lieferschein`, `pfandzettel`, `abrechnung`). Rechnungen kommen
