@@ -24,8 +24,9 @@
 // menu entry for admin plugins
 // $lang['menu'] = 'Your menu entry';
 
-// custom language strings for the plugin
-// $lang['fixme'] = 'FIXME';
+// gesperrte Seite ohne Anmeldung, siehe action.php
+$lang['denied_hint']  = 'You are not logged in.';
+$lang['denied_login'] = 'Log in with Foodsoft';
 
 
 
