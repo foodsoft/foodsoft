@@ -25,6 +25,12 @@ if( ! $angemeldet ) {
   exit();
 }
 
+// Anmeldung kam aus dem DokuWiki: dorthin zurueck, mit Dienst erst nach "Wer und was?" (windows/dienstperson.php)
+if( ! $person_waehlen && ! $dienstwechsel_problem && wiki_rueckweg() ) {
+  header( 'Location: ' . wiki_rueckweg(), true, 303 );
+  exit();
+}
+
 // Formular wurde verworfen, weil in einem anderen Fenster der Dienst gewechselt wurde:
 $dienstwechsel_meldung = '';
 if( $formular_dienst !== false ) {

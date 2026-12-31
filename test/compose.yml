@@ -15,6 +15,7 @@ services:
       mysql_db_user: foodsoft
       mysql_db_password: foodsoft
       foodsoftbase: /foodsoft
+      wikibase: /wiki  # ohne DokuWiki, nur fuer die Links dorthin
       TZ: Europe/Berlin
     depends_on:
       db:

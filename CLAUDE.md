@@ -141,7 +141,7 @@ ausgegeben werden. Jede Antwort liefert `next_itan` für den Folge-Request.
 ## Entwickeln und Prüfen
 
 Lokale Testumgebung mit Docker und erste automatische Tests: [test/README.md](test/README.md) (`test/umgebung.sh start | daten | test`).
-Die Tests decken nur Verteilliste, Zauberstab, E-Rechnung, Pfand, Rechnungsabgleich, Ersatzlieferungen, Sammelrechnungen, Dienstkontrollblatt, Dienstwechsel und Bestellziel (Basar/Gruppe) ab, CI gibt es nicht. Mindestprüfung nach Änderungen:
+Die Tests decken nur Verteilliste, Zauberstab, E-Rechnung, Pfand, Rechnungsabgleich, Ersatzlieferungen, Sammelrechnungen, Dienstkontrollblatt, Dienstwechsel, Rückweg ins Wiki und Bestellziel (Basar/Gruppe) ab, CI gibt es nicht. Mindestprüfung nach Änderungen:
 
 ```sh
 git diff --name-only | grep '\.php$' | xargs -r -n1 php -l

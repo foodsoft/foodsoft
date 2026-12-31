@@ -175,7 +175,8 @@ Alle durch Lesen des Codes gefunden. Nur bei A1 ist die Ursache nachgestellt (Da
       angemeldet lesen, zeigte es nach dem Abmelden oder beim Öffnen eines Links das eigene Anmeldeformular von DokuWiki, das niemand
       auswertet, und erst danach das der Foodsoft. Jetzt steht dort nur ein Knopf „Mit der Foodsoft anmelden“ (`action.php`).
       - **Einspielen**: Liegt das Plugin als Kopie im Wiki, den ganzen Ordner `authfoodsoft` neu kopieren (`action.php` und `lang/` sind neu).
-      - **Offen**: Nach der Anmeldung landet man im Hauptmenü der Foodsoft statt auf der Wiki-Seite, von der man kam.
+      - **Rückweg**: Nach der Anmeldung geht es zur Wiki-Seite zurück, von der man kam, mit Dienst erst nach „Wer und was?“. Das Plugin gibt dafür
+        nur die ID der Seite weiter; die Adresse kommt aus `wikibase`.
 
 ## C. Branches zusammenführen
 
