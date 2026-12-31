@@ -202,6 +202,8 @@ close_div();
 open_div( 'tab max10', 'id="enter-amount"' );
   open_tag( 'h1', '', 'id="produkt_name"', '' );
   open_div( 'smalll', 'id="lieferung"', '' );
+  if( ! $nur_inventur ) // damit man ungefähr passende Reste ganz nehmen kann, statt krumme Grammreste übrig zu lassen
+    open_div( 'mengenbestand', 'id="bestand"', '' );
   open_div( '', 'id="mengeneingabe"', '' );
   // Kauf: Preis; Inventur: Vergleich mit dem berechneten Bestand
   open_div( 'mengenergebnis', 'id="mengenergebnis"', '' );
@@ -707,6 +709,9 @@ function openEnterAmount() {
   $('produkt_name').textContent = currentProduct.produkt_name;
   $('lieferung').textContent = 'Lieferung vom ' + formatDate(new Date(currentProduct.lieferdatum)) + ': ' + currentProduct.bestellung;
 
+  if( !onlyInventory )
+    $('bestand').textContent = 'Rechnerisch im Basar: ' + ( bestand > 0 ? bestandText() : 'nichts mehr' );
+
   // Wiegeware: Menge leer lassen, damit wirklich gewogen wird. Sonst beim Kauf eine Einheit, bei der Inventur den Bestand vorgeben.
   let wert = null;
   if( onlyInventory ) {
@@ -767,8 +772,12 @@ function confirmAmount() {
     book( 'inventur', menge, inventorySuccess );
     return;
   }
+  // Gramm lassen sich nur ganz eingeben, also bei 212.5 g auch 213 g ohne Frage annehmen:
+  let bestand = Math.round( currentProduct.basarmenge * currentProduct.verteilmult * 1000 ) / 1000;
+  if( bestand > 0 && [ 'g', 'ml' ].includes( currentProduct.verteileinheit ) )
+    bestand = Math.ceil( bestand );
   // Der Bestand stimmt nicht immer, also nur nachfragen:
-  if( menge > currentProduct.basarmenge * currentProduct.verteilmult + 0.001 ) {
+  if( menge > bestand + 0.001 ) {
     $('confirm-amount-produkt_name').textContent = currentProduct.produkt_name;
     $('confirm-amount-frage').textContent
       = ( currentProduct.basarmenge > 0 ? `Im Basar sind rechnerisch nur ${bestandText()}.` : 'Laut Foodsoft ist davon nichts mehr im Basar.' )

@@ -1198,6 +1198,12 @@ div.ziffernfeld button.wort {
   font-size: 16px;
 }
 
+div.mengenbestand {
+  margin-top: 4px;
+  text-align: center;
+  font-weight: bold;
+}
+
 div.mengenergebnis {
   margin: 8px 0;
   text-align: center;

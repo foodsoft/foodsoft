@@ -42,6 +42,7 @@ Diese Frage kommt nur, wenn das Produkt aus mehreren Lieferungen da ist. Verglei
 
   * **Stückzahl:** mit **+** und **−** anpassen. Tippst du auf die Zahl, erscheint ein Ziffernfeld, auch für halbe Stücke („0.5“).
   * **Gewicht:** die Ziffern von der Waage auf dem Ziffernfeld abtippen, für 0.285 kg also 285. Darunter steht zur Kontrolle „285 g = 0.285 kg“.
+  * **Den Rest nehmen:** Über der Menge steht, wie viel „rechnerisch im Basar“ ist. Nimmst du alles, und die Waage zeigt fast dasselbe (120 statt 125 g), gib den rechnerischen Wert ein. Sonst bleibt ein Rest stehen, den es nicht gibt.
   * Preis und Lieferdatum prüfen, dann auf **„Zahlen“** tippen.
   * Kommt die Frage „Im Basar sind rechnerisch nur … Trotzdem …?“, prüfe die Zahl noch einmal. Stimmt sie, tippe auf „Trotzdem zahlen“: Der Bestand in der Foodsoft ist nicht immer richtig.
 
