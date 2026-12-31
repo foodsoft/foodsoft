@@ -211,12 +211,16 @@ die Dienste organisieren sich gut selbst. Es fehlen Versand, Zeitsteuerung und E
       - Bestellwert je Lieferant und ob beim Verteilen noch Leute fehlen: kann die Foodsoft aus Bestellungen und Dienstplan füllen.
       - Ersatz (Nummer und Name alt → neu) und „liefert nicht“ (Nummer und Name): heute von Hand. Besser einmal in der Foodsoft je
         Produkt vermerken („fällt aus“, „Ersatz: Nummer“); daraus entstehen Mailtext, Hinweis auf der Verteilliste und die Vorarbeit für
-        die Abrechnung. Dieselben Regeln wie G13, nur früher und von Hand ausgelöst. Klären, woher die Angaben kommen (Webshop?) und ob
-        sie sich einfügen lassen.
+        die Abrechnung. Dieselben Regeln wie G13, nur früher und von Hand ausgelöst.
+      - Quelle bei Terra: Der Webshop lehnt manche Produkte schon beim Hochladen der CSV-Datei ab, weitere Ausfälle stehen evtl. erst im
+        Avis (G13). Ausprobieren, ob sich die Meldung kopieren und in der Foodsoft einfügen lässt; das Hochladen füllt nur den
+        Warenkorb, ist also gefahrlos. Bei Absprachen am Telefon bleibt die Eingabe von Hand.
       - Freitext bleibt möglich. Abgrenzung zu D8: D10 geht einmal an alle, D8 am Vortag nur an betroffene Gruppen.
-- [ ] **D11 Erinnerung an den Verteildienst** (S, mit D3): wöchentliche Mail an die Eingeteilten. Heute ein langer Text, der jedes Mal ganz
-      gelesen werden soll; Neues geht darin unter. Kurz halten: wer ist eingeteilt, Umfang, was ist diese Woche besonders, die
-      Aufgaben für den Vortag (drucken, kühlen, Telefon), alles andere als Link ins Wiki. Keine Zugangsdaten in Mails.
+- [ ] **D11 Erinnerung an den Verteildienst** (S, mit D3): wöchentliche Mail an die Eingeteilten. Heute bewusst ausführlich, damit alles
+      Nötige an einer Stelle steht. Lange Mails werden aber ebenso leicht überlesen wie Links. Darum beides: oben höchstens fünf Zeilen,
+      jede Woche neu aus der Foodsoft (Eingeteilte, Umfang, Besonderes, Aufgaben für den Vortag), darunter die vollständige Anleitung.
+      Hinweise zu einzelnen Lieferungen zusätzlich auf die ausgedruckte Verteilliste, dort liest man sie im richtigen Moment (z. B.
+      bei Fisch „Gewicht und Preis je Päckchen“, Text am Lieferanten hinterlegt). Keine Zugangsdaten in Mails.
 
 ## E. Datenbankschicht
 
