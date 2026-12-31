@@ -206,13 +206,17 @@ die Dienste organisieren sich gut selbst. Es fehlen Versand, Zeitsteuerung und E
       - **Stufe 2**: Foodsoft verschickt ihn selbst, nach Vorschau und Klick. Auslöser ist „Rechnung geprüft“ (G14), nicht der Abschluss.
       - Zu klären: Schulden weiter namentlich an alle oder nur an die betroffene Gruppe.
 
-- [ ] **D10 Mail nach dem Bestellen („Mittwochsmail“)** (S als Textvorschlag, Versand nach D1; Beispiel folgt): Der Bestelldienst schreibt sie
-      wöchentlich von Hand. Sie bereitet den Verteildienst auf den Umfang der Lieferung vor und nennt allen z. B. ausfallende Produkte.
-      - Aus der Foodsoft: je Lieferant Liefertag, Zahl der Produkte und Gebinde, Wiegeware; dazu, was mangels voller Gebinde nicht
-        zustande kam. Ausfälle beim Lieferanten trägt der Bestelldienst ein, bis G13 sie liefert. Freitext bleibt möglich.
-      - Abgrenzung zu D8: D10 geht einmal an alle, D8 am Vortag nur an betroffene Gruppen.
-- [ ] **D11 Erinnerung an den Verteildienst** (S, mit D3; Beispiel folgt): wöchentliche Mail mit Verfahrenshinweisen an die Eingeteilten der Woche.
-      Fester Text als Vorlage, Namen und Lieferungen aus der Foodsoft, Einzelheiten als Link ins Wiki statt in der Mail.
+- [ ] **D10 Mail nach dem Bestellen („Mittwochsmail“)** (S als Textvorschlag, Versand nach D1): Der Bestelldienst schreibt sie
+      wöchentlich von Hand. Sie bereitet den Verteildienst auf den Umfang vor und nennt allen Ausfälle und Ersatz. Aufbau eines Beispiels:
+      - Bestellwert je Lieferant und ob beim Verteilen noch Leute fehlen: kann die Foodsoft aus Bestellungen und Dienstplan füllen.
+      - Ersatz (Nummer und Name alt → neu) und „liefert nicht“ (Nummer und Name): heute von Hand. Besser einmal in der Foodsoft je
+        Produkt vermerken („fällt aus“, „Ersatz: Nummer“); daraus entstehen Mailtext, Hinweis auf der Verteilliste und die Vorarbeit für
+        die Abrechnung. Dieselben Regeln wie G13, nur früher und von Hand ausgelöst. Klären, woher die Angaben kommen (Webshop?) und ob
+        sie sich einfügen lassen.
+      - Freitext bleibt möglich. Abgrenzung zu D8: D10 geht einmal an alle, D8 am Vortag nur an betroffene Gruppen.
+- [ ] **D11 Erinnerung an den Verteildienst** (S, mit D3): wöchentliche Mail an die Eingeteilten. Heute ein langer Text, der jedes Mal ganz
+      gelesen werden soll; Neues geht darin unter. Kurz halten: wer ist eingeteilt, Umfang, was ist diese Woche besonders, die
+      Aufgaben für den Vortag (drucken, kühlen, Telefon), alles andere als Link ins Wiki. Keine Zugangsdaten in Mails.
 
 ## E. Datenbankschicht
 
@@ -363,6 +367,8 @@ Ausgewertet an 19 gescannten Blättern einer Woche (fünf Lieferanten, nicht im 
       - Beim Verteilen am Smartphone anlegen: EAN scannen (Treffer im Katalog übernimmt Name, Einheit, Preis), sonst Name, Menge und
         geschätzter Preis. Gilt als „vorläufig“; die Abrechnung ordnet es im Rechnungsabgleich der Position zu (wie „In Lieferschein
         übernehmen“), Preis und Menge folgen dann der Rechnung.
+      - Nicht bestellte Trockenware geht heute ungeöffnet zurück und gehört nicht in den Basar. Betroffen sind Ersatz und zu viel
+        gelieferte Frischware. Sinnvoll ist daher auch „geht zurück“ als Auswahl, als Merkposten für die Reklamation.
       - Mit dem Avis (G13) entfällt das für den Großhandel weitgehend, für die anderen Lieferanten nicht.
 - [ ] **V10 Basarkauf ohne Papierliste** (M, `guteluise`): Die Papierlisten werden nur alle paar Wochen nachgetragen und sind oft schwer zu lesen.
       Schwund fällt dadurch spät auf. Papier braucht es vor allem, wenn das Produkt nicht zu finden ist (EAN falsch, fehlt oder noch nicht angelegt).
