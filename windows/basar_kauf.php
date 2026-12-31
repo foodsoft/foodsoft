@@ -771,7 +771,7 @@ function confirmAmount() {
   if( menge > currentProduct.basarmenge * currentProduct.verteilmult + 0.001 ) {
     $('confirm-amount-produkt_name').textContent = currentProduct.produkt_name;
     $('confirm-amount-frage').textContent
-      = ( currentProduct.basarmenge > 0 ? `Im Basar sind nur ${bestandText()}.` : 'Laut Foodsoft ist davon nichts mehr im Basar.' )
+      = ( currentProduct.basarmenge > 0 ? `Im Basar sind rechnerisch nur ${bestandText()}.` : 'Laut Foodsoft ist davon nichts mehr im Basar.' )
       + ` Trotzdem ${mult_view( menge )} ${currentProduct.verteileinheit}?`;
     tab( 'confirm-amount' );
     return;

@@ -43,7 +43,7 @@ Diese Frage kommt nur, wenn das Produkt aus mehreren Lieferungen da ist. Verglei
   * **Stückzahl:** mit **+** und **−** anpassen. Tippst du auf die Zahl, erscheint ein Ziffernfeld, auch für halbe Stücke („0.5“).
   * **Gewicht:** die Ziffern von der Waage auf dem Ziffernfeld abtippen, für 0.285 kg also 285. Darunter steht zur Kontrolle „285 g = 0.285 kg“.
   * Preis und Lieferdatum prüfen, dann auf **„Zahlen“** tippen.
-  * Kommt die Frage „Im Basar sind nur … Trotzdem …?“, prüfe die Zahl noch einmal. Stimmt sie, tippe auf „Trotzdem zahlen“: Der Bestand in der Foodsoft ist nicht immer richtig.
+  * Kommt die Frage „Im Basar sind rechnerisch nur … Trotzdem …?“, prüfe die Zahl noch einmal. Stimmt sie, tippe auf „Trotzdem zahlen“: Der Bestand in der Foodsoft ist nicht immer richtig.
 
 „Kauf eingetragen!“ heißt: fertig. Danach kannst du gleich das nächste Produkt scannen.
 
