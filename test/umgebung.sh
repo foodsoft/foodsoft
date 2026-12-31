@@ -50,14 +50,16 @@ case "${1:-}" in
     docker compose exec -T -w /var/www/html/foodsoft web php test/dienst_person_test.php
     docker compose exec -T -w /var/www/html/foodsoft web php test/dienstwechsel_test.php
     docker compose exec -T -w /var/www/html/foodsoft web php test/wiki_rueckweg_test.php
+    docker compose exec -T -w /var/www/html/foodsoft web php test/basar_kauf_test.php
     if command -v node >/dev/null; then
       node zauberstab_test.js
       node verteilliste_test.js
+      node ziffernfeld_test.js
       node erechnung_test.js
       node pfand_test.js
       node rechnungsabgleich_test.js
     else
-      echo "node fehlt: Zauberstab, E-Rechnung, Terra-Pfand und Rechnungsabgleich nicht getestet"
+      echo "node fehlt: Zauberstab, Verteilliste, Ziffernfeld, E-Rechnung, Terra-Pfand und Rechnungsabgleich nicht getestet"
     fi
     ;;
   stop)

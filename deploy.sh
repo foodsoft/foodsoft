@@ -200,6 +200,7 @@ chmod 644 js/terra_lesen.js
 chmod 644 js/terra_worker.js
 chmod 644 js/tooltip.js
 chmod 644 js/verteilliste.js
+chmod 644 js/ziffernfeld.js
 chmod 644 leitvariable.php
 chmod 644 links_und_parameter
 chmod 755 setup.php
@@ -214,6 +215,7 @@ chmod 644 test/.htaccess
 chmod 644 test/Dockerfile
 chmod 644 test/README.md
 chmod 644 test/apache.conf
+chmod 644 test/basar_kauf_test.php
 chmod 644 test/compose.yml
 chmod 644 test/dienst_person_test.php
 chmod 644 test/dienstplan_test.php
@@ -236,6 +238,7 @@ chmod 644 test/verteilliste_test.js
 chmod 644 test/verteilliste_test.php
 chmod 644 test/wiki_rueckweg_test.php
 chmod 644 test/zauberstab_test.js
+chmod 644 test/ziffernfeld_test.js
 chmod 644 windows/abrechnung.php
 chmod 644 windows/abschluss.php
 chmod 644 windows/artikelsuche.php

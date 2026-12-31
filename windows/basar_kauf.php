@@ -37,7 +37,7 @@ if( $action === 'basarzuteilung' ) {
 if( $action === 'inventur' ) {
   header( 'Content-Type: application/json' );
 
-  nur_fuer_dienst( 0, 4 );
+  nur_fuer_dienst( 4 );
 
   need_ajax_http_var( "produkt", 'U' );
   need_ajax_http_var( "bestellung", 'U' );
@@ -82,6 +82,7 @@ if( $nur_inventur )
   crossorigin></link>
 <link rel="stylesheet" href='<?php echo $foodsoftdir; ?>/fonts/material-symbols.css'></link>
 <script type="text/javascript" src='<?php echo $foodsoftdir . '/' . mit_version( "js/lib/quagga.min.js" ); ?>'></script>
+<script type="text/javascript" src='<?php echo $foodsoftdir . '/' . mit_version( "js/ziffernfeld.js" ); ?>'></script>
 <?php
 
 $ajax_url = preg_replace( '/&amp;/', '&', fc_link('self', ['download' => 'basar_kauf', 'context' => 'action'] ) );
@@ -98,12 +99,16 @@ foreach( sql_basar( [ 'lieferanty' => true, 'inventur' => $nur_inventur ] ) as $
   $verteilmult = $produkt['kan_verteilmult'];
   if( $basarmenge <= 0.1 ) // ignoriere alles was kleiner als 10% einer Verteileinheit ist (oder negativ)
     continue;
+  // Packungen haben meist gleiche Einheiten (150 g / 150 g), lose Ware wird je kg geliefert (500 g / 1 kg):
+  $wiegeware = ( $produkt['kan_verteileinheit'] === 'g' )
+    && ( $produkt['kan_liefereinheit'] !== 'g' || $produkt['kan_liefermult'] != $verteilmult || $verteilmult == 1000 );
   $ean = $produkt['ean_einzeln'];
   $produkt_daten = [
     'produkt_name' => html_entity_decode( $produkt['produkt_name'], ENT_QUOTES, 'UTF-8' )
   , 'basarmenge' => verteilmenge2string( $basarmenge * $verteilmult ) / $verteilmult  // ohne Rundungsrest
   , 'verteileinheit' => $produkt['kan_verteileinheit']
   , 'verteilmult' => $verteilmult
+  , 'wiegeware' => $wiegeware
   , 'endpreis' => $produkt['endpreis']
   , 'bestell_id' => $produkt['gesamtbestellung_id']
   , 'bestellung' => $produkt['bestellung_name']
@@ -125,7 +130,7 @@ foreach( sql_basar( [ 'lieferanty' => true, 'inventur' => $nur_inventur ] ) as $
     or $verfuegbar_alle[$produkt['produkt_id']] = [ $produkt_daten ];
 }
 open_javascript( toJavaScript( 'var onlyInventory', $nur_inventur ) );
-open_javascript( toJavaScript( 'var availableByEan', $verfuegbar_nach_ean ) );
+open_javascript( toJavaScript( 'var availableByEan', (object) $verfuegbar_nach_ean ) );
 
 // sortiere die Lieferungen jedes Produkts absteigend nach Datum
 foreach( $verfuegbar_alle as &$lieferungen ) {
@@ -196,123 +201,34 @@ open_div( 'tab max10', 'id="pick-delivery"' );
 close_div();
 open_div( 'tab max10', 'id="enter-amount"' );
   open_tag( 'h1', '', 'id="produkt_name"', '' );
-  open_tag( 'p', '', '', 'Bitte Menge wählen:');
-  open_table( 'list', 'width="100%"' );
-    open_tr();
-      open_td( '', '', 'Menge:');
-      open_td( 'mult', '', mult_view( 1, "kaufmenge", true, true
-      , textfield_on_change_handler('if (triggeredByEnter) $(\'button_buy\').click();') ) );
-      open_td( 'unit', 'id="verteileinheit" width=1' );
-    open_tr();
-      open_td( '', '', 'Preis:');
-      open_td( 'number', 'id="preis" colspan=2', '' );
-    open_tr();
-      open_td( '', '', 'Bestellung:' );
-      open_td( '', 'id="bestellung" colspan=2', '' );
-    open_tr();
-      open_td( '', '', 'Lieferdatum:' );
-      open_td( '', 'id="lieferdatum" colspan=2', '' );
-  close_table();
-  open_table( 'layout medskip hcenter' );
-    open_tr();
-      open_td( '', '', '' );
-      open_td( '', '' );
-        open_div( 'touch_only touch_button notranslate material-symbols-rounded'
-        , 'id="button_plus" style="background-color:darkgreen;"'
-        , 'add' );
-      open_td( '', '', '' );
-    open_tr();
-      open_td( '', '' );
-        open_div( 'touch_button_text'
-        , 'id="button_cancel" style="background-color:red;"'
-        , 'Abbrechen' );
-      open_td( '', '' );
-        open_div( 'hidden touch_button notranslate material-symbols-rounded'
-        , ''
-        , '' );
-      open_td( '', '' );
-        open_div( 'touch_button_text'
-        , 'id="button_buy" style="background-color:darkgreen;"'
-        , 'Zahlen' );
-    open_tr();
-      open_td( '', '', '' );
-      open_td( '', '' );
-        open_div( 'touch_only touch_button notranslate material-symbols-rounded'
-                , 'id="button_minus" style="background-color:red;"'
-                , 'remove' );
-      open_td( '', '', '' );
-  close_table();
+  open_div( 'smalll', 'id="lieferung"', '' );
+  open_div( '', 'id="mengeneingabe"', '' );
+  // Kauf: Preis; Inventur: Vergleich mit dem berechneten Bestand
+  open_div( 'mengenergebnis', 'id="mengenergebnis"', '' );
+  open_div( 'mengenknoepfe' );
+    open_div( 'touch_button_text'
+    , 'id="button_cancel" style="background-color:red;"'
+    , 'Abbrechen' );
+    open_div( 'touch_button_text'
+    , 'id="button_confirm" style="background-color:darkgreen;"'
+    , $nur_inventur ? 'Eintragen' : 'Zahlen' );
+  close_div();
 close_div();
-open_div( 'tab max10', 'id="check-remaining"' );
-  open_tag( 'h1', '', 'id="check-remaining-produkt_name"', '');
-  open_tag( 'p', '', '', 'Wieviel ist noch übrig?');
-  open_table( 'list', 'width="100%"' );
-    open_tr();
-      open_td( '', '', 'Rest:');
-      open_td( 'mult', '', mult_view( 1, "restmenge", true, true
-      , textfield_on_change_handler('if (triggeredByEnter) $(\'button_check-remaining_confirm\').click();') ) );
-      open_td( 'unit', 'id="check-remaining-verteileinheit" width=1' );
-  close_table();
-  open_table( 'layout medskip hcenter' );
-    if( $nur_inventur ) {
-      open_tr();
-        open_td( '', '', '' );
-        open_td( '', '' );
-          open_div( 'touch_only touch_button notranslate material-symbols-rounded'
-          , 'id="button_check-remaining_plus" style="background-color:darkgreen;"'
-          , 'add' );
-        open_td( '', '', '' );
-      open_tr();
-        open_td( '', '' );
-          open_div( 'touch_button_text notranslate'
-          , 'id="button_check-remaining_skip" style="background-color:red;"'
-          , 'Abbrechen' );
-        open_td( '', '' );
-          open_div( 'hidden touch_button notranslate material-symbols-rounded'
-          , ''
-          , '' );
-        open_td( '', '' );
-          open_div( 'touch_button notranslate material-symbols-rounded'
-          , 'id="button_check-remaining_confirm" style="background-color:rgb(15,33,139);"'
-          , 'verified' );
-      open_tr();
-        open_td( '', '', '' );
-        open_td( '', '' );
-          open_div( 'touch_only touch_button notranslate material-symbols-rounded'
-          , 'id="button_check-remaining_minus" style="background-color:red;"'
-          , 'remove' );
-        open_td( '', '', '' );
-    } else {
-      open_tr();
-        open_td( '', '' );
-          open_div( 'touch_only touch_button notranslate material-symbols-rounded'
-          , 'id="button_check-remaining_plus" style="background-color:darkgreen;"'
-          , 'add' );
-        open_td( '', '', '' );
-        open_td( '', '', '' );
-      open_tr();
-        open_td( '', '' );
-          open_div( 'hidden touch_button notranslate material-symbols-rounded'
-          , ''
-          , '' );
-        open_td( '', '' );
-          open_div( 'touch_button_text notranslate'
-          , 'id="button_check-remaining_confirm" style="background-color:rgb(15,33,139);"'
-          , 'Bestätigen' );
-        open_td( '', '' );
-          open_div( 'touch_button_text notranslate'
-          , 'id="button_check-remaining_skip" style="background-color:darkorange;"'
-          , 'Überspringen' );
-      open_tr();
-        open_td( '', '' );
-          open_div( 'touch_only touch_button notranslate material-symbols-rounded'
-          , 'id="button_check-remaining_minus" style="background-color:red;"'
-          , 'remove' );
-        open_td( '', '', '' );
-        open_td( '', '', '' );
-    }
-  close_table();
+open_div( 'tab max10', 'id="confirm-amount"' );
+  open_tag( 'h1', '', 'id="confirm-amount-produkt_name"', '' );
+  open_tag( 'p', 'large', 'id="confirm-amount-frage"', '' );
+  open_div( 'mengenknoepfe' );
+    open_div( 'touch_button_text'
+    , 'id="button_confirm-amount_change" style="background-color:red;"'
+    , 'Menge ändern' );
+    open_div( 'touch_button_text'
+    , 'id="button_confirm-amount_buy" style="background-color:darkgreen;"'
+    , 'Trotzdem zahlen' );
+  close_div();
 close_div();
+// Bis Dezember 2026 gab es hier die (zuletzt abgeschaltete) Frage "Wieviel ist noch übrig?" nach jedem Kauf, also eine laufende Inventur
+// durch alle. Zum Nachschlagen: git show afec5fa:windows/basar_kauf.php, dort withInventory, openCheckRemaining() und der Bereich
+// "check-remaining". Zum Wiedereinführen muss auch die Aktion 'inventur' oben wieder Dienst 0 zulassen. Siehe BACKLOG.md, V12.
 open_div( 'tab max10', 'id="error"' );
   open_tag( 'h1', '', 'id="error_title"', 'Fehler' );
   open_div( 'error_icon', '', '');
@@ -370,9 +286,7 @@ function monitorEvents(element, log) {
 var tab_ids;
 
 var dom_top;
-var dom_kaufmenge;
-var dom_basarmenge;
-var dom_restmenge;
+var mengeneingabe;
 var dom_bonliste;
 var dom_bonliste_kopf;
 var dom_search;
@@ -386,13 +300,11 @@ var documentHidden = false;
 var speechRecognition;
 
 var currentProduct;
+var wirdGebucht = false;
 var basarkaufbon;
 
 function evaluateDom() {
   dom_top = $('top');
-  dom_kaufmenge = $('kaufmenge');
-  dom_basarmenge = $('basarmenge');
-  dom_restmenge = $('restmenge');
   dom_bonliste = $('bonliste');
   dom_search = $('search');
   dom_products_list_title = $('products-list-title');
@@ -415,10 +327,10 @@ function tab( id, dom_focus = dom_top ) {
 var productListTemplate = new Template(`
 <tr>
   <td style="vertical-align:middle">
-    <div class="touch_button notranslate material-symbols-rounded"
+    <div class="touch_button_text"
          style="background-color:darkgreen;"
          onclick='offerDeliveries( #{id} )'>
-      arrow_forward
+      Wählen
     </div>
   </td>
   <td style="vertical-align:middle">
@@ -438,10 +350,10 @@ var productListTemplate = new Template(`
 var deliveryTemplate = new Template(`
 <tr>
   <td style="vertical-align:middle">
-    <div class="touch_button notranslate material-symbols-rounded"
+    <div class="touch_button_text"
          style="background-color:darkgreen;"
          onclick='pickDelivery(#{id}, #{index})'>
-      arrow_forward
+      Wählen
     </div>
   </td>
   <td style="vertical-align:middle">
@@ -483,7 +395,7 @@ function sqlFormatDate( date ) {
 }
 
 function mult_view( value ) {
-  return value.toFixed( 3 ).replace( /0+$/, '' ).replace( /\.$/, '' );
+  return menge_text( value );
 }
 
 function displayBon(bon) {
@@ -526,10 +438,8 @@ function initBasarkaufbon() {
   basarkaufbon.forEach(displayBon);
 }
 
-function initProductsList() {
-  let dom_button_search_speech = $('button_search_speech');
-  dom_button_search_speech.hide();
-
+// Liste neu aufbauen, auch nach jedem Kauf; liefert die Wörter aller Produktnamen für die Spracherkennung
+function showProductsList() {
   var list = new Element('table', { 'class': 'layout', 'width': '100%' });
 
   var words = [];
@@ -562,6 +472,14 @@ function initProductsList() {
   $('products-list').update(list);
 
   search();
+  return words;
+}
+
+function initProductsList() {
+  let dom_button_search_speech = $('button_search_speech');
+  dom_button_search_speech.hide();
+
+  var words = showProductsList();
 
   let SpeechRecognition;
   let SpeechGrammarList;
@@ -779,23 +697,120 @@ function offerDeliveries( id ) {
 
 }
 
-function openEnterAmount() {
-  $('produkt_name').textContent = currentProduct.produkt_name;
-  $('bestellung').textContent = currentProduct.bestellung;
-  $('lieferdatum').textContent = formatDate(new Date(currentProduct.lieferdatum));
-  $('verteileinheit').textContent = currentProduct.verteileinheit;
-  dom_kaufmenge.max = mult_view(currentProduct.basarmenge * currentProduct.verteilmult);
-  dom_kaufmenge.min = Math.min(currentProduct.verteilmult, dom_kaufmenge.max);
-  dom_kaufmenge.step = dom_kaufmenge.max != dom_kaufmenge.min ? currentProduct.verteilmult : 1;
-  dom_kaufmenge.value = dom_kaufmenge.min;
-  dom_kaufmenge.fire('kaufmenge:change');
-  tab('enter-amount');
+function bestandText() {
+  return mult_view( currentProduct.basarmenge * currentProduct.verteilmult ) + ' ' + currentProduct.verteileinheit;
 }
 
-function getChosenProduct() {
-  if( currentProduct.id.type === 'ean' )
-    return availableByEan[currentProduct.id.ean][currentProduct.index];
-  return allAvailable[currentProduct.id.index][currentProduct.index];
+function openEnterAmount() {
+  let verteilmult = currentProduct.verteilmult;
+  let bestand = currentProduct.basarmenge * verteilmult;
+  $('produkt_name').textContent = currentProduct.produkt_name;
+  $('lieferung').textContent = 'Lieferung vom ' + formatDate(new Date(currentProduct.lieferdatum)) + ': ' + currentProduct.bestellung;
+
+  // Wiegeware: Menge leer lassen, damit wirklich gewogen wird. Sonst beim Kauf eine Einheit, bei der Inventur den Bestand vorgeben.
+  let wert = null;
+  if( onlyInventory ) {
+    if( !currentProduct.wiegeware )
+      wert = Math.max( bestand, 0 );
+  } else if( !currentProduct.wiegeware )
+    wert = bestand > 0 ? Math.min( verteilmult, bestand ) : verteilmult;
+  mengeneingabe.oeffnen( {
+    einheit: currentProduct.verteileinheit
+  , schritt: verteilmult
+  , wert: wert
+  , min: onlyInventory ? 0 : wert
+  , ziffernfeld: currentProduct.wiegeware
+  } );
+  tab( 'enter-amount', $('enter-amount') ); // ohne Seitenkopf, damit alles auf ein kleines Smartphone passt
+  mengeneingabe.fokus();
+}
+
+// Dieselbe Lieferung steht in allAvailable und, falls sie einen Barcode hat, noch einmal in availableByEan
+function updateDelivery( werte ) {
+  Object.assign( currentProduct, werte );
+  Object.values( availableByEan ).concat( allAvailable ).forEach( deliveries => {
+    deliveries.forEach( delivery => {
+      if( delivery.produkt_id === currentProduct.produkt_id && delivery.bestell_id === currentProduct.bestell_id )
+        Object.assign( delivery, werte );
+    } );
+  } );
+}
+
+function amountPrice( menge ) {
+  return (menge / currentProduct.verteilmult * currentProduct.endpreis).toFixed( 2 );
+}
+
+function amountValid( menge ) {
+  return menge !== null && ( menge > 0 || onlyInventory );
+}
+
+function amountChanged( menge ) {
+  let ergebnis = '';
+  if( onlyInventory ) {
+    ergebnis = 'Laut Foodsoft: ' + bestandText();
+    if( menge !== null ) {
+      let differenz = mult_view( menge - currentProduct.basarmenge * currentProduct.verteilmult );
+      ergebnis += ' (' + ( differenz === '0' ? 'stimmt'
+        : 'Unterschied: ' + ( differenz > 0 ? '+' : '' ) + differenz + ' ' + currentProduct.verteileinheit ) + ')';
+    }
+  } else
+    ergebnis = 'Preis: ' + ( amountValid( menge ) ? amountPrice( menge ) : '–' );
+  $('mengenergebnis').textContent = ergebnis;
+  $('button_confirm').toggleClassName( 'disabled', !amountValid( menge ) );
+}
+
+function confirmAmount() {
+  let menge = mengeneingabe.menge();
+  if( !amountValid( menge ) )
+    return;
+  if( onlyInventory ) {
+    book( 'inventur', menge, inventorySuccess );
+    return;
+  }
+  // Der Bestand stimmt nicht immer, also nur nachfragen:
+  if( menge > currentProduct.basarmenge * currentProduct.verteilmult + 0.001 ) {
+    $('confirm-amount-produkt_name').textContent = currentProduct.produkt_name;
+    $('confirm-amount-frage').textContent
+      = ( currentProduct.basarmenge > 0 ? `Im Basar sind nur ${bestandText()}.` : 'Laut Foodsoft ist davon nichts mehr im Basar.' )
+      + ` Trotzdem ${mult_view( menge )} ${currentProduct.verteileinheit}?`;
+    tab( 'confirm-amount' );
+    return;
+  }
+  book( 'basarzuteilung', menge, buySuccess );
+}
+
+function book( action, menge, onBooked ) {
+  if( wirdGebucht ) // doppelt getippt
+    return;
+  wirdGebucht = true;
+  new Ajax.Request( ajax.url, {
+    parameters: {
+      action: action,
+      produkt: currentProduct.produkt_id,
+      bestellung: currentProduct.bestell_id,
+      menge: menge,
+      itan: ajax.itan
+    },
+    onSuccess: function(response) {
+      let json = response.responseJSON;
+      ajax.itan = json.next_itan;
+      if( !ajax.itan ) {
+        error( 'Keine neue ITAN erhalten!', JSON.stringify(json) );
+        return;
+      }
+      if( !json.success ) {
+        error( 'Unerwarteter Fehler!', JSON.stringify(json) );
+        return;
+      }
+      onBooked( json, menge );
+    },
+    onFailure: function(response) {
+      ajax_error( response );
+    },
+    onComplete: function() {
+      wirdGebucht = false;
+    }
+  } ); // ajax
 }
 
 function pickDelivery( id, index ) {
@@ -803,91 +818,47 @@ function pickDelivery( id, index ) {
     ? availableByEan[id.ean][index]
     : allAvailable[id.index][index];
   currentProduct = { id: id, index: index, ...chosenProduct };
-  if( onlyInventory )
-    openCheckRemaining();
-  else
-    openEnterAmount();
+  openEnterAmount();
 }
 
-function openCheckRemaining() {
-  let verteilmult = currentProduct.verteilmult;
-  $('check-remaining-produkt_name').textContent = currentProduct.produkt_name;
-  dom_restmenge.value = mult_view( currentProduct.basarmenge * verteilmult );
-  dom_restmenge.min = 0;
-  dom_restmenge.step = verteilmult;
-  $('check-remaining-verteileinheit').textContent = currentProduct.verteileinheit;
-  dom_restmenge.fire( 'restmenge:change' );
-
-  tab( 'check-remaining' );
-}
-
-function buySuccess(json) {
-  let verteilmult = currentProduct.verteilmult;
-  let chosenProduct = getChosenProduct();
-  currentProduct.basarmenge = chosenProduct.basarmenge -= dom_kaufmenge.value / verteilmult;
-
+function addToBon( menge ) {
   let bon = {
     datum: new Date()
   , produkt: currentProduct.produkt_name
   , bestellung: currentProduct.bestellung
   , lieferdatum: new Date(currentProduct.lieferdatum)
-  , menge: dom_kaufmenge.value + ' ' + currentProduct.verteileinheit
-  , preis: $('preis').textContent
+  , menge: mult_view( menge ) + ' ' + currentProduct.verteileinheit
+  , preis: amountPrice( menge )
   };
 
   displayBon(bon);
   basarkaufbon.push(bon);
   saveBasarkaufbon();
-
-  const withInventory = false;
-  if (withInventory)
-    openCheckRemaining();
-  else {
-    tab( 'success' );
-    window.setTimeout(resumeScanning, 1500);
-  }
 }
 
-function checkRemainingSuccess(json) {
-  let verteilmult = currentProduct.verteilmult;
-  let chosenProduct = getChosenProduct();
-  if( !onlyInventory ) {
-    chosenProduct.basarmenge = dom_restmenge.value / verteilmult;
-  } else {
-    chosenProduct.inventur_menge = json.menge / verteilmult;
-    chosenProduct.inventur_zeitpunkt = sqlFormatDate(new Date());
-    chosenProduct.inventur_gruppen_id = json.gruppen_id;
-    let mirrorProduct;
-    if( currentProduct.id.type === 'ean' )
-      mirrorProduct = (allAvailable
-        .find( p => p[0].produkt_id === currentProduct.produkt_id )
-        ?? [])
-        .find( p => p.bestell_id === currentProduct.bestell_id );
-    else if( currentProduct.ean )
-      mirrorProduct = availableByEan[currentProduct.ean]
-        .find( p => p.bestell_id === currentProduct.bestell_id );
-    if( mirrorProduct )
-      Object.assign( mirrorProduct, chosenProduct );
-
-    let bon = {
-      datum: new Date()
-    , produkt: currentProduct.produkt_name
-    , bestellung: currentProduct.bestellung
-    , lieferdatum: new Date(currentProduct.lieferdatum)
-    , menge: dom_restmenge.value + ' ' + currentProduct.verteileinheit
-    , preis: (dom_restmenge.value / currentProduct.verteilmult * currentProduct.endpreis).toFixed(2).toString()
-    };
-
-    displayBon(bon);
-    basarkaufbon.push(bon);
-    saveBasarkaufbon();
-  }
-
-  if( onlyInventory || currentProduct.id.type !== 'ean' )
-    initProductsList();
-
+function bookingDone() {
+  showProductsList();
   tab( 'success' );
   window.setTimeout(resumeScanning, 1500);
+}
+
+function buySuccess( json, menge ) {
+  let verteilmult = currentProduct.verteilmult;
+  // ohne Rundungsrest, sonst bleiben scheinbar 0.0001 g übrig
+  let rest = Math.round( ( currentProduct.basarmenge * verteilmult - menge ) * 1000 ) / 1000;
+  updateDelivery( { basarmenge: rest / verteilmult } );
+  addToBon( menge );
+  bookingDone();
+}
+
+function inventorySuccess( json, menge ) {
+  updateDelivery( {
+    inventur_menge: json.menge / currentProduct.verteilmult
+  , inventur_zeitpunkt: sqlFormatDate(new Date())
+  , inventur_gruppen_id: json.gruppen_id
+  } );
+  addToBon( menge );
+  bookingDone();
 }
 
 var CodeScanner = {
@@ -1056,124 +1027,10 @@ function onDomReady() {
   $('button_cancel').observe('click', resumeScanning);
   $('button_error_reset').observe('click', resumeScanning);
 
-  $('button_minus').observe('click', () => {
-    if (parseFloat(dom_kaufmenge.value) > currentProduct.verteilmult)
-      dom_kaufmenge.value -= currentProduct.verteilmult;
-      if (parseFloat(dom_kaufmenge.value) < currentProduct.verteilmult)
-        dom_kaufmenge.value = currentProduct.verteilmult;
-      dom_kaufmenge.fire('kaufmenge:change');
-    });
-
-  $('button_plus').observe('click', () => {
-    dom_kaufmenge.value = parseFloat(dom_kaufmenge.value) + currentProduct.verteilmult;
-    if (dom_kaufmenge.value > currentProduct.basarmenge * currentProduct.verteilmult)
-      dom_kaufmenge.value = mult_view( currentProduct.basarmenge * currentProduct.verteilmult );
-    dom_kaufmenge.fire('kaufmenge:change');
-  });
-
-  $('button_buy').observe( 'click', () => {
-    new Ajax.Request( ajax.url, {
-      parameters: {
-        action: 'basarzuteilung',
-        produkt: currentProduct.produkt_id,
-        bestellung: currentProduct.bestell_id,
-        menge: dom_kaufmenge.value,
-        itan: ajax.itan
-      },
-      onSuccess: function(response) {
-        let json = response.responseJSON;
-        ajax.itan = json.next_itan;
-        if( !ajax.itan ) {
-          error( 'Keine neue ITAN erhalten!', JSON.stringify(json) );
-          return;
-        }
-        if( !json.success ) {
-          error( 'Unerwarteter Fehler!', JSON.stringify(json) );
-          return;
-        }
-        buySuccess(json);
-      },
-      onFailure: function(response) {
-        ajax_error( response );
-      }
-    } ); // ajax
-  } );
-
-  dom_kaufmenge.observe('change', () => {
-    dom_kaufmenge.fire('kaufmenge:change');
-  });
-
-  dom_kaufmenge.observe('kaufmenge:change', () => {
-    $('preis').textContent
-      = (dom_kaufmenge.value / currentProduct.verteilmult * currentProduct.endpreis)
-        .toFixed(2);
-    $('button_minus').toggleClassName(
-      'disabled'
-    , parseFloat(dom_kaufmenge.value) <= currentProduct.verteilmult );
-    $('button_plus').toggleClassName(
-      'disabled'
-    , parseFloat(dom_kaufmenge.value) >= currentProduct.basarmenge * currentProduct.verteilmult);
-  });
-
-  $('button_check-remaining_skip').observe( 'click', () => {
-    if( !onlyInventory && currentProduct.id.type !== 'ean' )
-      initProductsList();
-    if( onlyInventory ) {
-      resumeScanning();
-      return;
-    }
-    tab( 'success' );
-    window.setTimeout(resumeScanning, 1500);
-  } );
-
-  dom_restmenge.observe('change', () => {
-    dom_restmenge.fire('restmenge:change');
-  });
-
-  dom_restmenge.observe('restmenge:change', () => {
-    $('button_check-remaining_minus').toggleClassName('disabled', parseFloat(dom_restmenge.value) <= 0 );
-  });
-
-  $('button_check-remaining_minus').observe( 'click', () => {
-    if (parseFloat(dom_restmenge.value) > 0)
-      dom_restmenge.value -= currentProduct.verteilmult;
-    if (parseFloat(dom_restmenge.value) < 0)
-      dom_restmenge.value = 0;
-    dom_restmenge.fire('restmenge:change');
-  } );
-
-  $('button_check-remaining_plus').observe('click', () => {
-    dom_restmenge.value = parseFloat(dom_restmenge.value) + currentProduct.verteilmult;
-    dom_restmenge.fire('restmenge:change');
-  });
-
-  $('button_check-remaining_confirm').observe( 'click', () => {
-    new Ajax.Request( ajax.url, {
-      parameters: {
-        action: 'inventur',
-        produkt: currentProduct.produkt_id,
-        bestellung: currentProduct.bestell_id,
-        menge: dom_restmenge.value,
-        itan: ajax.itan
-      },
-      onSuccess: function(response) {
-        let json = response.responseJSON;
-        ajax.itan = json.next_itan;
-        if( !ajax.itan ) {
-          error( 'Keine neue ITAN erhalten!', JSON.stringify(json) );
-          return;
-        }
-        if( !json.success ) {
-          error( 'Unerwarteter Fehler!', JSON.stringify(json) );
-          return;
-        }
-        checkRemainingSuccess(json);
-      },
-      onFailure: function(response) {
-        ajax_error( response );
-      }
-    } ); // ajax
-  } );
+  mengeneingabe = new Mengeneingabe( $('mengeneingabe'), { bei_aenderung: amountChanged, bei_enter: confirmAmount } );
+  $('button_confirm').observe( 'click', confirmAmount );
+  $('button_confirm-amount_change').observe( 'click', () => tab( 'enter-amount', $('enter-amount') ) );
+  $('button_confirm-amount_buy').observe( 'click', () => book( 'basarzuteilung', mengeneingabe.menge(), buySuccess ) );
 
   var target = $('scanner-viewport');
   CodeScanner.state.inputStream.target = target;

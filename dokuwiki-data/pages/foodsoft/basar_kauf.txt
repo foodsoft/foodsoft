@@ -22,7 +22,7 @@ Passiert nichts, obwohl der Barcode gut zu sehen ist? Dann kennt die Foodsoft ih
 
 {{ :foodsoft:basarkauf_suche.png?300 |Produkt suchen}}
 
-  * Unter der Kamera stehen alle Produkte, für die kein Barcode bekannt ist. Der grüne Pfeil wählt ein Produkt aus.
+  * Unter der Kamera stehen alle Produkte, für die kein Barcode bekannt ist. „Wählen“ öffnet ein Produkt.
   * Im Feld „Suche“ findest du **alle** Produkte im Basar, auch die mit Barcode. Wortteile genügen, „Apfel“ findet auch „Äpfel“.
   * Mit dem blauen Mikrofon kannst du den Namen sprechen, wenn dein Smartphone das kann. Der orange Knopf löscht die Suche.
 
@@ -34,15 +34,16 @@ Dann den Kauf bitte auf der **Papierliste** eintragen. Das kommt vor, wenn die W
 
 {{ :foodsoft:basarkauf_lieferung.png?300 |Lieferung wählen}}
 
-Diese Frage kommt nur, wenn das Produkt aus mehreren Lieferungen da ist. Vergleiche das Lieferdatum mit dem Datum auf der Ware und tippe auf den Pfeil daneben.
+Diese Frage kommt nur, wenn das Produkt aus mehreren Lieferungen da ist. Vergleiche das Lieferdatum mit dem Datum auf der Ware und tippe daneben auf „Wählen“.
 
 ===== 3. Menge eingeben und zahlen =====
 
 {{ :foodsoft:basarkauf_menge.png?300 |Menge eingeben}}
 
-  * **Stückzahl:** mit **+** und **−** anpassen.
-  * **Gewicht:** in das Feld „Menge“ tippen und die Zahl eingeben. Achte auf die Einheit daneben: Bei „g“ gibst du für 0,285 kg also 285 ein.
+  * **Stückzahl:** mit **+** und **−** anpassen. Tippst du auf die Zahl, erscheint ein Ziffernfeld, auch für halbe Stücke („0.5“).
+  * **Gewicht:** die Ziffern von der Waage auf dem Ziffernfeld abtippen, für 0.285 kg also 285. Darunter steht zur Kontrolle „285 g = 0.285 kg“.
   * Preis und Lieferdatum prüfen, dann auf **„Zahlen“** tippen.
+  * Kommt die Frage „Im Basar sind nur … Trotzdem …?“, prüfe die Zahl noch einmal. Stimmt sie, tippe auf „Trotzdem zahlen“: Der Bestand in der Foodsoft ist nicht immer richtig.
 
 „Kauf eingetragen!“ heißt: fertig. Danach kannst du gleich das nächste Produkt scannen.
 

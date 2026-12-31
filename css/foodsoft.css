@@ -1111,6 +1111,110 @@ div.touch_button_text {
   'opsz' 48;
 }
 
+/* Mengeneingabe mit Ziffernfeld, siehe js/ziffernfeld.js */
+
+div.mengeneingabe {
+  touch-action: manipulation; /* kein Zoom beim schnellen Tippen */
+}
+
+div.mengeneingabe button {
+  -webkit-user-select: none; /* Safari */
+  user-select: none;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #a0a0a0;
+  border-radius: 10px;
+  background-color: #f4f4f4;
+  color: black;
+  font-size: 24px;
+  font-weight: bold;
+}
+
+div.mengeneingabe button:active {
+  background-color: #c0c0e0;
+}
+
+div.mengeneingabe button:disabled {
+  opacity: 0.4;
+}
+
+div.mengenzeile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 0 4px 0;
+}
+
+div.mengenzeile button {
+  flex: none;
+  width: 56px;
+  height: 52px;
+  color: white;
+  font-size: 32px;
+}
+
+div.mengenzeile button.menge_minus, div.mengenzeile button.menge_minus:active {
+  background-color: red;
+}
+
+div.mengenzeile button.menge_plus, div.mengenzeile button.menge_plus:active {
+  background-color: darkgreen;
+}
+
+div.mengenzeile label {
+  font-size: 24px;
+  white-space: nowrap;
+}
+
+div.mengenzeile input {
+  box-sizing: border-box;
+  width: 5em;
+  height: 52px;
+  padding: 0 8px;
+  text-align: right;
+  font-size: 28px;
+  font-weight: bold;
+}
+
+div.menge_umrechnung {
+  min-height: 1.4em;
+  text-align: center;
+}
+
+div.ziffernfeld {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 4px 0;
+}
+
+div.ziffernfeld button {
+  height: 52px;
+}
+
+div.ziffernfeld button.wort {
+  font-size: 16px;
+}
+
+div.mengenergebnis {
+  margin: 8px 0;
+  text-align: center;
+  font-size: large;
+  font-weight: bold;
+}
+
+div.mengenknoepfe {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+div.mengenknoepfe div.touch_button_text {
+  flex: 1;
+}
+
 .disabled {
   filter:opacity(50%) grayscale(100%);
   pointer-events: none;
