@@ -1,6 +1,6 @@
 # Backlog
 
-Stand: 2026-12-30. Aufwand grob: S (Stunden), M (Tage), L (Wochen). Hintergrund zu Architektur und Begriffen:
+Stand: 2026-12-31. Aufwand grob: S (Stunden), M (Tage), L (Wochen). Hintergrund zu Architektur und Begriffen:
 [CLAUDE.md](CLAUDE.md).
 
 Dieses Repo ist öffentlich. Ausnutzbare Sicherheitslücken hier nur allgemein benennen, Details privat halten.
@@ -200,6 +200,12 @@ die Dienste organisieren sich gut selbst. Es fehlen Versand, Zeitsteuerung und E
 - [ ] **D7 Signal** (M nach D1/D2): als weiterer Kanal, voraussichtlich über `signal-cli`. Braucht eigene Rufnummer und
       Dauerbetrieb; auf Uberspace grundsätzlich möglich.
 
+- [ ] **D9 Mail nach der Abrechnung** (S als Textvorschlag, Versand nach D1): Heute schreibt der Abrechnungsdienst jede Woche von Hand an
+      alle: Mengen kontrollieren, wer die nächsten Dienste hat, welche Gruppen mehr als einen bestimmten Betrag (z. B. 50 €) im Soll sind.
+      - **Stufe 1**: Foodsoft stellt den Text zusammen, zum Kopieren oder als `mailto:`. Betrag als Leitvariable, gemeinsam mit D5.
+      - **Stufe 2**: Foodsoft verschickt ihn selbst, nach Vorschau und Klick. Auslöser ist „Rechnung geprüft“ (G14), nicht der Abschluss.
+      - Zu klären: Schulden weiter namentlich an alle oder nur an die betroffene Gruppe.
+
 ## E. Datenbankschicht
 
 - [ ] **E1 Datenbankzugriff kapseln** (M): `mysqli_*` nur noch an einer Stelle (heute auch in elf Fensterskripten), dabei
@@ -343,6 +349,20 @@ Ausgewertet an 19 gescannten Blättern einer Woche (fünf Lieferanten, nicht im 
       - Summe aller Packungen gegen den Rechnungsbetrag prüfen. Brutto/netto beachten: `lieferpreis` ist netto.
       - Eigenständig nutzbar, auch wenn sonst auf Papier verteilt wird; guter erster Versuch vor V4.
 - [ ] **V7 Versuch auswerten** (S): Dauer, Fehler und Akzeptanz mit Papier vergleichen, erst dann ausbauen.
+
+- [ ] **V9 Ungeplante Ware sofort im Basar** (M): Ersatz und Unerwartetes legt erst die Abrechnung an, Tage nach dem Verteilen. Bis dahin
+      geht der digitale Basarkauf dafür nicht, obwohl der Bestand sonst schon ab dem Lieferdatum da ist.
+      - Beim Verteilen am Smartphone anlegen: EAN scannen (Treffer im Katalog übernimmt Name, Einheit, Preis), sonst Name, Menge und
+        geschätzter Preis. Gilt als „vorläufig“; die Abrechnung ordnet es im Rechnungsabgleich der Position zu (wie „In Lieferschein
+        übernehmen“), Preis und Menge folgen dann der Rechnung.
+      - Mit dem Avis (G13) entfällt das für den Großhandel weitgehend, für die anderen Lieferanten nicht.
+- [ ] **V10 Basarkauf ohne Papierliste** (M, `guteluise`): Die Papierlisten werden nur alle paar Wochen nachgetragen und sind oft schwer zu lesen.
+      Schwund fällt dadurch spät auf. Papier braucht es vor allem, wenn das Produkt nicht zu finden ist (EAN falsch, fehlt oder noch nicht angelegt).
+      - Knopf „Nicht gefunden“ im Basarkauf: Name, Menge, wenn möglich EAN oder Foto. Landet als offener Kauf bei der Abrechnung bzw.
+        dem Basardienst und wird mit einem Klick einem Basarprodukt zugeordnet, erst dann gebucht. Der Gruppe als „noch offen“ zeigen.
+      - Dabei gleich lernen: unbekannte EAN dem zugeordneten Produkt dauerhaft zuweisen, damit der nächste Scan trifft.
+      - Danach Schwund laufend zeigen: Bestand gegen letzte Zählung, älteste Reste zuerst. Erst sinnvoll, wenn kaum noch Papier aussteht.
+      - Für Leute ohne Smartphone einfache Ansicht am Rechner im Raum.
 
 ## G. Rechnungen und Pfand
 
@@ -513,6 +533,21 @@ MwSt-Tabelle der Rechnung. Bei drei Rechnungen (67, 110 und 133 Zeilen, April bi
       Rechnungssumme gegen das Ergebnis der Foodsoft prüfen. Beleg an der Bestellung ablegen.
 - [ ] **G7 Zahlungsabgleich mit Rechnungen** (S, niedrige Priorität): Kontoimport ist schon bequem.
 
+- [ ] **G14 „Rechnung geprüft“ und offene Zahlungen** (M, Schemaänderung): Abschließen geht erst, wenn der Basar dieser Bestellung leer ist,
+      oft Wochen später. Bezahlt werden muss vorher. Die Rechnungssumme hängt nicht von der Verteilung ab, nur von Liefermengen,
+      Preisen, Pfand und „Sonstiges“, steht also schon fest, sobald die Rechnung geprüft ist.
+      - **Vorbild `nahrungskette`**: Status 33 (Dienst 3 fertig) und 36 (Dienst 4 fertig) gehen ohne leeren Basar, bei 36 geht eine Mail mit
+        Link an den Kontodienst. Nachteile: Reihenfolge fest an Dienste gebunden, jede Abfrage auf `STATUS_VERTEILT` muss die
+        neuen Werte kennen, und jedes Speichern löst Statuswechsel und Mail erneut aus (A5).
+      - **Vorschlag**: kein Status, sondern ein Vermerk an der Abrechnung (geprüft am, von wem, Betrag). Verteilen und Basar bleiben
+        davon unberührt. Ändert sich die Rechnungssumme danach, Hinweis „geprüft waren 412.30, jetzt 409.80“ und neu bestätigen.
+        Deckt 36 mit ab; ob die Nahrungskette 33 noch braucht, vor C1 klären.
+      - **Offene Zahlungen**: Liste aller geprüften Rechnungen von Lieferanten ohne Lastschrift (neues Merkmal am Lieferanten, dazu IBAN): Betrag,
+        Rechnungsnummer, Fälligkeit, Status offen / überwiesen / auf dem Kontoauszug gefunden. Ersetzt die bisher getrennt geführte Tabelle.
+      - Überweisen per QR-Code (EPC, wie bei den Einzahlungen) oder Sammeldatei (SEPA `pain.001`). Der Kontoimport erkennt die Zahlung
+        an der Rechnungsnummer (G7).
+      - Vor dem ersten Einsatz: IBAN-Änderungen protokollieren und beim Überweisen anzeigen, damit niemand unbemerkt ein Konto austauscht.
+
 ## H. Kataloge
 
 `update_preis()` übernimmt nur geänderte Bestellnummern automatisch; jede Preis- oder Pfandänderung braucht eine Bestätigung. Beim
@@ -528,6 +563,10 @@ Lieferanten. Eine bewusste Korrektur wird nicht gemerkt und bei jedem Abgleich e
       gegenprüfen.
 - [ ] **H5 Falsche Katalogdaten erkennen** (S): Preissprünge, ungewöhnliche Gebinde, Einheitenwechsel vor der Übernahme markieren.
 - [ ] **H6 Katalog automatisch abholen** (M): aus Mailanhang oder Download, je nach Lieferant.
+
+- [ ] **H7 Preislisten kleiner Lieferanten** (M, wartet auf Beispiele): Die Listen (PDF, Tabelle oder Text in der Mail) arbeitet der Bestelldienst jede
+      Woche von Hand ein. Einlesen, gegen die Produkte abgleichen und nur Änderungen zeigen: neuer Preis, neu im Angebot, entfallen.
+      Zuordnung über Namen merken wie beim Rechnungsabgleich. Gebraucht werden je Lieferant zwei bis drei aufeinanderfolgende Listen.
 
 ## Übernommen aus ToDo.txt
 
