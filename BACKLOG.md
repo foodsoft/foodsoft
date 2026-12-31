@@ -566,6 +566,21 @@ MwSt-Tabelle der Rechnung. Bei drei Rechnungen (67, 110 und 133 Zeilen, April bi
         an der Rechnungsnummer (G7).
       - Vor dem ersten Einsatz: IBAN-Änderungen protokollieren und beim Überweisen anzeigen, damit niemand unbemerkt ein Konto austauscht.
 
+- [ ] **G15 Eingetragen, aber nicht überwiesen** (S–M, `stable`): Häufig trägt eine Gruppe eine Einzahlung ein, um bestellen zu können, und
+      vergisst die Überweisung. Beim Kontoabgleich wird der Eintrag gelöscht (`cancel_payment` in `windows/konto.php`), die Gruppe
+      rutscht ins Minus und erfährt nicht, warum.
+      - **Zwei Knöpfe** beim Eintragen: „Ich habe überwiesen“ und „Ich überweise noch“. Beide geben sofort Guthaben. Nur beim zweiten bleibt
+        ein Hinweis mit QR-Code unter „Mein Konto“ und beim Bestellen, bis die Gruppe „jetzt überwiesen“ anklickt oder zurücknimmt.
+        Kein Hinweis auf alle unbestätigten Einzahlungen: Abgeglichen wird höchstens monatlich, er stünde auch bei allen anderen dauernd da.
+      - **Storno sichtbar** statt `DELETE`: Eintrag bleibt mit Betrag 0, ursprünglichem Betrag, Datum und Grund im Konto stehen. Er darf
+        danach nicht mehr als ungebuchte Einzahlung gelten (`konterbuchung_id = 0`).
+- [ ] **G16 Häufiger abgleichen** (offen, erst mit dem Kontodienst klären): Überwiesen wird öfter als abgeglichen.
+      - **Kurzabgleich**: CSV einlesen und nur Einzahlungen bestätigen, ohne den Auszug zu buchen. Braucht A4. Fraglich, ob der
+        CSV-Export dafür zumutbar ist.
+      - **Mail der Bank** bei Zahlungseingang auswerten, falls die Bank das anbietet.
+      - **FinTS**: Umsätze selbst abrufen. Die Banking-PIN gehört nicht auf den Webserver; der Abruf liefe beim Kontodienst (eigenes Programm
+        oder Banking-Software) und schickt nur Umsätze an die Foodsoft. Regelmäßig ist eine TAN nötig.
+
 ## H. Kataloge
 
 `update_preis()` übernimmt nur geänderte Bestellnummern automatisch; jede Preis- oder Pfandänderung braucht eine Bestätigung. Beim
