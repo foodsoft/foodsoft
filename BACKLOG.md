@@ -171,6 +171,13 @@ Alle durch Lesen des Codes gefunden. Nur bei A1 ist die Ursache nachgestellt (Da
         `nahrungskette` hat zusätzlich Dienst 6 und mehr Rechte für Dienst 3.
       - Alte Einträge bleiben unverändert, überschriebene Namen sind nicht wiederherstellbar.
       - Bewusst nicht: persönliche Passwörter, Prüfung gegen den Dienstplan. Die Angabe bleibt Vertrauenssache.
+- [ ] **B12 DokuWiki: doppelte Anmeldung vermeiden** (S, `stable`, `dokuwiki_auth_plugin/`): Darf man das Wiki nur angemeldet lesen, zeigt es
+      nach dem Abmelden oder beim Öffnen eines Links „Zugriff verweigert“ mit dem eigenen Anmeldeformular von DokuWiki. Das Plugin wertet
+      es nicht aus, sondern zeigt nach dem Absenden das Formular der Foodsoft: Man meldet sich zweimal an.
+      - **Lösung**: Das Plugin um eine Action-Komponente ergänzen, die `ACTION_DENIED_TPLCONTENT` abfängt und unangemeldet statt des
+        Formulars nur einen Knopf „Mit der Foodsoft anmelden“ (`do=login`) zeigt. Angemeldete ohne Recht sehen weiter nur die Meldung.
+      - **Testen** mit gesperrtem Lesen (`* @ALL 0`), sonst fällt es nicht auf: Abmelden, Link ohne Anmeldung öffnen, danach zurück zur Seite.
+      - Bis dahin: Formular leer lassen und gleich „Anmelden“ klicken.
 
 ## C. Branches zusammenführen
 
