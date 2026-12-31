@@ -58,11 +58,13 @@ if( $laufend ) {
 } else {
   echo '<h1 class="buendig">Wer und was?</h1>';
   open_div( 'kommentar', "style='margin-left:0;padding-left:0;'", 'Du wirst f&uuml;r ' . dienst_name( $dienst ) . ' ins Dienstkontrollblatt eingetragen. '
-    . fc_link( 'menu', array( 'class' => 'href', 'text' => $login_dienst ? 'Doch bei ' . dienst_name( $login_dienst ) . ' bleiben' : 'Doch ohne Dienst weiter' ) ) );
+    . ( wiki_rueckweg()
+      ? "<a class='href' href='" . wiki_rueckweg() . "'>Doch ohne Dienst weiter</a>"
+      : fc_link( 'menu', array( 'class' => 'href', 'text' => $login_dienst ? 'Doch bei ' . dienst_name( $login_dienst ) . ' bleiben' : 'Doch ohne Dienst weiter' ) ) ) );
 }
 
 $personen = sql_dienst_personen( $login_gruppen_id );
-open_form( array( 'window' => 'menu', 'zieldienst' => NULL ), array( 'login' => 'dienstwechsel', 'dienst' => $dienst ) );
+open_form( array( 'window' => 'menu', 'zieldienst' => NULL ), array( 'login' => 'dienstwechsel', 'dienst' => $dienst, 'wiki_seite' => $wiki_seite ) );
   if( ! $laufend ) {
     open_div( 'smallskip', '', "<label for='notiz'>Notiz f&uuml;rs Dienstkontrollblatt (freiwillig):</label>" );
     // nach einem Fehler steht hier die schon eingegebene Notiz:

@@ -50,9 +50,10 @@ class auth_plugin_authfoodsoft_authentication extends DokuWiki_Auth_Plugin {
         $this->cando['external']    = true; // does the module do external auth checking?
         //$this->cando['logout']      = true; // can the user logout again? (eg. not possible with HTTP auth)
 
-        global $from_dokuwiki;
+        global $from_dokuwiki, $wiki_seite;
 
         if( ($_REQUEST['do'] ?? '') === 'login' ) {
+          $wiki_seite = getID();  // dorthin fuehrt die Foodsoft nach der Anmeldung zurueck
           $dir = getcwd();
           chdir( FOODSOFT_PATH );
           $from_dokuwiki = true;

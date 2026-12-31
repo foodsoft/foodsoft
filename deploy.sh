@@ -234,6 +234,7 @@ chmod 644 test/testdaten.php
 chmod 755 test/umgebung.sh
 chmod 644 test/verteilliste_test.js
 chmod 644 test/verteilliste_test.php
+chmod 644 test/wiki_rueckweg_test.php
 chmod 644 test/zauberstab_test.js
 chmod 644 windows/abrechnung.php
 chmod 644 windows/abschluss.php

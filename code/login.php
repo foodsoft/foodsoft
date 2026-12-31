@@ -24,7 +24,7 @@
 //  - per "login=dienstwechsel" wird der dienst innerhalb der laufenden anmeldung gewechselt
 //  - per "login=logout" wird ein logout (loeschen des cookie) erzwungen
 //  - falls nicht angemeldet: anmeldeformular wird ausgegeben
-//  - falls $from_dokuwiki==true wird index.php?window=wiki aufgerufen
+//  - kommt die anmeldung aus dem DokuWiki ($wiki_seite), leitet index.php danach dorthin zurueck
 //
 // bei erfolgreicher anmeldung werden global gesetzt:
 //  - $angemeldet == TRUE
@@ -62,6 +62,13 @@ function login_lifetime() {
   return 0;
 }
 
+// Adresse der Wiki-Seite, von der die Anmeldung kam, sonst ''
+function wiki_rueckweg() {
+  global $wiki_seite;
+  $wikibase = getenv( 'wikibase' );
+  return ( $wikibase && ( $wiki_seite ?? '' ) !== '' ) ? "$wikibase/doku.php?id=" . rawurlencode( $wiki_seite ) : '';
+}
+
 function set_foodsoftkeks( $keks, $lifetime ) {
   return setcookie( 'foodsoftkeks', $keks, $lifetime ? time() + $lifetime : 0, '/' );
 }
@@ -72,12 +79,23 @@ function logout() {
   setcookie( 'foodsoftkeks', '0', time() - 60, '/' );
 }
 
+// IDs aus cleanID() von DokuWiki enthalten keines dieser Zeichen:
+const WIKI_SEITE_MUSTER = '/^[^\s<>"\'&?#%\/\\\\]*$/';
+
 init_login();
 global $dienstwechsel_problem, $dienstwechsel_hinweis, $person_waehlen;
 $dienstwechsel_problem = '';
 $dienstwechsel_hinweis = '';
 $person_waehlen = 0;  // sonst: Dienst, fuer den erst noch "Wer und was?" zu klaeren ist (windows/dienstperson.php)
 global $login, $from_dokuwiki, $readonly;  // im DokuWiki laeuft dieses Skript innerhalb einer Funktion
+
+// Seite im DokuWiki, von der die Anmeldung kommt (vom Plugin gesetzt, danach im Formular): dorthin geht es zurueck, siehe
+// wiki_rueckweg(). Nur die ID, keine Adresse, damit das Formular nicht auf fremde Seiten weiterleiten kann.
+global $wiki_seite, $window, $window_id;
+if( $from_dokuwiki ) {
+  $window = 'menu';      // sonst setzt das index.php; fuer die Links im Anmeldeformular
+  $window_id = 'main';
+}
 
 $problems = '';
 
@@ -133,6 +151,8 @@ if( isset( $_COOKIE['foodsoftkeks'] ) && ( strlen( $_COOKIE['foodsoftkeks'] ) > 
 // pruefen, ob neue login daten uebergeben werden:
 //
 get_http_var( 'login', 'w', '' );
+if( ! $from_dokuwiki )
+  get_http_var( 'wiki_seite', WIKI_SEITE_MUSTER, '' ) or $wiki_seite = '';
 switch( $login ) {
   case 'login':
     get_http_var( 'login_gruppen_id', 'u' )
@@ -296,7 +316,7 @@ close_javascript();
 
 // we need $foodsoftdir in form action to allow login from DokuWiki:
 //
-open_form( "url=$foodsoftdir/index.php", 'login=login' );
+open_form( "url=$foodsoftdir/index.php", array( 'login' => 'login', 'wiki_seite' => $wiki_seite ?? '' ) );
   open_fieldset( 'small_form', "style='padding:2em;width:800px;'", 'Anmelden' );
     if( "$problems" )
       echo "$problems";
