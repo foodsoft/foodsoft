@@ -1,0 +1,42 @@
+====== Abrechnung ======
+
+Am Ende muss die Summe in der Foodsoft genau der Rechnung entsprechen, und jede Gruppe bezahlt, was sie wirklich bekommen hat.
+
+**Wer:** Dienst IV. **Wo:** „Alle Bestellungen“, dann „Abrechnung beginnen...“.
+
+**Einführung mit Filmen:** [[foodsoft:neu_abrechnung|Neu für die Abrechnung]]
+
+===== 1. Rechnung vergleichen =====
+
+Steht unter „Alle Bestellungen“ noch „Lieferschein erstellen“, zuerst dort klicken: Damit ist die Lieferung bestätigt.
+
+Im Fenster „Abrechnung“ auf [[foodsoft:rechnungsabgleich|„Rechnung vergleichen...“]] klicken und die Datei auswählen. Preise, Mengen, Ersatz und Rechnungsnummer lassen sich dort übernehmen.
+
+Geht das mit einer Rechnung nicht, vergleichst du sie von Hand mit dem [[foodsoft:bestellschein|Lieferschein]]. Stimmt die Summe nicht, liegt es meist daran:
+
+  * **Menge:** Bei gewogener Ware wie Käse weicht sie fast immer ab.
+  * **Preis:** Ein Klick auf den Preis zeigt, ab wann welcher gilt, siehe [[foodsoft:produktpreise|Produktpreise]].
+  * **Mehrwertsteuer:** falscher Satz, oder netto und brutto verwechselt.
+  * **Pfand:** Der [[foodsoft:pfandzettel|Pfandzettel]] fehlt noch.
+  * **Fracht, Rabatt, Gutschrift:** gehören in die Zeile „Sonstiges“.
+
+===== 2. Verteilliste übertragen =====
+
+Die notierten Mengen in die [[foodsoft:verteilung|Verteilliste]] übertragen. Unleserliches als Frage notieren und beim Verteildienst nachfragen. Offene Fragen stehen auch im Fenster „Abrechnung“.
+
+===== 3. Pfand =====
+
+  * [[foodsoft:pfandzettel|Pfandzettel]]: was der Lieferant berechnet und gutgeschrieben hat.
+  * [[foodsoft:gruppenpfand|Pfandabrechnung der Gruppen]]: was die Gruppen zurückgegeben haben.
+
+===== 4. Summe prüfen und speichern =====
+
+Rechnungsnummer und „Sonstiges“ eintragen, speichern und die Summe mit der Rechnung vergleichen. Kleine Rundungsdifferenzen von wenigen Cent könnt ihr unter „Sonstiges“ buchen.
+
+===== 5. Bezahlen =====
+
+FIXME Welche Lieferanten buchen ab, welche müsst ihr überweisen? Wo steht, was noch zu überweisen ist? Was gilt, wenn die Rechnung falsch ist?
+
+===== 6. Abschließen =====
+
+„Rechnung abschliessen“ geht erst, wenn von der Bestellung nichts mehr im [[foodsoft:basar|Basar]] ist. Mengen und Preise sind danach fest. Findet ihr später einen Fehler, öffnet „Nochmal öffnen“ die Abrechnung wieder.

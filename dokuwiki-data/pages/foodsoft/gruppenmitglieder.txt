@@ -1,0 +1,7 @@
+====== Gruppenmitglieder ======
+
+Eine Gruppe meldet sich gemeinsam an. Mitglieder haben eigene Kontaktdaten und eine Diensteinteilung.
+
+  * **Eigene Gruppe:** Name, Mail, Telefon, Bild und Slogan kann jede Gruppe selbst pflegen. Bitte haltet Mail und Telefon aktuell. Mit den Namen begrüßt euch auch die Seite [[foodsoft:dienstperson|„Wer und was?“]].
+  * **Passwort ändern...:** gilt für die ganze Gruppe, also bitte allen Mitgliedern sagen.
+  * **Dienst V:** trägt Mitglieder ein und aus und legt fest, in welchem Dienst sie im [[foodsoft:dienstplan|Dienstplan]] stehen. Beim Ein- und Austragen wird die Sockeleinlage gebucht.

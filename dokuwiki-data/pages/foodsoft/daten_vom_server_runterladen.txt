@@ -1,0 +1,5 @@
+====== Daten vom Server herunterladen ======
+
+„Runterladen“ anklicken, die Datei wird mit Datum und Uhrzeit im Namen gespeichert. In der Foodsoft kann währenddessen weiter gearbeitet werden, es wird nichts gesperrt.
+
+Bitte die Hinweise zum Datenschutz unter [[foodsoft:updownload|Datenbank herunterladen]] beachten.

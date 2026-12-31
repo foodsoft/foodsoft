@@ -1,0 +1,9 @@
+====== Lieferant bearbeiten ======
+
+**Wer:** Dienst IV und V.
+
+  * **Adresse, Kundennummer, Bestellmodalitäten:** stehen auch im [[foodsoft:bestellfax|Bestellschein]] oder helfen beim Bestellen, zum Beispiel „bis Dienstag 18 Uhr, mindestens 50 €“.
+  * **Katalogformat:** Aufbau der Katalogdatei. Ohne Katalog „unbekannt“ lassen.
+  * **Katalog-Aufschlag:** falls der Lieferant auf die Katalogpreise noch etwas aufschlägt.
+  * **Gruppenpfand-Einheit:** Betrag, den die Food-Coop den Gruppen je Pfandstück berechnet, siehe [[foodsoft:gruppenpfand|Gruppenpfand]].
+  * **Druck Verteilliste mit Preis-Spalte:** wichtig, wenn die einzelnen Produkte nicht auf der Rechnung stehen, etwa bei Fisch oder Fleisch, wo Gewicht und Preis nur auf den Päckchen stehen. Der Verteildienst trägt beides je Gruppe ein. Damit kann die Abrechnung Mengen und Kilopreise den Gruppen zuordnen.

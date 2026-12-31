@@ -1,0 +1,7 @@
+====== Gesamtlieferschein ======
+
+Werden mehrere Bestellungen eines Lieferanten gemeinsam abgerechnet, zeigt der Gesamtlieferschein alle Lieferungen zusammen, geordnet nach Produkten. So lässt er sich mit einer Sammelrechnung vergleichen.
+
+Hier kann nichts geändert werden. Mengen und Preise korrigierst du im [[foodsoft:bestellschein|Lieferschein]] der einzelnen Bestellung, der oben verlinkt ist.
+
+Schneller geht es mit [[foodsoft:rechnungsabgleich|Rechnung vergleichen]]. Dort fasst die Foodsoft Bestellungen auf Wunsch auch zusammen.

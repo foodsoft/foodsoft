@@ -1,0 +1,7 @@
+====== Lieferantenkonto ======
+
+Alle Rechnungen und Zahlungen eines Lieferanten. Der Kontostand ist, was die Food-Coop noch bezahlen muss. Rechts daneben steht das Pfandkonto: Pfand für Kisten und Flaschen, die noch bei uns sind.
+
+  * Eine **Bestellung** erscheint, sobald der Lieferschein erstellt ist. Endgültig ist der Betrag nach der [[foodsoft:abrechnung|Abrechnung]].
+  * Eine **Zahlung** erscheint, wenn der Kontoauszug gebucht ist, siehe [[foodsoft:kontoverwaltung|Bankkonten]].
+  * Mit **Transaktionen...** kann Dienst IV von Hand buchen.

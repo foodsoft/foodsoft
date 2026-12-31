@@ -1,0 +1,17 @@
+====== Gruppen ======
+
+Die Liste zeigt alle Bestellgruppen.
+
+  * **Alle:** sehen die Gruppen und können die Daten der eigenen Gruppe öffnen.
+  * **Dienst IV und V:** sehen außerdem Kontostände und [[foodsoft:kontoblatt|Kontoblätter]] und können nach Schulden, Guthaben oder ungebuchten Einzahlungen filtern.
+  * **Dienst V:** legt Gruppen an und löscht sie.
+
+===== Neue Gruppe (Dienst V) =====
+
+  - „Neue Gruppe anlegen...“, Nummer und Name eintragen.
+  - Das vorläufige **Passwort notieren**, es wird nur einmal angezeigt. Die Gruppe sollte es bald ändern.
+  - Im nächsten Fenster die [[foodsoft:gruppenmitglieder|Mitglieder]] eintragen.
+
+===== Gruppe löschen (Dienst V) =====
+
+Das geht erst, wenn alle Bestellungen der Gruppe abgerechnet sind, die Mitglieder ausgetragen sind und der Kontostand 0 ist. Die Gruppe wird dabei nur stillgelegt, alte Buchungen bleiben erhalten.

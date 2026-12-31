@@ -1,0 +1,19 @@
+====== Bankkonten ======
+
+Hier stehen die Konten der Food-Coop mit ihren Auszügen. Alle können sie ansehen, buchen kann nur Dienst IV.
+
+===== Kontoauszug einlesen =====
+
+  - Konto wählen, bei Bedarf „Neuen Auszug anlegen...“ (Jahr und Nummer).
+  - „Transaktion eintragen...“, dann „Kontoauszug importieren“ und die **CSV-Datei** der Bank auswählen.
+  - Die Foodsoft zeigt alle Buchungen mit einem Vorschlag, wozu sie gehören. Selbst eingetragene Einzahlungen der Gruppen findet sie dabei wieder.
+  - Wo kein Vorschlag steht, Gruppe, Lieferant oder Sonderausgabe wählen. Daraus kann eine Regel für die nächsten Auszüge werden.
+  - Alles prüfen und erst dann übernehmen.
+  - Danach zeigt die Foodsoft eingetragene Einzahlungen, zu denen kein Geld gekommen ist, und schlägt vor, sie zu stornieren. Alle sind schon angekreuzt: Nimm das Kreuzchen weg, wenn das Geld noch unterwegs sein könnte. Storniertes wird gelöscht, und die Gruppe erfährt davon nichts. Sag ihr am besten kurz Bescheid.
+  - Zum Schluss den Saldo mit dem der Bank vergleichen.
+
+===== Einzelne Buchung =====
+
+Über „Transaktion eintragen...“ lassen sich auch einzelne Ein- und Auszahlungen, Zahlungen an Lieferanten, Umbuchungen zwischen Konten und Sonderausgaben eintragen.
+
+Stammdaten und Buchungsregeln: [[foodsoft:konto_edieren|Konto bearbeiten]].

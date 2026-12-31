@@ -1,0 +1,8 @@
+====== Katalog einlesen ======
+
+Die Seite zeigt, welche Artikel aus der Katalogdatei übernommen wurden.
+
+  * **Fehler beim Upload:** Datei zu groß oder abgebrochen, noch einmal versuchen.
+  * **Nichts oder Unsinn erkannt:** Meist passt das Katalogformat nicht. Es wird beim [[foodsoft:lieferant_edieren|Lieferanten]] eingestellt.
+
+Danach geht es weiter mit dem Abgleich der Preise, siehe [[foodsoft:katalogsuche|Lieferantenkatalog]].

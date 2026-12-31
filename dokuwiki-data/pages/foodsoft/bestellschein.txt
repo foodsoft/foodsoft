@@ -1,0 +1,17 @@
+====== Lieferschein ======
+
+Bestellschein und Lieferschein sind dasselbe Fenster: bis zur Lieferung mit den bestellten Mengen, danach mit den gelieferten.
+
+  * **Ohne Dienst** siehst du, was deine Gruppe bekommt und kostet.
+  * **Dienst I/II, III und IV** können gelieferte Mengen korrigieren, solange die Bestellung nicht abgerechnet ist. Ein Klick auf den Preis öffnet die [[foodsoft:produktpreise|Preise]] des Produkts.
+  * **Dienst IV** kann Produkte ergänzen. Für Ersatzlieferungen ist [[foodsoft:rechnungsabgleich#Ersatz und zusätzliche Ware|„In Lieferschein übernehmen...“]] im Rechnungsvergleich bequemer.
+  * **An den Lieferanten schicken:** „zur Fax-/CSV-Ansicht...“, siehe [[foodsoft:bestellfax|Bestellschein für den Lieferanten]].
+
+===== Berechnet, aber nicht geliefert =====
+
+Zahlt ihr den vollen Betrag und wartet auf eine Gutschrift, soll der Lieferschein zur Rechnung passen:
+
+  * Das Produkt mit der berechneten Menge im Lieferschein lassen, die Gruppen auf 0 setzen und die Menge auf den Müll buchen. Den Verlust trägt so vorerst die Food-Coop.
+  * Kommt die Gutschrift, das Produkt in der Bestellung, zu deren Rechnung sie gehört, mit **negativer** Liefermenge eintragen. Dadurch wird der Basar negativ. Bucht auch das auf den Müll, dann gleicht sich beides aus.
+
+FIXME Zahlt ihr erst den vollen Betrag oder kürzt ihr die Rechnung?

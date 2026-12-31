@@ -1,0 +1,19 @@
+====== Dienste ======
+
+Beim Anmelden wählst du, ob du ohne Dienst oder mit einem Dienst arbeitest. Davon hängt ab, was du in der Foodsoft ändern kannst. Wechseln geht jederzeit in der Kopfzeile, siehe [[foodsoft:neu_bestellen#Dienst wechseln|Dienst wechseln]].
+
+^ Aufgabe ^ Anmelden mit ^ Anleitung ^
+| bestellen, aus dem Basar kaufen | ohne Dienst | [[foodsoft:bestellen|Bestellen]], [[foodsoft:basar_kauf|Basarkauf]] |
+| Ware annehmen und verteilen | Dienst I/II | [[foodsoft:neu_verteildienst|Verteildienst]] |
+| Bestellungen anlegen und abschicken | **Dienst IV** | [[foodsoft:neu_bestelldienst|Bestelldienst]] |
+| Abrechnung | Dienst IV | [[foodsoft:abrechnung|Abrechnung]] |
+| Papierlisten vom Basar eintragen | Dienst IV | [[foodsoft:basar|Basar]] |
+| Pfandrückgaben eintragen | Dienst III oder IV | [[foodsoft:gruppenpfand|Pfand]] |
+| Lieferanten bezahlen, Einzahlungen abgleichen | Dienst IV | [[foodsoft:kontoverwaltung|Bankkonten]] |
+| Gruppen, Mitglieder und Dienstplan | Dienst V | [[foodsoft:gruppen|Gruppen]], [[foodsoft:dienstplan|Dienstplan]] |
+
+**Achtung:** Der Dienstplan kennt die Dienste 1/2, 3 und 4. Welche Aufgabe eine Food-Coop mit „Dienst 3“ meint, ist verschieden. Bestellungen anlegen geht in der Foodsoft nur mit **Dienst IV**.
+
+FIXME Wer teilt bei euch die Dienste ein? Was macht bei euch Dienst 3?
+
+Wie die Dienste zusammenspielen: [[foodsoft:ablauf|Eine Woche in der Food-Coop]]

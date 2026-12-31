@@ -1,0 +1,23 @@
+====== Neu für den Verteildienst (I/II) ======
+
+===== Das Wichtigste =====
+
+Am Verteilen selbst ändert sich nichts: Listen ausdrucken, verteilen, auf dem Papier notieren.
+
+Neu ist, was danach kommt. Die Mengen lassen sich jetzt viel schneller in die Foodsoft übertragen: Was wie vorgesehen verteilt wurde, bestätigt man mit einer Taste. Aufwendig sind nur noch Stellen, die niemand lesen oder deuten kann.
+
+FIXME Wer überträgt bei euch die Listen, der Verteildienst oder die Abrechnung? Beides geht: [[foodsoft:neu_abrechnung#Verteilliste übertragen|Anleitung mit Film]]
+
+===== Notizen, die beim Übertragen helfen =====
+
+  * **✓** heißt: genau wie zugeteilt. **Ø** heißt: nichts bekommen. Bitte je Gruppe ankreuzen, denn ein leeres Feld oder ein Strich lässt sich verschieden verstehen.
+  * **Andere Menge:** deutlich als Zahl schreiben und dann kein ✓ setzen. Das „g“ weglassen, es sieht leicht wie eine 9 aus.
+  * **Fisch und Fleisch:** Stehen Gewicht und Preis nur auf den Päckchen, beides bei der Gruppe eintragen.
+  * **Rest für den Basar** notieren, wenn etwas übrig ist.
+  * **Verdorben oder beschädigt?** Dazuschreiben, wie viel.
+  * **Ware, die nicht auf der Liste steht** und die ihr behaltet: Name, Lieferant, Menge je Gruppe und den Rest für den Basar aufschreiben. Bis das Produkt angelegt ist, findet es niemand im [[foodsoft:basar_kauf|Basarkauf]]. Käufe gehören so lange auf die Papierliste.
+  * **Name und Telefonnummer** auf die Liste, für Rückfragen.
+
+===== Rückfragen =====
+
+Lässt sich etwas nicht lesen, wird es in der Foodsoft als offene Frage notiert. Vielleicht bekommt ihr davon eine Liste per Mail. Eine kurze Antwort genügt.

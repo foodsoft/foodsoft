@@ -1,0 +1,25 @@
+====== Produkte ======
+
+Alle Produkte eines Lieferanten mit den aktuellen Preisen. Ansehen können sie alle, ändern kann Dienst IV.
+
+===== Neue Bestellung anlegen (Dienst IV) =====
+
+  - Lieferanten auswählen.
+  - In der Spalte „aufnehmen?“ ankreuzen, was bestellt werden kann. Dauerbrenner und vorgemerkte Produkte sind schon angekreuzt.
+  - Unten „Neue Bestellung“ klicken, dann [[foodsoft:bestellvorlage_edieren|Name, Zeiten und Aufschlag]] eintragen.
+
+===== Preise abgleichen (Dienst IV) =====
+
+Bei Lieferanten mit [[foodsoft:katalogsuche|Katalog]] „Abgleich mit Lieferantenkatalog“ ankreuzen. Die Foodsoft zeigt dann, wo Preis oder Einheit vom Katalog abweichen.
+
+===== Unter fremder Nummer bestellt =====
+
+{{ :foodsoft:fremde_nummer.png?600 |Produkte, die unter fremder Nummer bestellt wurden}}
+
+Diese Liste erscheint mit Dienst, wenn bei einem Produkt eine andere Bestellnummer gespeichert ist als die eigene Artikelnummer. Meist wurde einmal Ersatz geliefert und bei der Abrechnung die Nummer geändert. Beim nächsten Mal käme wieder der Ersatz.
+
+  * **wieder ... bestellen:** stellt die eigene Artikelnummer wieder her.
+  * **... als Artikelnummer setzen:** wenn das Produkt beim Lieferanten eine neue Nummer hat.
+  * **im Katalog suchen...:** wenn du nicht weißt, ob es das Produkt noch gibt.
+
+Neue Ersatzlieferungen trägst du besser als eigenes Produkt ein, siehe [[foodsoft:rechnungsabgleich#Ersatz und zusätzliche Ware|Ersatz eintragen]].

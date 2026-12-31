@@ -1,0 +1,38 @@
+====== Hilfe zur Foodsoft ======
+
+Oben rechts in jedem Fenster der Foodsoft steht „Hilfe-Wiki...“. Der Link führt zur passenden Seite in diesem Wiki.
+
+  * Neu dabei? **[[foodsoft:erste_schritte|Erste Schritte]]**
+  * Was ist neu? **[[foodsoft:neuerungen|Alle Neuerungen mit kurzen Filmen]]**
+  * Wer macht wann was? **[[foodsoft:ablauf|Eine Woche in der Food-Coop]]** und **[[foodsoft:dienste|Dienste]]**
+
+^ Für alle ^^
+| [[foodsoft:bestellen|Bestellen]] | feste Menge, Toleranz, vormerken |
+| [[foodsoft:meinkonto|Mein Konto]] | einzahlen, Buchungen verstehen |
+| [[foodsoft:basar_kauf|Basarkauf]] | mit dem Smartphone aus dem Basar kaufen |
+| [[foodsoft:gruppenpfand|Pfand]] | Flaschen und Gläser zurückgeben |
+| [[foodsoft:dienstplan|Dienstplan]] | Dienste annehmen und tauschen |
+| [[foodsoft:gruppenmitglieder|Gruppenmitglieder]] | Kontaktdaten und Passwort ändern |
+^ Verteilen (Dienst I/II) ^^
+| [[foodsoft:verteilung#Ausdrucken|Verteilliste]] | ausdrucken |
+| [[foodsoft:neu_verteildienst|Tipps für Notizen]] | was der Abrechnung hilft |
+| [[foodsoft:bestellungen|Alle Bestellungen]] | Status, Lieferschein, Listen |
+^ Bestellungen anlegen (in der Foodsoft mit Dienst IV) ^^
+| [[foodsoft:produkte|Produkte]] | Bestellung anlegen, Preise abgleichen |
+| [[foodsoft:katalogsuche|Lieferantenkatalog]] | einlesen, suchen, Produkte übernehmen |
+| [[foodsoft:produktpreise|Produktpreise]] | Einheiten, Gebinde, Preise |
+| [[foodsoft:bestellfax|Bestellschein für den Lieferanten]] | PDF erzeugen |
+^ Abrechnen (Dienst IV) ^^
+| [[foodsoft:abrechnung|Abrechnung]] | der ganze Ablauf |
+| [[foodsoft:verteilung|Verteilliste]] | Mengen vom Papier übertragen |
+| [[foodsoft:rechnungsabgleich|Rechnung vergleichen]] | einlesen, Ersatz, Sammelrechnung |
+| [[foodsoft:erechnung|E-Rechnung]] | ansehen und drucken |
+| [[foodsoft:bestellschein|Lieferschein]] | Mengen und Preise korrigieren |
+| [[foodsoft:pfandzettel|Pfandzettel]] | Pfand der Lieferanten |
+| [[foodsoft:basar|Basar]], [[foodsoft:basar_inventur|Inventur]] | Papierliste nachtragen, zählen |
+^ Konten und Mitglieder (Dienst IV und V) ^^
+| [[foodsoft:kontoverwaltung|Bankkonten]] | Kontoauszug einlesen |
+| [[foodsoft:gruppen|Gruppen]], [[foodsoft:gruppenmitglieder|Mitglieder]] | anlegen, Kontostände |
+| [[foodsoft:lieferanten|Lieferanten]] | Stammdaten, Konten |
+| [[foodsoft:bilanz|Bilanz]], [[foodsoft:verluste|Verluste]] | wie steht die Food-Coop da? |
+| [[foodsoft:dienstkontrollblatt|Dienstkontrollblatt]] | wer hat was gemacht? |

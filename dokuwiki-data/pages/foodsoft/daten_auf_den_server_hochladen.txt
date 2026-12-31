@@ -1,0 +1,5 @@
+====== Daten auf den Server hochladen ======
+
+Diese Funktion ist zurzeit **abgeschaltet**. Früher konnte man die Datenbank auf einem anderen Rechner bearbeiten und danach wieder hochladen.
+
+Eine Sicherung kann nur zurückspielen, wer Zugang zum Server hat.

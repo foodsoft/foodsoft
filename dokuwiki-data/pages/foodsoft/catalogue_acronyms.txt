@@ -1,0 +1,7 @@
+====== Katalog-Akronyme ======
+
+Kataloge verwenden Kürzel für Herkunft, Verband und Hersteller, etwa „DE“ für Deutschland. Hier hinterlegt Dienst IV, was sie bedeuten. Beim Bestellen zeigt die Foodsoft dann die Erklärung statt nur des Kürzels.
+
+  - Kürzel suchen oder „Neu“ wählen.
+  - Kontext (Herkunft, Verband oder Hersteller), Definition und gern eine Webadresse eintragen.
+  - Speichern.

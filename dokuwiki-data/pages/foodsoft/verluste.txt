@@ -1,0 +1,9 @@
+====== Verluste ======
+
+Die Aufstellung zeigt, wo die Food-Coop Geld verloren oder eingenommen hat.
+
+  * **Verluste aus Bestellungen:** alles, was auf den Müll gebucht wurde, abzüglich „negativem Müll“, und was unter „Sonstiges“ in den Abrechnungen steht.
+  * **Sonderausgaben:** Ausgaben, die keiner Bestellung gehören, etwa für Regale oder Kontogebühren.
+  * **Einnahmen:** Spenden, Umlagen und der Aufschlag auf die Waren.
+
+Mit **Transaktionen...** kann Dienst IV Verluste ausgleichen oder eine Umlage auf die Gruppen buchen. Sprecht Umlagen vorher in der Food-Coop ab.

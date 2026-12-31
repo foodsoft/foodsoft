@@ -1,0 +1,69 @@
+====== Rechnung vergleichen ======
+
+Dieses Fenster vergleicht die Rechnung des Lieferanten mit Lieferschein und Preisen in der Foodsoft.
+
+**Wer:** Dienst IV. **Wo:** „Alle Bestellungen“, „Abrechnung“, dann „Rechnung vergleichen...“.
+
+**Kurze Einführung mit Film:** [[foodsoft:neu_abrechnung#Rechnung vergleichen|Neu für die Abrechnung]]
+
+===== Welche Rechnungen gehen? =====
+
+^ Datei ^ Zuordnung zu den Produkten ^
+| E-Rechnung (XRechnung oder ZUGFeRD) als XML | über die Artikelnummer |
+| Terra-Rechnung als PDF | über die Artikelnummer |
+| einfache Tabelle als PDF | über den Namen, einmal bestätigen |
+
+Fotos, Scans und andere PDF-Rechnungen kann die Foodsoft nicht lesen. Dann hilft nur der Vergleich von Hand im [[foodsoft:bestellschein|Lieferschein]].
+
+Die Datei bleibt in deinem Browser, bis du das Fenster schließt. Sie wird nicht hochgeladen. **Bewahrt die Rechnung also weiter so auf wie bisher.**
+
+===== Rechnung daneben anzeigen =====
+
+Mit „Rechnung anzeigen“ siehst du die Rechnung neben dem Vergleich, in schmalen Fenstern darunter. Die Foodsoft merkt sich die Einstellung.
+
+{{ :foodsoft:abgleich_uebersicht.png?700 |Vergleich mit einer eingelesenen Rechnung}}
+
+===== Namen zuordnen =====
+
+Steht auf der Rechnung keine Artikelnummer, vergleicht die Foodsoft die Namen und macht Vorschläge. Prüfe sie und klicke auf „stimmt so, merken“. Die Zuordnung gilt dann für alle und für die nächsten Rechnungen dieses Lieferanten. „keins davon“ gilt nur für diesen Vergleich.
+
+===== Abweichungen =====
+
+{{ :foodsoft:abgleich_tabelle.png?700 |Abweichungen}}
+
+  * **Preis übernehmen:** Es entsteht ein neuer Preiseintrag ab dem Lieferdatum. Ältere Bestellungen bleiben unverändert.
+  * **Menge übernehmen:** Die Liefermenge im Lieferschein wird auf die Menge der Rechnung gesetzt.
+  * **doch nicht gekommen, auf 0 setzen:** für Produkte, die weder geliefert noch berechnet wurden.
+  * **In Lieferschein übernehmen...:** für Waren, die nur auf der Rechnung stehen, siehe unten.
+
+Mit „auch Übereinstimmungen zeigen“ siehst du alle Positionen. „Neu vergleichen“ holt den aktuellen Stand, wenn du in einem anderen Fenster etwas geändert hast.
+
+===== Nachfragen =====
+
+{{ :foodsoft:abgleich_rueckfrage.png?700 |Text für die Rückfrage}}
+
+Zu allen Zeilen mit einem Häkchen bei „Nachfragen“ entsteht ein Text, den du kopieren und an den Lieferanten schicken kannst.
+
+===== Mehr verteilt als geliefert =====
+
+Sinkt eine Liefermenge, passt oft die Verteilung nicht mehr. Die Foodsoft warnt dann und verlinkt das Produkt in der [[foodsoft:verteilung|Verteilliste]].
+
+===== Ersatz und zusätzliche Ware =====
+
+{{ :foodsoft:abgleich_ersatz.png?700 |Ersatz: neue Ware nur auf der Rechnung, bestellte Ware fehlt dort}}
+
+{{ :foodsoft:ersatz_formular.png?700 |Formular für eine Ersatzlieferung}}
+
+  - Bei der Ware, die nur auf der Rechnung steht, auf „In Lieferschein übernehmen...“ klicken. Name, Preis und Menge sind ausgefüllt. Prüfe Einheiten und Gebindegröße.
+  - Bei „Ersatz für“ das bestellte Produkt auswählen. Ohne Ersatz kommt die Ware nur in den Lieferschein und damit in den Basar.
+  - Den Preisvergleich ansehen. Ist der Ersatz deutlich teurer, warnt die Foodsoft. Dann lohnt sich vielleicht eine Rückfrage.
+  - „Original auf 0 setzen“ angekreuzt lassen, wenn vom Original nichts gekommen ist.
+  - Die Verteilung prüfen. Was die Gruppen nicht genommen haben, geht in den Basar.
+
+===== Sammelrechnung =====
+
+Umfasst die Rechnung mehrere Lieferungen, zeigt die Foodsoft die Lieferscheine an und schlägt vor, die zugehörigen Bestellungen gemeinsam abzurechnen. Verglichen werden dann alle zusammen. Eine schon abgerechnete Bestellung wird dafür wieder geöffnet.
+
+===== Rechnungsnummer =====
+
+Fehlt sie in der Foodsoft, trägt der Knopf neben der Nummer sie ein. Ist das Fenster „Abrechnung“ noch offen, lade es danach neu.

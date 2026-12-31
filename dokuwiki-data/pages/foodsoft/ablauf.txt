@@ -1,0 +1,56 @@
+====== Eine Woche in der Food-Coop ======
+
+FIXME Diese Seite ist eine Vorlage. Tage, Uhrzeiten und Zuständigkeiten sind Beispiele: Tragt eure eigenen ein und löscht diesen Absatz.
+
+^ Wann (Beispiel) ^ Wer ^ Was ^
+| Sonntag bis Montag | Bestelldienst | Preise und Kataloge aktualisieren, neue Bestellungen anlegen |
+| bis Dienstagabend | alle Gruppen | bestellen |
+| Dienstagabend | Bestelldienst | Gebinde für den Basar auffüllen, Bestellungen abschließen und abschicken |
+| Mittwoch | Bestelldienst | Mail an alle: Umfang der Lieferung, Ausfälle |
+| Liefertag | Verteildienst | Listen drucken, Ware prüfen und verteilen |
+| ab der Verteilung | alle Gruppen | Ware abholen, aus dem Basar kaufen |
+| in den Tagen danach | Abrechnungsdienst | Rechnungen und Verteillisten einarbeiten, Mail an alle |
+| regelmäßig | Kontodienst | Lieferanten bezahlen, Einzahlungen abgleichen |
+| nach Bedarf | Basardienst, Pfandabrechnung | Papierlisten und Pfandrückgaben eintragen |
+
+===== 1. Bestellung anlegen =====
+
+  - Neue Kataloge [[foodsoft:katalogsuche|einlesen]], geänderte Preise übernehmen, Preislisten ohne Katalog von Hand einarbeiten.
+  - Unter [[foodsoft:produkte|Produkte]] auswählen, was angeboten wird, und daraus die neue Bestellung anlegen.
+
+Neues dazu: [[foodsoft:neu_bestelldienst|Neu für den Bestelldienst]]
+
+===== 2. Bestellen =====
+
+Bis zum Bestellschluss bestellt jede Gruppe, was sie braucht, und gibt mit der Toleranz an, was sie zusätzlich nehmen würde, siehe [[foodsoft:bestellen|Bestellen]].
+
+===== 3. Auffüllen und abschicken =====
+
+  - Angefangene Gebinde nach eigenem Ermessen mit Bestellungen für den Basar auffüllen.
+  - „Bestellschein fertigmachen“: Die Foodsoft teilt den Gruppen die Mengen zu.
+  - Bestellung an den Lieferanten schicken, siehe [[foodsoft:bestellfax|Bestellschein]].
+
+===== 4. Verteilen =====
+
+  - „Produktverteilung“ unter „Alle Bestellungen“ ausdrucken.
+  - Lieferung prüfen, Ware verteilen und auf der Liste notieren, was anders war als vorgesehen.
+  - Listen, Lieferscheine und Rechnungen für die Abrechnung bereitlegen.
+
+Was der Abrechnung hilft: [[foodsoft:neu_verteildienst|Tipps für den Verteildienst]]
+
+===== 5. Abholen und Basar =====
+
+Aus dem Basar kaufst du am schnellsten mit dem Smartphone über [[foodsoft:basar_kauf|Basarkauf]]. Auf die Papierliste gehört, was die Foodsoft dort nicht findet, zum Beispiel ungeplant mitgelieferte Ware.
+
+===== 6. Abrechnen =====
+
+  - Rechnung mit der Bestellung vergleichen, fehlende Produkte und Ersatz anlegen.
+  - Mengen von den Verteillisten übertragen.
+  - Zahlung veranlassen.
+  - Mail an alle: bitte Mengen kontrollieren, wer hat die nächsten Dienste, welche Gruppen sind im Soll?
+
+**Abschließen** lässt sich eine Abrechnung erst, wenn von der Bestellung nichts mehr im Basar ist. Überweisung und Mail müssen nicht darauf warten. Anleitung: [[foodsoft:abrechnung|Abrechnung]]
+
+===== 7. Kontrollieren =====
+
+Jede Gruppe schaut unter [[foodsoft:meinkonto|Mein Konto]] nach, ob ihre Mengen stimmen, und zahlt bei Bedarf ein.

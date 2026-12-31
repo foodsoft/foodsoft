@@ -1,0 +1,7 @@
+====== Dienstkontrollblatt ======
+
+Das Dienstkontrollblatt zeigt, wer wann welchen Dienst in der Foodsoft gemacht hat. So weiß die Food-Coop, wen man bei Fragen anrufen kann.
+
+  * Der Eintrag entsteht von selbst, wenn du einen Dienst wählst und auf der Seite [[foodsoft:dienstperson|„Wer und was?“]] deinen Namen antippst.
+  * Pro Tag gibt es für jede Person und jeden Dienst **einen** Eintrag, auch wenn du dich mehrmals anmeldest.
+  * Eine Notiz ist freiwillig, hilft aber den anderen: „Terra abgerechnet, Gutschrift fehlt noch“. Du kannst sie über „Person / Notiz“ in der Kopfzeile oder beim Abmelden ergänzen.

@@ -1,0 +1,39 @@
+====== Neu für alle: Dienst wechseln und Bestellen ======
+
+===== Das Wichtigste =====
+
+  * Den Dienst wechselst du oben in der Kopfzeile, ohne dich abzumelden.
+  * Meldest du dich mit Dienst an, tippst du danach auf deinen Namen, statt Name und Telefon einzutippen. Ohne Dienst meldest du dich an wie bisher.
+  * Bestellst du mit Dienst IV, geht die Bestellung an den **Basar**. Die Seite ist dann blau, und ein Knopf bringt dich zurück zu deiner Gruppe.
+
+An der Bestellung für die eigene Gruppe hat sich sonst nichts geändert, siehe [[foodsoft:bestellen|Bestellen]].
+
+===== Dienst wechseln =====
+
+{{ :foodsoft:dienst_wechseln.mp4?800x512 |Film: Dienst wechseln, ohne sich neu anzumelden}}
+
+{{ :foodsoft:kopfzeile_dienst.png?600 |Dienst wechseln in der Kopfzeile}}
+
+  - Oben auf „Dienst wechseln“ klicken und den Dienst wählen.
+  - Beim ersten Mal am Tag erscheint „Wer und was?“. Tippe auf deinen Namen. Wenn du nicht in der Gruppe eingetragen bist, trage unter „Jemand anderes“ Name und Telefon ein.
+  - Eine Notiz fürs [[foodsoft:dienstkontrollblatt|Dienstkontrollblatt]] ist freiwillig. Du kannst sie auch später über „Person / Notiz“ oder beim Abmelden schreiben.
+
+{{ :foodsoft:wer_und_was.png?600 |Seite „Wer und was?“}}
+
+Gut zu wissen:
+
+  * Der Wechsel gilt für **alle offenen Fenster**. Fenster, die noch unter dem alten Dienst geöffnet wurden, speichern nichts mehr. Lade sie einfach neu.
+  * Hast du etwas in der Bestellung noch nicht gespeichert, warnt dich die Foodsoft vor dem Wechsel.
+  * Du kannst jederzeit wieder ohne Dienst weitermachen.
+
+===== Für den Basar oder für mich? =====
+
+Früher konnte es passieren, dass man nach dem Dienst die eigene Bestellung versehentlich für den Basar aufgegeben hat. Jetzt ist die Seite blau, wenn du für den Basar bestellst:
+
+{{ :foodsoft:bestellen_fuer_basar.png?600 |Blaue Seite: Bestellen für den Basar}}
+
+Mit „Für meine Gruppe bestellen“ wechselst du zurück zur eigenen Bestellung.
+
+===== Basarkäufe im eigenen Konto =====
+
+Unter „Mein Konto“ zeigt das Kreuzchen „Basarkäufe zeigen“ alle deine Basarkäufe der Reihe nach. Mehr dazu unter [[foodsoft:meinkonto|Mein Konto]].

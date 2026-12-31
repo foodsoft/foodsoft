@@ -1,0 +1,24 @@
+====== Neu in der Foodsoft (Dezember 2026) ======
+
+Vieles, was bisher Papier, Taschenrechner und Geduld brauchte, macht jetzt die Foodsoft. Such dir deine Rolle aus, jede Einführung ist in wenigen Minuten gelesen:
+
+^ Du ... ^ Das ist neu ^ Einführung ^
+| bestellst für deine Gruppe | Dienst wechseln ohne Abmelden, Schutz vor Bestellungen auf den Basar | [[foodsoft:neu_bestellen|Neu für alle]] |
+| machst Verteildienst (I/II) | Mengen lassen sich schneller übertragen. Tipps, welche Notizen dabei helfen | [[foodsoft:neu_verteildienst|Neu für den Verteildienst]] |
+| legst Bestellungen an | Bestellen für den Basar ist nicht mehr zu verwechseln, unter falscher Nummer Bestelltes wird angezeigt | [[foodsoft:neu_bestelldienst|Neu für den Bestelldienst]] |
+| machst Abrechnung (IV) | Rechnung einlesen und vergleichen, Verteilzettel in wenigen Minuten übertragen, Ersatzlieferungen, Sammelrechnungen, Pfandzettel ausfüllen lassen | [[foodsoft:neu_abrechnung|Neu für die Abrechnung]] |
+| verwaltest Mitglieder (V) | Dienst wechseln und Dienstkontrollblatt | [[foodsoft:neu_bestellen|Neu für alle]], [[foodsoft:dienstkontrollblatt|Dienstkontrollblatt]] |
+
+===== Die Filme =====
+
+Alle Filme sind ohne Ton und dauern etwa eine Minute oder weniger. Namen, Preise und Rechnungen darin sind erfunden.
+
+  * [[foodsoft:neu_bestellen#Dienst wechseln|Dienst wechseln]]
+  * [[foodsoft:neu_abrechnung#Verteilliste übertragen|Verteilzettel übertragen]]
+  * [[foodsoft:neu_abrechnung#Rechnung vergleichen|Rechnung vergleichen]]
+  * [[foodsoft:neu_abrechnung#Ersatzlieferung|Ersatzlieferung eintragen]]
+  * [[foodsoft:neu_abrechnung#Pfandzettel|Pfandzettel ausfüllen lassen]]
+
+===== Hilfe zu jedem Fenster =====
+
+Oben rechts in jedem Fenster der Foodsoft steht „Hilfe-Wiki...“. Der Link führt zur passenden Seite in diesem Wiki. Eine Übersicht steht auf der [[foodsoft:start|Startseite der Foodsoft-Hilfe]].

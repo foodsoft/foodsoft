@@ -1,0 +1,15 @@
+====== E-Rechnung anzeigen ======
+
+Eine E-Rechnung ist eine XML-Datei nach festem Muster (XRechnung oder ZUGFeRD). Dieses Fenster macht daraus eine lesbare Rechnung.
+
+**Wer:** Dienst IV. **Wo:** im Fenster „Abrechnung“ über „E-Rechnung anzeigen...“.
+
+{{ :foodsoft:erechnung.png?700 |Eine E-Rechnung in lesbarer Form}}
+
+  - XML-Datei auswählen. Sie wird nur in deinem Browser gelesen, nicht hochgeladen.
+  - Die Foodsoft rechnet Positionen, Steuer und Summen nach und meldet, wenn etwas nicht stimmt.
+  - Zum Ablegen auf Papier drucken.
+
+Das Original ist bei einer E-Rechnung die **XML-Datei**, nicht der Ausdruck. Bewahrt deshalb auch die Datei auf.
+
+Um die Rechnung mit der Bestellung zu vergleichen, nimm [[foodsoft:rechnungsabgleich|Rechnung vergleichen]].

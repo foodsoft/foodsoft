@@ -1,0 +1,30 @@
+====== Bestellen ======
+
+Du bist zum ersten Mal hier? Die Seite [[foodsoft:erste_schritte|Erste Schritte]] erklärt Konto, Einzahlung und Ablauf.
+
+===== So geht es =====
+
+  - Rechts unter „Zur Zeit laufende Bestellungen“ eine Bestellung auswählen.
+  - Mit Plus und Minus die Mengen einstellen:
+    * **fest**: so viel möchtest du auf jeden Fall.
+    * **Toleranz**: so viel würdest du zusätzlich nehmen, damit ein Gebinde voll wird.
+  - **Speichern!** Erst dann ist die Bestellung gültig. Bis zum Bestellschluss kannst du sie ändern.
+
+===== Was die Spalten zeigen =====
+
+^ Spalte ^ Bedeutung ^
+| Preis | Endpreis mit Mehrwertsteuer, Pfand und Aufschlag |
+| Kosten (maximal) | was du höchstens bezahlst, wenn du auch die ganze Toleranz bekommst |
+| Gesamtbestellung, volle Gebinde | was alle zusammen bestellt haben und wie viele Gebinde damit voll sind |
+| Zuteilung (aktuell) | was du bekommst, wenn die Bestellung jetzt enden würde |
+
+===== Tipps =====
+
+  * **Toleranz nutzen:** Der Lieferant liefert nur ganze Gebinde. Beispiel: Ihr möchtet 1,5 kg Orangen. Bestellt 1 kg fest und 1 kg Toleranz, dann klappt es eher.
+  * **vormerken:** Kommt das Gebinde diesmal nicht zustande, wird das Produkt in die nächste Bestellung übernommen.
+  * **Zusätzlich Produkt in Bestellvorlage aufnehmen:** Unten auf der Seite kannst du ein Produkt ergänzen, das schon in der Foodsoft steht. Speichere vorher deine Bestellung.
+  * **Konto überzogen?** Dann lässt sich nicht speichern. Unter [[foodsoft:meinkonto|Mein Konto]] kannst du eine Einzahlung eintragen.
+
+===== Blaue Seite? =====
+
+Dann bist du mit Dienst IV angemeldet und bestellst für den **Basar**. „Für meine Gruppe bestellen“ wechselt zurück, siehe [[foodsoft:neu_bestellen|Neu für alle]].

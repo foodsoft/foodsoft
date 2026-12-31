@@ -1,0 +1,36 @@
+====== Lieferanten-Pfandzettel ======
+
+Hier trägt Dienst IV ein, wie viele Pfandkisten und -flaschen der Lieferant berechnet und gutgeschrieben hat. Hierher führt „zum Pfandzettel...“ im Fenster „Abrechnung“.
+
+===== Terra =====
+
+{{ :foodsoft:pfandzettel.mp4?800x512 |Film: Pfandzettel aus der Terra-Rechnung ausfüllen}}
+
+Bei Terra füllt die Foodsoft den Pfandzettel aus der Rechnung aus:
+
+  - Oben die Terra-Rechnung als PDF auswählen. Sie wird nur in deinem Browser gelesen, nicht hochgeladen.
+  - Die Mengen aus der Rechnung stehen **gelb** in der Tabelle. Gespeichert ist noch nichts.
+  - Was die Foodsoft nicht kennt, ordnest du einem Eintrag zu oder legst es neu an. Dabei lassen sich Bezeichnung und Artikelnummer aus der Rechnung übernehmen.
+  - Darüber steht der Vergleich mit den Summen der Rechnung, getrennt nach Steuersatz. Stimmt er, „Speichern“.
+
+{{ :foodsoft:pfand_vorfuellen.png?700 |Aus der Rechnung vorausgefüllter Pfandzettel}}
+
+Standen schon andere Mengen im Pfandzettel, fragt die Foodsoft, welche gelten sollen.
+
+===== Tabelle ordnen =====
+
+Ein Klick auf einen Spaltenkopf sortiert die Tabelle. Mit der Spalte „Pos.“ legst du eine eigene Reihenfolge fest, zum Beispiel die der Rechnung.
+
+===== Neuer Pfandwert =====
+
+Verpackungen, die schon abgerechnet wurden, behalten ihren Wert. Ist der Pfandwert gestiegen, beim Stift „Neuer Preis...“ wählen, siehe [[foodsoft:pfandverpackungen|Pfandverpackung bearbeiten]].
+
+===== Doppelte Einträge =====
+
+{{ :foodsoft:pfand_dubletten.png?700 |Dubletten zusammenführen}}
+
+Steht dieselbe Verpackung mehrfach in der Liste, hilft „Dubletten zusammenführen“: auswählen, welcher Eintrag bleibt, und ankreuzen, was dorthin umgebucht wird. Geldbeträge ändern sich nicht. **Vorsicht:** Gleicher Wert heißt noch nicht gleiche Verpackung.
+
+===== Nach der Abrechnung =====
+
+Ist die Bestellung abgerechnet, lässt sich der Pfandzettel nur noch ansehen.

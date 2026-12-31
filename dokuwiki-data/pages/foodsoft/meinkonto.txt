@@ -1,0 +1,29 @@
+====== Mein Konto ======
+
+Hier siehst du alle Buchungen deiner Gruppe und den aktuellen Kontostand. Das Neueste steht oben.
+
+===== Geld einzahlen =====
+
+  * **Überweisung eintragen...**: wenn du schon überwiesen hast. Betrag eintragen, „überwiesen“ klicken. Du kannst sofort bestellen, die Buchung wird später mit dem Kontoauszug abgeglichen.
+  * **Überweisung per QR-Code...**: Betrag eintragen, den QR-Code mit der Banking-App scannen, überweisen und danach mit „Hier klicken!“ bestätigen.
+  * **Spende an die Foodcoop...**: spendet einen Betrag aus dem Guthaben der Gruppe. Eine Überweisung ist dafür nicht nötig.
+
+**Bitte erst überweisen, dann eintragen.** Kommt zu einer eingetragenen Einzahlung kein Geld an, wird sie beim Abgleich mit dem Bankkonto storniert. Sie verschwindet dann aus der Liste, und euer Konto kann ins Minus rutschen, wenn ihr damit schon bestellt habt. Eine Nachricht bekommt ihr dazu nicht.
+
+Vergessen einzutragen? Nicht schlimm, die Einzahlung wird beim Abgleich nachgetragen.
+
+===== Die Spalten =====
+
+^ Spalte ^ Bedeutung ^
+| Pfand | berechnetes (Kauf) und gutgeschriebenes (Rückgabe) Pfand, dazu euer Pfandkonto |
+| Waren | Wert der Waren und der Aufschlag der Food-Coop |
+| Buchung | was insgesamt gebucht wurde |
+| Kontostand | Guthaben nach dieser Buchung |
+
+Ein Klick auf eine Bestellung zeigt den Lieferschein deiner Gruppe.
+
+**Warum ändert sich eine alte Buchung?** Bis eine Bestellung abgerechnet ist, können sich Mengen und Preise noch ändern, zum Beispiel wenn etwas nicht geliefert wurde.
+
+===== Basarkäufe =====
+
+„Basarkäufe zeigen“ ankreuzen, dann stehen alle eure Käufe aus dem [[foodsoft:basar|Basar]] einzeln in der Liste, geordnet nach dem Kaufdatum.

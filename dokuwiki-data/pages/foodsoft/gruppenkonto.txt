@@ -1,0 +1,4 @@
+====== Gruppenkonto ======
+
+  * Das eigene Konto: [[foodsoft:meinkonto|Mein Konto]]
+  * Für Dienst IV und V: [[foodsoft:kontoblatt|Kontoblatt einer Gruppe]]

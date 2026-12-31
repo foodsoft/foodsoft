@@ -1,0 +1,31 @@
+====== Neu für den Bestelldienst ======
+
+===== Mit welchem Dienst anmelden? =====
+
+Bestellungen anlegen, den Bestellschein fertigmachen und für den Basar bestellen geht in der Foodsoft nur mit **Dienst IV**. Du musst dich dafür nicht abmelden: „Dienst wechseln“ in der Kopfzeile genügt, siehe [[foodsoft:neu_bestellen#Dienst wechseln|Film]].
+
+===== Bestellen für den Basar =====
+
+Mit Dienst IV bestellst du immer für den Basar, um Gebinde voll zu machen. Die Seite ist jetzt durchgehend blau, und oben steht noch einmal deutlich, für wen die Bestellung ist.
+
+{{ :foodsoft:bestellen_fuer_basar.png?600 |Blaue Seite: Bestellen für den Basar}}
+
+Für die eigene Gruppe bestellst du mit dem Knopf „Für meine Gruppe bestellen“. Eine Bestellung, die vor dem Wechsel geöffnet wurde, lässt sich danach nicht mehr aus Versehen speichern.
+
+===== Unter fremder Nummer bestellt =====
+
+Wird eine Ware ersetzt, bekommt ein Produkt bei der Abrechnung manchmal die Artikelnummer des Ersatzes. Bleibt das so, kommt beim nächsten Mal wieder der Ersatz statt des Gewünschten. Die Foodsoft listet solche Produkte jetzt unter „Produkte“ beim Lieferanten auf:
+
+{{ :foodsoft:fremde_nummer.png?600 |Produkte, die unter fremder Nummer bestellt wurden}}
+
+Du kannst
+
+  * wieder unter der eigenen Nummer bestellen,
+  * die fremde Nummer als neue Artikelnummer übernehmen, wenn sie wirklich zu diesem Produkt gehört, oder
+  * im Katalog nach dem Namen suchen.
+
+Schau hier am besten kurz nach, bevor du die nächste Bestellung anlegst. Mehr unter [[foodsoft:produkte|Produkte]].
+
+===== Preise =====
+
+Bei der Abrechnung werden Preise jetzt oft direkt aus der Rechnung übernommen. Der neue Preis gilt ab dem Lieferdatum und steht damit auch in der nächsten Bestellung. Preislisten und Kataloge müssen trotzdem weiter aktualisiert werden, siehe [[foodsoft:katalogsuche|Lieferantenkatalog]].

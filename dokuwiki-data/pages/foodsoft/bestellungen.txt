@@ -1,0 +1,20 @@
+====== Alle Bestellungen ======
+
+Die Liste zeigt alle Bestellungen mit ihrem Status. Was du anklicken kannst, hängt vom Status und von deinem Dienst ab.
+
+^ Status ^ Was heißt das? ^ Nächster Schritt ^ Wer ^
+| Bestellen | Die Gruppen bestellen noch, oder die Bestellzeit ist gerade vorbei. | nach Bestellschluss „Bestellschein fertigmachen“ | Dienst IV |
+| beim Lieferanten | Mengen sind zugeteilt, die Bestellung ist verschickt. | wenn die Ware da ist: „Lieferschein erstellen“ | Dienst I/II, III, IV |
+| geliefert und verteilt | Mengen werden geprüft. | [[foodsoft:verteilung|Produktverteilung]], [[foodsoft:bestellschein|Lieferschein]], dann „Abrechnung beginnen...“ | Verteilliste: Dienst I/II, III, IV, V. Abrechnung: Dienst IV |
+| abgerechnet | Alles fertig, Mengen und Preise sind fest. | Fehler gefunden? In der Abrechnung „Nochmal öffnen“ | Dienst IV |
+
+===== Für alle =====
+
+Unter „Bestellschein“ oder „Lieferschein“ siehst du, was deine Gruppe bekommt.
+
+===== Mit Dienst =====
+
+  * **Produktverteilung (Druck):** Liste zum Verteilen ausdrucken.
+  * **Stammdaten ändern...:** Name, Bestellzeit, Lieferdatum und Aufschlag, siehe [[foodsoft:bestellvorlage_edieren|Bestellung bearbeiten]].
+  * **Nachbestellen lassen:** setzt einen fertigen Bestellschein zurück, damit noch einmal bestellt werden kann. Nur sinnvoll, wenn noch nichts an den Lieferanten geschickt wurde.
+  * **Kombinieren:** mehrere Bestellungen eines Lieferanten gemeinsam abrechnen, etwa bei einer Sammelrechnung. Beim [[foodsoft:rechnungsabgleich|Rechnungsvergleich]] schlägt die Foodsoft das selbst vor.

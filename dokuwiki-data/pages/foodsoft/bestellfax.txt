@@ -1,0 +1,10 @@
+====== Bestellschein für den Lieferanten ======
+
+Hier entsteht das PDF, das an den Lieferanten geht.
+
+  - Bestellung unter „Alle Bestellungen“ mit „Bestellschein fertigmachen“ abschließen (Dienst IV).
+  - Im Bestellschein „zur Fax-/CSV-Ansicht...“ wählen.
+  - Anschrift, Kundennummer, Anrede und Gruß prüfen. Mit den Anzeigeoptionen lassen sich Spalten ein- und ausblenden.
+  - PDF erzeugen, speichern und per Mail verschicken.
+
+Kommt kein PDF, blockiert der Browser vielleicht das neue Fenster (Pop-up).

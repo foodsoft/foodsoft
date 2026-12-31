@@ -1,0 +1,13 @@
+====== Basar ======
+
+Im Basar steht, was geliefert, aber keiner Gruppe zugeteilt wurde. Alle können daraus kaufen.
+
+  * **Kaufen:** am einfachsten mit dem Smartphone über [[foodsoft:basar_kauf|Basarkauf]]. Das geht nur, wenn du **ohne Dienst** angemeldet bist.
+  * **Nicht gefunden?** Ware, die ungeplant mitgeliefert wurde, legt erst die Abrechnung an. Bis dahin den Kauf auf der Papierliste eintragen.
+  * **Papierliste nachtragen (Dienst IV):** Menge beim Produkt eintragen, unten die Gruppe auswählen, „Zuteilen“. Achte auf das Lieferdatum: Dasselbe Produkt kann aus mehreren Lieferungen da sein.
+  * **Verdorbenes oder Verschwundenes (Dienst IV):** genauso, aber als Gruppe die „BadBank“ wählen. Den Verlust trägt die Food-Coop.
+  * **Inventur:** Die Spalte zeigt, wann jemand zuletzt nachgezählt hat, siehe [[foodsoft:basar_inventur|Basarinventur]].
+
+Der Bestand wird berechnet: gelieferte Menge minus alles, was verteilt, verkauft oder auf den Müll gebucht wurde. Stimmt er nicht, ist meist eine Liefermenge oder eine Verteilung noch nicht korrigiert.
+
+Eine Bestellung kann erst abgerechnet werden, wenn von ihr nichts mehr im Basar ist.

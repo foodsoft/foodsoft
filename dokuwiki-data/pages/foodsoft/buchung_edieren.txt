@@ -1,0 +1,12 @@
+====== Buchung bearbeiten ======
+
+**Wer:** Dienst IV.
+
+Zu jeder Buchung gehören zwei Seiten, zum Beispiel Bankkonto und Gruppe. Die Foodsoft zeigt beide und ändert sie zusammen.
+
+  * **Valuta:** Tag, an dem das Geld gutgeschrieben oder abgebucht wurde.
+  * **Notiz:** kurz, aber so, dass es in einem Jahr noch jemand versteht.
+  * **Kontoauszug:** Jahr und Nummer des Auszugs, auf dem die Buchung steht.
+  * **Betrag:** „Haben FC“ heißt, die Food-Coop bekommt Geld. „Soll FC“ heißt, die Food-Coop schuldet es.
+
+Ändere alte Buchungen nur, wenn sie falsch sind: Kontostände werden immer aus allen Buchungen neu berechnet.

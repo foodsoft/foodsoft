@@ -1,0 +1,55 @@
+====== Verteilliste ======
+
+Hier steht, was jede Gruppe von jedem Produkt bekommen hat. Danach richtet sich, was sie bezahlt.
+
+**Wer:** Meist überträgt der Abrechnungsdienst die Notizen vom Papier. Möglich ist es mit Dienst I/II, III, IV und V, solange die Bestellung „geliefert und verteilt“ ist. Nach der Abrechnung lässt sich nichts mehr ändern.
+
+**Kurze Einführung mit Film:** [[foodsoft:neu_abrechnung#Verteilliste übertragen|Neu für die Abrechnung]]
+
+===== Ausdrucken =====
+
+Unter „Alle Bestellungen“ in der Zeile der Bestellung auf „Produktverteilung“ klicken und die Seite drucken. Ist der Lieferschein schon erstellt, heißt der Link „Produktverteilung (Druck)“.
+
+===== Übertragen =====
+
+{{ :foodsoft:verteilliste_produkt.png?600 |Ein Produkt in der Verteilliste}}
+
+Die Produkte stehen in der Reihenfolge des Ausdrucks. „zugeteilt“ ist die Menge beim Verteilen, „Basarkäufe“ sind spätere Käufe aus dem Basar. Vom Zettel überträgst du nur die Spalte „zugeteilt“.
+
+^ Taste ^ Wirkung ^
+| Enter | Produkt geprüft, speichern, weiter zum nächsten |
+| Tab | nächstes Feld |
+| Pfeil hoch / runter | Menge ändern |
+| G oder %%/%% | Glattziehen: Differenz anteilig auf die Gruppen verteilen (Vorschlag, mit OK übernehmen) |
+| M oder %%*%% | Differenz auf den Müll buchen |
+| U oder + | unklar: Frage notieren |
+| Esc | eingetippte Basarmenge verwerfen |
+
+  * **Kilo statt Gramm:** Wird in Gramm verteilt, kannst du auch Kilo mit Komma eintippen. Aus 1,02 werden 1020 g.
+  * **Gefärbte Mengen** sind viel kleiner oder größer als zugeteilt. Vielleicht ein Tippfehler?
+  * **Gruppe hinzufügen...**: wenn eine Gruppe etwas bekommen hat, die nichts zugeteilt bekam.
+  * **Graue Zeilen** sind Produkte, die nicht geliefert wurden.
+  * **Liefermenge**: wird hier nur angezeigt. Ändern lässt sie sich im [[foodsoft:bestellschein|Lieferschein]] oder beim [[foodsoft:rechnungsabgleich|Vergleich mit der Rechnung]].
+
+===== Wenn die Summe nicht passt =====
+
+{{ :foodsoft:verteilliste_wiegedifferenz.png?600 |Mehr verteilt als geliefert}}
+
+Die Foodsoft rechnet: Liefermenge minus verteilte Menge minus Müll = Basar. Steht auf dem Zettel eine andere Basarmenge, trage sie in der Zeile „Basar“ ein. „0 →“ heißt: Im Basar ist nichts übrig. Danach fragt die Foodsoft, wohin die Differenz soll:
+
+  * **Glattziehen (G):** Alle Gruppen bekommen anteilig etwas mehr oder weniger berechnet.
+  * **Müll (M):** Die Gruppen zahlen, was sie bekommen haben, die Food-Coop trägt die Differenz. Wurde mehr verteilt als geliefert, entsteht „negativer Müll“, also ein kleiner Gewinn.
+
+===== Unklares notieren =====
+
+{{ :foodsoft:verteilliste_unklar.png?600 |Eine Frage notieren}}
+
+Mit **U** im Feld der Gruppe steht die Gruppe schon in der Notiz. Es können mehrere Gruppen in einer Notiz stehen. Das Produkt gilt dann als „unklar“, bis es jemand mit Enter als geprüft bestätigt.
+
+===== Stand =====
+
+{{ :foodsoft:verteilliste_stand.png?600 |Stand am unteren Rand}}
+
+Der Stand liegt in der Foodsoft, nicht in deinem Browser. Ihr könnt also zu zweit oder nacheinander arbeiten. Ändern zwei Personen gleichzeitig dasselbe Produkt, meldet die Foodsoft den Konflikt, statt etwas zu überschreiben.
+
+Offene Fragen erscheinen auch in der [[foodsoft:abrechnung|Abrechnung]].

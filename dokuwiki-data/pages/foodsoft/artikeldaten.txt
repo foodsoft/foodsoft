@@ -1,0 +1,11 @@
+====== Produkt bearbeiten ======
+
+**Wer:** Dienst IV.
+
+  * **Bezeichnung:** so, wie das Produkt in der Bestellung heißen soll.
+  * **Artikelnummer:** Nummer beim Lieferanten. Über sie findet die Foodsoft das Produkt im Katalog und auf der Rechnung. Ändere sie nicht, nur weil einmal Ersatz geliefert wurde, siehe [[foodsoft:rechnungsabgleich#Ersatz und zusätzliche Ware|Ersatz eintragen]].
+  * **Produktgruppe:** danach ist die Bestellseite sortiert.
+  * **Notiz:** erscheint beim Bestellen neben dem Produkt.
+  * **Dauerbrenner:** wird beim Anlegen einer Bestellung automatisch angekreuzt.
+
+Preise, Einheiten und Gebindegrößen stehen unter „Details / Preise...“, siehe [[foodsoft:produktpreise|Produktpreise]].

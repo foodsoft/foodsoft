@@ -1,0 +1,10 @@
+====== Pfandverpackung bearbeiten ======
+
+**Wer:** Dienst IV. Hierher führt der Stift im [[foodsoft:pfandzettel|Pfandzettel]].
+
+  * **Bezeichnung und Artikelnummer:** am besten wie auf der Rechnung. Über die Nummer findet die Foodsoft die Verpackung beim Vorausfüllen.
+  * **Wert und Mehrwertsteuer:** netto je Stück.
+
+  * **aktiv:** Deaktivierte Verpackungen erscheinen im Pfandzettel nur noch, wenn dort Mengen eingetragen sind.
+
+Kommt eine Verpackung in abgerechneten Bestellungen vor, sind Wert und Mehrwertsteuer gesperrt. Ändert der Lieferant den Pfandwert, lege mit **Neuer Preis...** einen weiteren Eintrag an. Lass den alten aktiv, solange auf Rechnungen noch beide Preise vorkommen.

@@ -1,0 +1,99 @@
+====== Neu für die Abrechnung (IV) ======
+
+===== Das Wichtigste =====
+
+  * Die Foodsoft liest Rechnungen ein und zeigt nur noch, was **nicht** passt. Preise, Mengen und Rechnungsnummer übernimmst du mit einem Klick.
+  * Ersatzlieferungen trägst du in einem Schritt ein, samt Verteilung an die Gruppen.
+  * Lieferungen einer Sammelrechnung rechnest du gemeinsam ab.
+  * Der Pfandzettel füllt sich aus der Terra-Rechnung.
+  * Die Verteilzettel überträgst du in wenigen Minuten, fast nur mit der Taste Enter.
+
+Bitte nichts blind übernehmen: Auch Lieferanten vergessen Positionen oder verrechnen sich. Die Foodsoft findet die Unterschiede, entscheiden musst du.
+
+===== Ein guter Ablauf =====
+
+  - Mit Dienst IV unter „Alle Bestellungen“ die Abrechnung öffnen.
+  - [[#Rechnung vergleichen]]: Datei auswählen, Abweichungen klären.
+  - Falls nötig: [[#Ersatzlieferung]], [[#Sammelrechnung]].
+  - [[#Pfandzettel]] ausfüllen lassen, prüfen, speichern.
+  - [[#Verteilliste übertragen|Verteilliste übertragen]], offene Fragen klären.
+  - „Sonstiges“ eintragen (Fracht, Rabatt), Summe mit der Rechnung vergleichen.
+  - Abschließen, sobald von der Bestellung nichts mehr im [[foodsoft:basar|Basar]] ist.
+
+===== Rechnung vergleichen =====
+
+{{ :foodsoft:rechnung_vergleichen.mp4?800x512 |Film: Rechnung mit der Bestellung vergleichen}}
+
+Im Fenster „Abrechnung“ auf „Rechnung vergleichen...“ klicken und die Datei auswählen. Gelesen werden
+
+  * E-Rechnungen als XML-Datei,
+  * Terra-Rechnungen als PDF,
+  * einfache PDF-Rechnungen mit einer Tabelle, auch ohne Artikelnummern.
+
+Fotos und eingescannte Rechnungen gehen nicht. Die Datei wird nicht hochgeladen, sie bleibt in deinem Browser.
+
+{{ :foodsoft:abgleich_tabelle.png?700 |Nur Abweichungen, unterschiedliche Werte sind gelb}}
+
+^ Meldung ^ Was tun ^
+| Preis | Stimmt der Preis der Rechnung, „Preis ... übernehmen“. Er gilt ab dem Lieferdatum. |
+| Menge | Mit dem Verteilzettel vergleichen, dann „Menge ... übernehmen“. |
+| nicht auf der Rechnung | Kam die Ware nicht: „doch nicht gekommen, auf 0 setzen“. Kam sie doch: beim Lieferanten nachfragen. |
+| nicht in der Bestellung | Ersatz oder Zusatzlieferung: „In Lieferschein übernehmen...“ |
+
+Den Text für die Rückfrage an den Lieferanten schreibt die Foodsoft gleich mit. Alles Weitere steht unter [[foodsoft:rechnungsabgleich|Rechnung vergleichen]].
+
+===== Ersatzlieferung =====
+
+{{ :foodsoft:ersatzlieferung.mp4?800x512 |Film: Ersatzlieferung eintragen}}
+
+Bisher hat man oft einfach Name oder Nummer des bestellten Produkts geändert. **Bitte nicht mehr so machen**, denn dann wird beim nächsten Mal das Falsche bestellt. „In Lieferschein übernehmen...“ legt den Ersatz als eigenes Produkt an, setzt das Original auf 0 und verteilt den Ersatz an die Gruppen.
+
+===== Sammelrechnung =====
+
+Manche Lieferanten schreiben eine Rechnung für mehrere Lieferungen. Die Foodsoft erkennt das beim Vergleichen an den Lieferscheinen und bietet an, die Bestellungen gemeinsam abzurechnen:
+
+{{ :foodsoft:abgleich_sammelrechnung.png?700 |Lieferungen einer Sammelrechnung zusammenfassen}}
+
+Ist eine der Bestellungen schon abgerechnet, heißt der Knopf „wieder öffnen und gemeinsam abrechnen“. Danach muss die Abrechnung neu abgeschlossen werden.
+
+===== Pfandzettel =====
+
+{{ :foodsoft:pfandzettel.mp4?800x512 |Film: Pfandzettel aus der Terra-Rechnung ausfüllen}}
+
+Im Fenster „Abrechnung“ auf „zum Pfandzettel...“ klicken und dieselbe PDF-Datei auswählen. Gelb ist, was aus der Rechnung kommt. Gespeichert wird erst, wenn du auf „Speichern“ klickst. Mehr unter [[foodsoft:pfandzettel|Pfandzettel]].
+
+===== Verteilliste übertragen =====
+
+{{ :foodsoft:verteilliste.mp4?800x512 |Film: Verteilzettel in die Foodsoft übertragen}}
+
+Du gehst den Zettel von oben nach unten durch und brauchst fast nur die Taste **Enter**. Die Produkte stehen in derselben Reihenfolge wie auf dem Ausdruck.
+
+  - „Alle Bestellungen“ öffnen, bei der Bestellung auf „Produktverteilung“ klicken. Steht dort noch „Lieferschein erstellen“, muss die Lieferung zuerst damit bestätigt werden.
+  - Ins erste Mengenfeld klicken und Zettel und Bildschirm vergleichen:
+    * Alles wie zugeteilt: **Enter**. Das Produkt ist geprüft und gespeichert, der Cursor steht beim nächsten.
+    * Menge anders: eintippen, mit **Tab** zum nächsten Feld, am Ende **Enter**. Statt 1020 g kannst du auch 1,02 schreiben.
+    * Zahl nicht lesbar: **U** drücken, kurz notieren, was unklar ist, **Enter**.
+  - Unten steht, wie viele Produkte geprüft sind. „Zum nächsten offenen“ springt dorthin, wo noch etwas fehlt.
+
+Jedes Produkt wird einzeln gespeichert. Du kannst jederzeit aufhören, und jemand anderes macht weiter.
+
+**Wenn die Summe nicht passt:** Nach dem Wiegen ergeben die Mengen der Gruppen zusammen selten genau die Liefermenge. Die Foodsoft zeigt die Differenz an und bietet an:
+
+^ Taste ^ Was passiert ^ Wann ^
+| **G** (oder %%/%%) | Glattziehen: Die Differenz wird anteilig auf die Gruppen verteilt. Erst mit OK übernommen. | kleine Differenzen, die alle gleich treffen |
+| **M** (oder %%*%%) | Die Differenz geht auf den Müll. Die Gruppen zahlen genau das, was sie bekommen haben. | es fehlt etwas, oder es kam mehr als berechnet |
+| keine | Der Rest bleibt im Basar. | es ist wirklich etwas übrig |
+
+Deshalb am besten zuerst die Rechnung vergleichen: Dann stimmt die Liefermenge schon.
+
+**Offene Fragen** stehen auch im Fenster „Abrechnung“:
+
+{{ :foodsoft:abrechnung_unklar.png?700 |Offene Fragen aus der Verteilliste}}
+
+Mit „Offene Fragen zeigen“ und „Als Text kopieren“ bekommst du in der Verteilliste einen fertigen Text für eine Mail an den Verteildienst. Offene Fragen verhindern den Abschluss nicht, sollten aber vorher geklärt sein.
+
+Alle Tasten und Einzelheiten stehen unter [[foodsoft:verteilung|Verteilliste]].
+
+===== E-Rechnung ansehen und drucken =====
+
+Eine E-Rechnung ist eine XML-Datei, die man nicht einfach lesen kann. „E-Rechnung anzeigen...“ macht daraus eine lesbare Rechnung, rechnet nach und druckt sie für den Ordner, siehe [[foodsoft:erechnung|E-Rechnung]].

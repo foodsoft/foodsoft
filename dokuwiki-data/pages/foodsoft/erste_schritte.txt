@@ -1,0 +1,36 @@
+====== Erste Schritte ======
+
+===== 1. Anmelden =====
+
+Jede Gruppe hat ein gemeinsames Konto und ein gemeinsames Passwort. Die Zugangsdaten bekommt ihr, wenn eure Gruppe angelegt wird. FIXME Ansprechperson und Mailadresse
+
+Zum Bestellen wählst du beim Anmelden „ohne Dienst“. Trage unter [[foodsoft:gruppenmitglieder|Gruppenmitglieder]] eure Mailadressen und Telefonnummern ein und ändert das vorläufige Passwort.
+
+===== 2. Geld einzahlen =====
+
+Bestellen könnt ihr nur mit Guthaben. Unter [[foodsoft:meinkonto|Mein Konto]] geht das am einfachsten per QR-Code mit der Banking-App. **Bitte erst überweisen, dann eintragen.** Danach könnt ihr sofort bestellen.
+
+FIXME Höhe der Einlage je Gruppe und Mitglied, Empfänger und IBAN. Ist das Wiki öffentlich, gehört die IBAN nicht hierher.
+
+Reicht das Guthaben nicht, steht beim Bestellen „Konto überzogen“, und die Bestellung lässt sich nicht speichern.
+
+===== 3. Bestellen =====
+
+Auf der Seite „Bestellen“ rechts eine laufende Bestellung auswählen, Mengen einstellen, **Speichern**. So klappt es am besten:
+
+  * **Toleranz nutzen:** Lieferanten liefern nur ganze Gebinde. Mit der Toleranz sagst du, was du zusätzlich nehmen würdest, damit ein Gebinde voll wird.
+  * **vormerken:** Kommt das Gebinde nicht zustande, steht das Produkt bei der nächsten Bestellung wieder drin.
+
+Alles Weitere: [[foodsoft:bestellen|Bestellen]]
+
+FIXME Bestellschluss, Liefertage, Abholzeiten und Ort
+
+===== 4. Abholen =====
+
+Was ihr bekommt, zeigt „Alle Bestellungen“ im Lieferschein der Gruppe. Was übrig ist, liegt im Basar und lässt sich mit dem Smartphone kaufen, siehe [[foodsoft:basar_kauf|Basarkauf]].
+
+===== 5. Mitmachen =====
+
+Die Food-Coop funktioniert nur, wenn alle Dienste übernehmen. Welche es gibt, steht unter [[foodsoft:dienste|Dienste]], eure Termine stehen im [[foodsoft:dienstplan|Dienstplan]].
+
+FIXME Mailingliste oder Chat der Food-Coop

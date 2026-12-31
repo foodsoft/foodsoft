@@ -1,0 +1,23 @@
+====== Pfand und Leergut ======
+
+Die Foodsoft rechnet mit den Gruppen vereinfacht ab: **Jede Flasche und jedes Glas zählt gleich viel**, egal was der Lieferant dafür berechnet. Der Betrag steht beim [[foodsoft:lieferant_edieren|Lieferanten]] als „Gruppenpfand-Einheit“. Was der Lieferant selbst berechnet und gutschreibt, gehört in den [[foodsoft:pfandzettel|Pfandzettel]].
+
+===== Flaschen und Gläser zurückgeben =====
+
+  - Leergut in die Food-Coop bringen.
+  - Anzahl, Datum und Gruppe auf dem Pfandbogen eintragen. Gutgeschrieben wird später.
+
+Gebt bitte nur zurück, was ihr über die Food-Coop bekommen habt, höchstens dieselbe Anzahl. Sonst macht die Food-Coop Verlust. Wie viel Leergut ihr noch habt, seht ihr unter [[foodsoft:meinkonto|Mein Konto]].
+
+FIXME Höhe des Einheitspfands, Regel für Kisten, Ort des Pfandbogens
+
+===== Rückgaben eintragen (Dienst III und IV) =====
+
+  - Eine noch nicht abgerechnete Bestellung des Lieferanten öffnen, unter [[foodsoft:abrechnung|Abrechnung]] „zur Pfandabrechnung...“ wählen.
+  - Bei jeder Gruppe die Anzahl der zurückgegebenen Stücke eintragen und speichern.
+
+Alle anderen können die Übersicht ansehen, aber nicht ändern.
+
+===== Beim Anlegen von Preisen =====
+
+Kataloge markieren manchmal Produkte als pfandpflichtig, die es nicht sind. Prüft deshalb bei neuen [[foodsoft:produktpreise|Preiseinträgen]] das Pfand.

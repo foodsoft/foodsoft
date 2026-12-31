@@ -1,0 +1,5 @@
+====== Produktgruppen ======
+
+Produktgruppen wie „Obst“ oder „Trockenwaren“ gliedern die Bestellseite. Dienst IV kann neue anlegen. Löschen geht nur, wenn kein Produkt mehr dazugehört.
+
+Zugeordnet wird ein Produkt unter [[foodsoft:artikeldaten|Produkt bearbeiten]].

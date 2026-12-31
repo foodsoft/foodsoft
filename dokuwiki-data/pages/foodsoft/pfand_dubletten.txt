@@ -1,0 +1,3 @@
+====== Pfand: Dubletten zusammenführen ======
+
+Beschrieben unter [[foodsoft:pfandzettel#Doppelte Einträge|Pfandzettel, Doppelte Einträge]].

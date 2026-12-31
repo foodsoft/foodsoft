@@ -1,0 +1,14 @@
+====== Bilanz ======
+
+Die Bilanz stellt gegenüber, was die Food-Coop hat (Aktiva) und wem das gehört (Passiva).
+
+^ Aktiva ^ ^
+| Bankguthaben | Stand der [[foodsoft:kontoverwaltung|Bankkonten]] in der Foodsoft, dazu eingetragene, aber noch nicht bestätigte Einzahlungen |
+| Umlaufvermögen | Ware im [[foodsoft:basar|Basar]] und Pfandverpackungen |
+| Forderungen | Gruppen, deren Konto im Minus ist |
+^ Passiva ^ ^
+| Einlagen der Gruppen | Sockeleinlagen, Guthaben und Pfand der Gruppen |
+| Verbindlichkeiten | offene Beträge bei [[foodsoft:lieferanten|Lieferanten]] |
+| Bilanzausgleich | Überschuss oder Verlust der Food-Coop, siehe [[foodsoft:verluste|Verluste]] |
+
+Die Zahlen werden immer aus allen Buchungen neu berechnet. Wird eine alte Bestellung oder Buchung geändert, ändert sich auch die Bilanz. Druckt sie deshalb zum Stichtag aus, wenn ihr sie braucht.

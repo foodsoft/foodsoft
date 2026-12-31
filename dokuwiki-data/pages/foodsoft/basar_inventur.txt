@@ -1,0 +1,9 @@
+====== Basarinventur ======
+
+Mit Dienst IV zählst du hier nach, was wirklich im Basar liegt. Es ist dieselbe Oberfläche wie beim [[foodsoft:basar_kauf|Basarkauf]], nur ohne Bezahlen.
+
+  - Produkt scannen oder in der Liste auswählen.
+  - Gibt es mehrere Lieferungen, die richtige wählen.
+  - Gezählte Menge eingeben und bestätigen.
+
+Die gezählte Menge wird **nur notiert**, der Bestand ändert sich dadurch nicht. Unter [[foodsoft:basar|Basar]] stehen beide Werte nebeneinander. Fehlt etwas endgültig, buche es dort auf die „BadBank“.

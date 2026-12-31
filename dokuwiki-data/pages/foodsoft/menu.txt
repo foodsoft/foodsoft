@@ -1,0 +1,5 @@
+====== Startseite der Foodsoft ======
+
+Von hier aus geht es zu allen Bereichen. Welche Knöpfe du siehst, hängt vom Dienst ab, siehe [[foodsoft:neu_bestellen#Dienst wechseln|Dienst wechseln]].
+
+Eine Übersicht aller Hilfeseiten steht unter [[foodsoft:start|Foodsoft-Hilfe]].

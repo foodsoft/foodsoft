@@ -1,0 +1,9 @@
+====== Kontoblatt einer Gruppe ======
+
+Das Kontoblatt zeigt Dienst IV und V alle Buchungen einer Gruppe. Oben lässt sich die Gruppe wechseln. Die Spalten erklärt die Seite [[foodsoft:meinkonto|Mein Konto]].
+
+Das kann **Dienst IV** hier außerdem:
+
+  * Einzahlungen bestätigen, die eine Gruppe selbst eingetragen hat. Einfacher geht das beim Einlesen des Kontoauszugs, siehe [[foodsoft:kontoverwaltung|Bankkonten]].
+  * Buchungen zwischen Gruppen oder mit Lieferanten eintragen.
+  * Eine falsche Buchung öffnen und [[foodsoft:buchung_edieren|bearbeiten]].

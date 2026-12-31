@@ -1,0 +1,7 @@
+====== Konto bearbeiten ======
+
+**Wer:** Dienst IV.
+
+Name, Bankverbindung, Webadresse des Online-Bankings und ein Kommentar.
+
+Die **Buchungsregeln** sind Muster, mit denen die Foodsoft Zeilen eines [[foodsoft:kontoverwaltung|Kontoauszugs]] zuordnet. Sie entstehen beim Einlesen von selbst. Von Hand ändern sollte sie nur, wer sich mit dem Format (JSON) auskennt. Regeln gibt es auch bei Gruppen und Lieferanten.

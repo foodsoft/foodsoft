@@ -1,0 +1,14 @@
+====== Wer und was? ======
+
+Die Anmeldung gilt für die ganze Gruppe. Machst du einen Dienst, fragt die Foodsoft deshalb einmal am Tag, wer du bist.
+
+{{ :foodsoft:wer_und_was.png?600 |Seite „Wer und was?“}}
+
+  * **Deinen Namen antippen**, fertig.
+  * **Jemand anderes:** Wenn du nicht als Mitglied der Gruppe eingetragen bist, Name und Telefon eintragen. Der Browser schlägt sie beim nächsten Mal vor.
+  * **Notiz:** freiwillig, zum Beispiel was du heute machst.
+  * **Doch ohne Dienst weiter:** wenn du nur für deine Gruppe bestellen oder etwas nachsehen willst.
+
+Über „Person / Notiz“ in der Kopfzeile kommst du jederzeit zurück, etwa wenn ihr euch am selben Rechner abwechselt.
+
+Die Angaben stehen im [[foodsoft:dienstkontrollblatt|Dienstkontrollblatt]].

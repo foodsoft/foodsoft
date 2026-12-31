@@ -1,0 +1,19 @@
+====== Produkt-Preise ======
+
+Jedes Produkt hat eine Geschichte von Preisen. Jeder Preis gilt ab einem Datum, und eine Bestellung merkt sich, welcher galt. Ändert sich ein Preis, legt Dienst IV deshalb einen **neuen Preiseintrag** an, statt den alten zu ändern.
+
+Kommt der Preis von einer Rechnung, geht es am schnellsten mit [[foodsoft:rechnungsabgleich|Rechnung vergleichen]]: „Preis ... übernehmen“ legt den Eintrag ab dem Lieferdatum an.
+
+^ Angabe ^ Bedeutung ^
+| L-Einheit, L-Preis | Einheit, in der der Lieferant rechnet, und ihr Nettopreis |
+| V-Einheit, V-Preis | Einheit, in der wir verteilen, und ihr Preis mit Mehrwertsteuer und Pfand |
+| Gebindegröße | kleinste Menge, die geliefert wird |
+| Pfand | was die Gruppe je V-Einheit bezahlt |
+
+===== Kiste kaufen, Stück verteilen =====
+
+Liefert der Lieferant Kisten, und ihr verteilt einzelne Stücke, muss die Foodsoft beide Einheiten kennen:
+
+  - L-Einheit auf **1 KI** (Kiste) und V-Einheit auf **1 ST** (Stück) stellen. Sind die Einheiten verschieden, erscheint das Feld „Umrechnung der Einheiten“.
+  - Dort eintragen, wie viele Stück in einer Kiste sind.
+  - Den Preis der Kiste eingeben. Den Preis je Stück rechnet die Foodsoft aus.

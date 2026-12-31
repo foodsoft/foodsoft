@@ -1,0 +1,18 @@
+====== Lieferantenkatalog ======
+
+Große Lieferanten wie Terra stellen ihr Sortiment als Datei bereit. Hier kannst du darin suchen, mit Dienst IV auch einlesen und Produkte übernehmen.
+
+===== Suchen =====
+
+Bezeichnung, Artikel- oder Bestellnummer eingeben, „Suche starten“. Das Prozentzeichen steht für beliebigen Text: ''%dinkel%nudel%'' findet „Bio-Dinkel-Bandnudeln“.
+
+===== Produkt übernehmen (Dienst IV) =====
+
+  - Produkt im Suchergebnis auswählen und speichern.
+  - Danach einen Preiseintrag anlegen. Dabei Einheiten, Gebindegröße und Pfand prüfen, siehe [[foodsoft:produktpreise|Produktpreise]].
+
+===== Katalog einlesen (Dienst IV) =====
+
+  - Datei auswählen, Gültigkeit als Jahr und Woche eintragen, zum Beispiel ''2027kw02'', „Einlesen“.
+  - Alte Kataloge löschen.
+  - Unter [[foodsoft:produkte|Produkte]] „Abgleich mit Lieferantenkatalog“ ankreuzen und geänderte Preise übernehmen.

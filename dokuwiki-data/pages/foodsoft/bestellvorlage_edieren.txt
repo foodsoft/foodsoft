@@ -1,0 +1,10 @@
+====== Bestellung bearbeiten ======
+
+**Wer:** Dienst IV, solange die Bestellung nicht abgerechnet ist.
+
+  * **Name:** gut ist Lieferant und Lieferwoche, denn der Name steht überall.
+  * **Startzeit und Ende:** Nur dazwischen können die Gruppen bestellen. Für mehr Zeit einfach das Ende verschieben.
+  * **Lieferung:** Tag der Lieferung. Ab diesem Datum gelten Preise, die aus der Rechnung übernommen werden.
+  * **Aufschlag:** Prozent, die die Food-Coop auf den Nettopreis aufschlägt.
+
+Welche Produkte zur Bestellung gehören, änderst du auf der Seite [[foodsoft:bestellen|Bestellen]] mit Dienst IV.

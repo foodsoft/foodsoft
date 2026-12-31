@@ -1,0 +1,6 @@
+====== Lieferanten ======
+
+Kontaktdaten aller Lieferanten und unser Kontostand bei ihnen. Ein positiver Betrag heißt: So viel schuldet die Food-Coop dem Lieferanten noch.
+
+  * **Dienst IV und V:** legen Lieferanten an und [[foodsoft:lieferant_edieren|bearbeiten]] sie.
+  * Zum [[foodsoft:lieferantenkonto|Lieferantenkonto]] mit allen Rechnungen und Zahlungen führt das Kontosymbol.

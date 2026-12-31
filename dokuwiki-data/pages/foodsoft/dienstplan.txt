@@ -1,0 +1,41 @@
+====== Dienstplan ======
+
+Hier siehst du, wer wann Dienst hat, und verwaltest die Termine deiner Gruppe. Annehmen und tauschen geht nur, wenn du **nicht mit Dienst V** angemeldet bist.
+
+===== Was bedeutet der Status? =====
+
+^ Status ^ Bedeutung ^
+| vorgeschlagen | Der Termin ist euch zugeteilt, ihr habt noch nicht geantwortet. |
+| akzeptiert | Ihr macht den Dienst. |
+| bestaetigt | Ihr habt kurz vorher noch einmal zugesagt. |
+| offen | Niemand macht den Dienst. |
+
+===== Einen Dienst annehmen =====
+
+  * **akzeptieren**: Der Termin passt. Danach lässt er sich nicht mehr automatisch tauschen.
+  * **bestaetigen**: erscheint in den letzten zwei Wochen vor dem Termin, auch wenn ihr schon akzeptiert habt. Bitte bald anklicken, damit alle wissen, dass der Dienst besetzt ist.
+
+===== Automatisch tauschen =====
+
+Das geht, solange der Termin noch „vorgeschlagen“ ist und mehr als zwei Wochen in der Zukunft liegt.
+
+  - Beim eigenen Termin auf **geht nicht** klicken.
+  - Bei einem passenden anderen Termin auf **hierher tauschen** klicken und bestätigen.
+  - Prüfen, ob beim neuen Termin der richtige Name steht.
+
+Der neue Termin gilt damit als akzeptiert. Findet die Foodsoft keine Tauschmöglichkeit, wird der Dienst **offen**. Dann sucht bitte selbst jemanden.
+
+===== Von Hand tauschen =====
+
+Ist es zu spät oder passt nichts, sprecht euch direkt ab. Beispiel: Ahorn und Birke tauschen.
+
+  - Ahorn klickt beim Termin von Birke auf **übernehmen** und wählt den Namen aus.
+  - Birke klickt beim Termin von Ahorn auf **übernehmen** und wählt den Namen aus.
+
+**Achtung:** „übernehmen“ allein bedeutet einen //zusätzlichen// Dienst. Erst wenn beide übernehmen, ist es ein Tausch.
+
+===== Dienstplan erstellen (Dienst V) =====
+
+  - Unter „Rotationsplan“ für jeden Dienst die Reihenfolge der Mitglieder festlegen. Wer in welchem Dienst ist, steht bei den [[foodsoft:gruppenmitglieder|Gruppenmitgliedern]].
+  - Unter „Dienste erstellen“ Anzahl der Liefertage, Abstand, Beginn und Personenzahl je Dienst eintragen.
+  - Einzelne Dienste lassen sich danach mit **+** ergänzen, löschen oder einer anderen Gruppe geben.

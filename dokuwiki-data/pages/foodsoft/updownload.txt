@@ -1,0 +1,9 @@
+====== Datenbank herunterladen ======
+
+Dieses Fenster speichert die ganze Datenbank der Foodsoft als Datei. Das ist als Sicherung oder zum Auswerten gedacht.
+
+**Wer:** Dienst I/II, III und IV, wenn die Funktion auf dem Server eingeschaltet ist.
+
+**Vorsicht:** Die Datei enthält Namen, Telefonnummern, Mailadressen und Kontostände aller Mitglieder. Speichere sie nur auf einem eigenen, geschützten Gerät, verschicke sie nicht und lösche sie, wenn du sie nicht mehr brauchst.
+
+Siehe auch [[foodsoft:daten_vom_server_runterladen|Daten herunterladen]] und [[foodsoft:daten_auf_den_server_hochladen|Daten hochladen]].
