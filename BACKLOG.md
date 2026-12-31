@@ -206,6 +206,14 @@ die Dienste organisieren sich gut selbst. Es fehlen Versand, Zeitsteuerung und E
       - **Stufe 2**: Foodsoft verschickt ihn selbst, nach Vorschau und Klick. Auslöser ist „Rechnung geprüft“ (G14), nicht der Abschluss.
       - Zu klären: Schulden weiter namentlich an alle oder nur an die betroffene Gruppe.
 
+- [ ] **D10 Mail nach dem Bestellen („Mittwochsmail“)** (S als Textvorschlag, Versand nach D1; Beispiel folgt): Der Bestelldienst schreibt sie
+      wöchentlich von Hand. Sie bereitet den Verteildienst auf den Umfang der Lieferung vor und nennt allen z. B. ausfallende Produkte.
+      - Aus der Foodsoft: je Lieferant Liefertag, Zahl der Produkte und Gebinde, Wiegeware; dazu, was mangels voller Gebinde nicht
+        zustande kam. Ausfälle beim Lieferanten trägt der Bestelldienst ein, bis G13 sie liefert. Freitext bleibt möglich.
+      - Abgrenzung zu D8: D10 geht einmal an alle, D8 am Vortag nur an betroffene Gruppen.
+- [ ] **D11 Erinnerung an den Verteildienst** (S, mit D3; Beispiel folgt): wöchentliche Mail mit Verfahrenshinweisen an die Eingeteilten der Woche.
+      Fester Text als Vorlage, Namen und Lieferungen aus der Foodsoft, Einzelheiten als Link ins Wiki statt in der Mail.
+
 ## E. Datenbankschicht
 
 - [ ] **E1 Datenbankzugriff kapseln** (M): `mysqli_*` nur noch an einer Stelle (heute auch in elf Fensterskripten), dabei
