@@ -56,6 +56,7 @@ chmod 644 dokuwiki-data/media/foodsoft/basarkauf_kassenbon.png
 chmod 644 dokuwiki-data/media/foodsoft/basarkauf_lieferung.png
 chmod 644 dokuwiki-data/media/foodsoft/basarkauf_menge.png
 chmod 644 dokuwiki-data/media/foodsoft/basarkauf_scannen.png
+chmod 644 dokuwiki-data/media/foodsoft/basarkauf_stueck.png
 chmod 644 dokuwiki-data/media/foodsoft/basarkauf_suche.png
 chmod 644 dokuwiki-data/media/foodsoft/bestellen_fuer_basar.png
 chmod 644 dokuwiki-data/media/foodsoft/dienst_wechseln.mp4

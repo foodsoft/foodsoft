@@ -38,10 +38,10 @@ Diese Frage kommt nur, wenn das Produkt aus mehreren Lieferungen da ist. Verglei
 
 ===== 3. Menge eingeben und zahlen =====
 
-{{ :foodsoft:basarkauf_menge.png?300 |Menge eingeben}}
+{{:foodsoft:basarkauf_stueck.png?300|Stückzahl mit Plus und Minus anpassen}} {{:foodsoft:basarkauf_menge.png?300|Gewicht auf dem Ziffernfeld eintippen}}
 
-  * **Stückzahl:** mit **+** und **−** anpassen. Tippst du auf die Menge, erscheint ein Ziffernfeld, auch für halbe Stücke („0.5“).
-  * **Gewicht:** die Ziffern von der Waage auf dem Ziffernfeld abtippen, für 0.285 kg also 285. Darunter steht zur Kontrolle „285 g = 0.285 kg“.
+  * **Stückzahl** (erstes Bild)**:** mit **+** und **−** anpassen. Tippst du auf die Menge, erscheint ein Ziffernfeld, auch für halbe Stücke („0.5“).
+  * **Gewicht** (zweites Bild)**:** die Ziffern von der Waage auf dem Ziffernfeld abtippen, für 0.285 kg also 285. Darunter steht zur Kontrolle „285 g = 0.285 kg“.
   * **Den Rest nehmen:** Über der Menge steht, wie viel „rechnerisch im Basar“ ist. Nimmst du alles, und die Waage zeigt fast dasselbe (120 statt 125 g), gib den rechnerischen Wert ein. Sonst bleibt ein Rest stehen, den es nicht gibt.
   * Preis und Lieferdatum prüfen, dann auf **„Zahlen“** tippen.
   * Kommt die Frage „Im Basar sind rechnerisch nur … Trotzdem …?“, prüfe die Zahl noch einmal. Stimmt sie, tippe auf „Trotzdem zahlen“: Der Bestand in der Foodsoft ist nicht immer richtig.
