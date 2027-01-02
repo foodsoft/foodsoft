@@ -27,7 +27,7 @@
 //   schritt      Schrittweite von Plus und Minus
 //   wert         Anfangswert, null = leer
 //   min          kleinster mit Minus erreichbarer Wert
-//   ziffernfeld  true: Wiegeware, Ziffernfeld sofort offen, kein Plus/Minus; false: erst Plus und Minus, Ziffernfeld beim Tippen auf "123" oder die Menge
+//   ziffernfeld  true: Wiegeware, Ziffernfeld sofort offen, kein Plus/Minus; false: erst Plus und Minus, Ziffernfeld beim Tippen auf die Menge
 //
 // Gramm und Milliliter tippt man als ganze Zahl; alles andere darf Nachkommastellen haben (halber Salat), dann ersetzt der Punkt die
 // Taste "Löschen". Die erste Taste nach dem Öffnen ersetzt einen vorgegebenen Wert.
@@ -81,7 +81,6 @@ function Mengeneingabe( element, optionen ) {
     + '<div class="menge_umrechnung"></div>'
     + '<div class="ziffernfeld">'
     +   '<button type="button" class="menge_plus" aria-label="mehr">+</button>'
-    +   '<button type="button" class="menge_ziffern" aria-label="Ziffernfeld öffnen">123</button>'
     +   '<button type="button" class="menge_minus" aria-label="weniger">\u2212</button>'
     + '</div>';
   this.feld = element.querySelector( 'input' );
@@ -90,7 +89,6 @@ function Mengeneingabe( element, optionen ) {
   this.einheit = element.querySelector( '.menge_einheit' );
   this.umrechnung = element.querySelector( '.menge_umrechnung' );
   this.tasten = element.querySelector( '.ziffernfeld' );
-  this.ziffern = element.querySelector( '.menge_ziffern' );
 
   [ '1', '2', '3', '4', '5', '6', '7', '8', '9', 'links', '0', 'zurueck' ].forEach( function( taste ) {
     var knopf = document.createElement( 'button' );
@@ -107,21 +105,12 @@ function Mengeneingabe( element, optionen ) {
 
   this.tasten.addEventListener( 'click', function( event ) {
     var knopf = event.target.closest( '[data-taste]' );
-    // Wer doppelt auf "123" tippt, soll nicht gleich eine 5 eingeben
-    if( knopf && Date.now() - self.geoeffnet > 300 )
+    if( knopf )
       self.druecken( knopf.dataset.taste );
   } );
   this.minus.addEventListener( 'click', function() { self.schritt( -1 ); } );
   this.plus.addEventListener( 'click', function() { self.schritt( 1 ); } );
-  function oeffnen() {
-    if( self.tasten.classList.contains( 'schritte' ) ) {
-      self.geoeffnet = Date.now();
-      self.ziffernfeld_zeigen( true );
-    }
-  }
-  this.geoeffnet = 0;
-  this.ziffern.addEventListener( 'click', oeffnen );
-  this.feld.addEventListener( 'click', oeffnen );
+  this.feld.addEventListener( 'click', function() { self.ziffernfeld_zeigen( true ); } );
   this.feld.addEventListener( 'input', function() {
     var sauber = menge_saeubern( self.feld.value, self.komma );
     if( sauber !== self.feld.value )
@@ -170,7 +159,7 @@ Mengeneingabe.prototype = {
     this.feld.select();
   },
 
-  // Plus, "123" und Minus liegen im selben Raster auf den Plätzen von 2, 5 und 8, damit darunter nichts springt
+  // Plus und Minus liegen im selben Raster auf den Plätzen von 2 und 8, damit darunter nichts springt
   ziffernfeld_zeigen: function( zeigen ) {
     this.tasten.classList.toggle( 'schritte', ! zeigen );
   },

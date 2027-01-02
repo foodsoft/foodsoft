@@ -1190,10 +1190,6 @@ div.ziffernfeld button.menge_plus {
   background-color: darkgreen;
 }
 
-div.ziffernfeld button.menge_ziffern {
-  grid-area: 2 / 2;
-}
-
 div.ziffernfeld button.menge_minus {
   grid-area: 3 / 2;
   background-color: red;
